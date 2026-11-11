@@ -1,0 +1,344 @@
+# AGENTS.md
+
+Instructions for coding agents working in this repository.
+
+## 1. What this project is
+
+Snoop is a local, no-AI inspector for React apps. It scans a project, lists every
+component with its real geometry and style sources, flags style problems with
+deterministic rules, and serves the result at `/ui` from a Vite dev plugin.
+
+The MVP is a Vite plugin plus a read-only dashboard. Editing source is v1 work and
+must not be started early.
+
+The authoritative product, strategy, and dependency document is `handbook.md`.
+Read it before making architectural changes. If this file and `handbook.md`
+conflict, stop and raise the conflict instead of silently choosing one.
+
+## 2. Current status
+
+The repository is greenfield. `handbook.md` and this file are the starting point.
+The current milestone is **M0: foundations** — package scaffold, contracts,
+toolchain, CI, and docs stubs. Do not implement scanner, dashboard, runtime,
+style resolver, or rules until their milestone begins.
+
+Current milestone plan:
+
+- M0: scaffold, schemas, config loader, CLI/plugin skeleton, CI
+- M1: scanner, CLI `init`/`scan`, demo fixtures
+- M2: Vite plugin, `/ui` shell, manifest API, WebSocket bridge
+- M3: tagging, runtime measurement, overlay, click-to-source
+- M4: style resolver and provenance
+- M5: rules, diagnostics, baseline
+- M6: docs, hardening, release dry run
+
+M0–M3 is the usable alpha checkpoint. M0–M6 is the MVP.
+
+## 3. Non-negotiable principles
+
+1. **Accuracy before breadth.** Measured values must match browser DevTools.
+   One wrong number is worse than ten missing features.
+2. **Calm by default.** Few, actionable diagnostics with severity and confidence.
+   Baseline support must prevent a first scan from becoming noise.
+3. **Local-first and no AI.** No telemetry, no analytics, no outbound network
+   calls from Snoop at install time or runtime. AI is not part of core, v1, or
+   the MVP.
+4. **Dev-only.** The Vite plugin uses `apply: 'serve'`. No Snoop code, source
+   tags, or middleware may appear in a production build.
+5. **One schema everywhere.** The dashboard, CLI, CI, and future tools read the
+   same manifest and diagnostic formats.
+6. **Small, boring dependencies.** Prefer widely used, maintained, permissively
+   licensed packages. Do not add a dependency without a reason and a size check.
+7. **Safe writes.** In the MVP, Snoop only writes under `.snoop/`. `snoop init`
+   may create `snoop.config.ts` only when it does not already exist. Write-back
+   is v1 and must not ship early.
+
+## 4. MVP scope
+
+### In scope
+
+- One `snoop-ui` npm package, Vite first, React 18/19, dev-only
+- Component discovery, props, usage graph, content-hash cache
+- `/ui` dashboard with component tree, detail panel, issues panel
+- Iframe preview with in-app overlay and a pop-out fallback
+- Tagging transform and runtime measurement
+- Style provenance for inline styles, global CSS, CSS Modules, Tailwind v3/v4
+- Three rules: hardcoded token match, near token match (lengths only),
+  undefined CSS variable with did-you-mean
+- Severity, confidence, baseline
+- `snoop init` and `snoop scan`
+- Manifest and diagnostic JSON schemas, Markdown docs
+- Safety, performance, bundle, and packaging gates
+
+### Out of scope for the MVP
+
+- Write-back, diff, undo, token snapping (v1)
+- `snoop check` and CI gating (v1)
+- Next.js, webpack, Rspack, esbuild, full `unplugin` integration (v1)
+- axe/accessibility, contrast, render errors, console errors, failed images,
+  overflow, zero-size checks (v1)
+- Isolated component previews, providers registry, Storybook integration
+- CSS-in-JS source provenance (CSSOM values may still be shown; provenance is
+  labelled unknown)
+- Shadow DOM
+- AI, Figma, telemetry, cloud features
+- A full documentation site
+- Playwright `--measure` in core
+- A full static viewer
+
+## 5. Locked decisions
+
+- **Measurement model:** dashboard embeds the running app in a same-origin
+  iframe; the runtime agent runs inside the app; the overlay is rendered inside
+  the app document. The same protocol supports a pop-out tab if framing fails.
+  Only rendered elements are measured; unrendered components show an explicit
+  "not rendered" state.
+- **Source mapping:** the tagging transform adds `data-snoop-src="file:line:col"`
+  to intrinsic JSX elements. The scanner builds a containment index from source
+  locations to components. Do not depend on React fiber internals or
+  `_debugSource`; React 19 removed it.
+- **Style resolution:** browser CSSOM is the source of truth for the winning
+  declaration and resolved value. PostCSS parsing supplies file/line provenance
+  and the token table. Tailwind v3 theme values come from Tailwind's
+  `resolveConfig`; Tailwind v4 values come from CSS `@theme` variables and the
+  generated stylesheet. Do not reimplement the Tailwind engine. Dynamic class
+  names are read-only and labelled.
+- **Dashboard stack:** Preact plus plain CSS. No UI kit.
+- **Manifest location:** `.snoop/manifest.json` by default. Do not write a root
+  `components.json`; it collides with shadcn/ui projects. `scan --out` can
+  override.
+- **Docs:** Markdown in `docs/` for the MVP. Keep it site-agnostic so VitePress
+  or Starlight can consume it later. Relative-link checking is active from M0.
+  The quickstart e2e test goes live as soon as `/ui` exists in M2.
+- **Static viewer:** a single-file `snoop scan --report` is an M6 stretch goal,
+  capped at 2–3 days and cut first if M6 is tight. A full static viewer is
+  post-0.1.
+- **Measurement in CI:** snapshot export from the open app is the first
+  post-0.1 follow-up. Playwright is only a separate optional package if demand
+  appears. Do not add Playwright to the core install.
+- **Publishing:** deferred. Keep the package private with
+  `"license": "UNLICENSED"` until the npm name, trademark, and license are
+  resolved. M6 only runs a packed-tarball and `npm publish --dry-run` check.
+
+## 6. Stack and version policy
+
+- Package manager: pnpm 11.
+- Node: `>=22.18.0`. This is the highest real floor of the toolchain: Vite 8
+  requires `>=22.12.0`, and tsup 9 requires `^22.18.0 || ^24.11.0 || >=26.0.0`.
+- Runtime shape: ESM only, `"type": "module"`.
+- Build: tsup for Node entries, Vite for the browser client and runtime.
+- Tests: Vitest.
+- Contracts: zod 4.6.x, including `z.toJSONSchema()` for committed JSON Schemas.
+- Dashboard: Preact 11 plus plain CSS.
+- Peer ranges:
+  - `react`: `^18.3.0 || ^19.0.0`
+  - `react-dom`: `^18.3.0 || ^19.0.0`
+  - `vite`: `^7.0.0 || ^8.0.0` (optional peer)
+  - `tailwindcss`: `^3.4.0 || ^4.0.0` (optional peer)
+
+### CI matrix
+
+Test the endpoints, not the cross-product.
+
+| Axis | Primary | Compatibility | Nightly |
+| --- | --- | --- | --- |
+| Node | 24 | 22 | 26 |
+| React | 19.3.x | 18.3.1 | latest |
+| Vite | 8.3.x | 7.3.x | latest |
+| Tailwind | 4.3.x | 3.4.x | latest |
+| TypeScript build | 6.0.x | declarations checked on 5.9/6.0/7.0 | next |
+
+The build/lint TypeScript version is pinned to 6.0.x because typescript-eslint
+8.72 declares `typescript >=4.8.4 <6.1.0`. Declaration consumers are still
+checked against the newer compiler in the compatibility job.
+
+Fixtures:
+
+- `examples/demo-modern`: React 19 + Vite 8 + Tailwind 4, with CSS `@theme`.
+- `examples/demo-legacy`: React 18 + Vite 7 + Tailwind 3, with a
+  `tailwind.config.*` theme.
+
+Both fixtures should render a mirrored component set so resolver results can be
+compared. Do not add a full matrix of cross-combinations without a reported bug.
+The React, Vite, Tailwind, and TypeScript-consumer matrix jobs land with those
+fixtures in M1; until then the Node axis and the quality job are the active CI
+gates.
+
+Pin exact runtime dependency versions in the lockfile. Keep peer ranges as ranges.
+
+## 7. Target repository layout
+
+```
+snoop-ui/
+├─ AGENTS.md
+├─ handbook.md
+├─ package.json
+├─ tsconfig.json
+├─ tsup.config.ts
+├─ vite.client.config.ts
+├─ vitest.config.ts
+├─ pnpm-workspace.yaml
+├─ docs/
+├─ examples/
+│  ├─ demo-modern/
+│  └─ demo-legacy/
+├─ scripts/
+├─ src/
+│  ├─ index.ts
+│  ├─ config.ts
+│  ├─ schema/{common,manifest,diagnostics,config}.ts
+│  ├─ scanner/
+│  ├─ styles/
+│  ├─ rules/
+│  ├─ runtime/
+│  ├─ server/
+│  ├─ plugin/
+│  ├─ client/
+│  ├─ cli/
+│  └─ utils/
+└─ tests/
+   ├─ unit/
+   ├─ golden/
+   ├─ fixtures/
+   ├─ parity/
+   └─ safety/
+```
+
+This is a single package. The folders map to future `@snoop-ui/*` package
+boundaries, but do not split the repo until a boundary hurts.
+
+## 8. Commands
+
+Target commands, wired as M0 lands:
+
+```bash
+pnpm install
+pnpm dev
+pnpm build
+pnpm test
+pnpm test:watch
+pnpm typecheck
+pnpm lint
+pnpm format
+pnpm check          # the single local gate; must match CI
+pnpm docs:links
+pnpm pack:smoke
+pnpm licenses:check
+```
+
+Do not add a script without wiring it into `pnpm check` or CI. Do not weaken a
+gate to make CI pass; fix the cause or raise the issue.
+
+## 9. Architecture rules
+
+- Server code must never import browser-only modules. The runtime agent must
+  never import Node built-ins.
+- The plugin is Vite-first. Keep the server core bundler-agnostic so `unplugin`
+  can be added in v1 without a rewrite.
+- The client is isolated from the host app's React. Do not import the app's
+  React or UI kit into the dashboard.
+- Every scan failure is per-file: one unparsable file becomes a warning, never a
+  crashed scan.
+- Manifest output is deterministic: sorted arrays, POSIX-relative paths, stable
+  IDs, no timestamps in the artifact.
+- Diagnostic fingerprints must survive ordinary line shifts; do not fingerprint
+  on line numbers alone.
+- Measurements are a separate payload/artifact, not merged into the manifest by
+  default.
+- Style provenance must distinguish `EXTRACTED` from `INFERRED`. When a source
+  line is ambiguous, say so.
+- Rules are independent functions over the manifest and style data. No rule may
+  depend on another rule's output.
+- The browser agent must be cheap: measure visible elements by default, and send
+  full style detail only for the selected element.
+
+## 10. Coding conventions
+
+- TypeScript strict. Avoid `any`; if it is unavoidable, isolate it and explain.
+- Prefer small pure functions and explicit types at module boundaries.
+- Validate external input with zod. Do not hand-roll schema checks.
+- User-facing errors should be plain language and link to a troubleshooting
+  entry when one exists.
+- Prefer plain CSS for the dashboard. Do not add a component library.
+- Keep the runtime agent and client bundles small; check the budgets before
+  adding a dependency.
+- No console noise in production paths. Dev-only logs are fine behind a flag.
+- Tests live next to the behavior they cover; fixtures live under `tests/`.
+- Update the relevant docs in the same PR as a behavior change.
+- Add a changeset for user-facing changes once the package is publishable.
+
+## 11. Testing and CI gates
+
+Every release must keep these green:
+
+- Scanner golden tests: fixture projects in, expected manifests out.
+- Resolver fixtures: inline, global CSS, CSS Modules, Tailwind v3, Tailwind v4.
+- Measurement parity: Playwright compares Snoop values with the browser's own
+  `boundingBox()` and `getComputedStyle()` within 1px.
+- Rules: positive and negative fixture per rule.
+- Baseline: known issues hidden, new issues visible, fingerprints stable.
+- Safety: production build contains no Snoop code or source tags.
+- Privacy: no outbound network requests from Snoop at runtime.
+- Packaging: `npm pack` installs into a fresh fixture and opens `/ui`.
+- Docs: relative links pass; quickstart commands are exercised in e2e.
+- Performance: 500-component synthetic project; first scan and incremental scan
+  budgets recorded.
+- Bundle budgets: runtime agent and client sizes enforced.
+- Supply chain: lockfile, license check, advisory check.
+
+## 12. Things not to do
+
+- Do not add AI, analytics, crash reporting, or telemetry.
+- Do not add outbound network calls to the package.
+- Do not start write-back, undo, or source editing before v1.
+- Do not add Next.js, webpack, Rspack, or esbuild support before v1.
+- Do not add Playwright to the core install.
+- Do not write a root `components.json`.
+- Do not rely on React fiber internals or `_debugSource`.
+- Do not reimplement Tailwind resolution; use Tailwind's APIs and generated CSS.
+- Do not edit dynamic class names or string-replace source.
+- Do not publish under a final name or license before the decision is recorded.
+- Do not split into a monorepo prematurely.
+- Do not add a dependency that conflicts with the license policy or bundle
+  budgets.
+
+## 13. PR and commit conventions
+
+- One milestone slice per PR; keep changes reviewable.
+- Commit messages: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`.
+- Include the reason for a new dependency in the PR description and update the
+  dependency notes in `docs/` if user-facing.
+- Never commit `dist/`, `.snoop/`, coverage output, Playwright artifacts, or
+  local config.
+- If a decision in this file changes, update this file and the relevant docs in
+  the same PR.
+
+## 14. Decision log
+
+| Date | Decision | Rationale |
+| --- | --- | --- |
+| 2026-11-11 | Vite-first, single package | Fastest path to a usable MVP; split later only when needed |
+| 2026-11-11 | Iframe + in-app overlay, pop-out fallback | Zero-config measurement of the running app without a providers registry |
+| 2026-11-11 | Tags plus containment index for source mapping | React 18/19 safe; no dependency on fiber internals |
+| 2026-11-11 | CSSOM truth, PostCSS provenance | Accurate values for any CSS source; static labels for editing later |
+| 2026-11-11 | Tailwind v3 `resolveConfig`, v4 `@theme` | Use Tailwind's own semantics instead of a fragile parser |
+| 2026-11-11 | Markdown docs in MVP | Content first; site after beta feedback |
+| 2026-11-11 | Single-file report as M6 stretch | Cheap static artifact without committing to a full viewer |
+| 2026-11-11 | Snapshot export after 0.1; Playwright separate | Keeps the default install small and local-first |
+| 2026-11-11 | Publishing name and license deferred | Avoid blocking engineering on an unresolved brand/license decision |
+| 2026-11-11 | Node floor `>=22.18.0` | Highest real toolchain floor: Vite 8 needs 22.12, tsup 9 needs 22.18 |
+| 2026-11-11 | Build/lint TypeScript 6.0.x | typescript-eslint 8.72 does not accept TypeScript 7 yet; consumers are still checked against 7.0 |
+| 2026-11-11 | `attw --profile esm-only`, `licenses:check` script | The package is ESM-only; `pnpm licenses` is a pnpm builtin and cannot be a script name |
+
+## 15. How to use this file
+
+At the start of a task:
+
+1. Read `handbook.md` and this file.
+2. Check the current milestone and stay inside it.
+3. Inspect the existing code and tests before proposing changes.
+4. Make the smallest change that satisfies the milestone gate.
+5. Run `pnpm check` and the relevant CI gates.
+6. Update docs and this decision log when a decision changes.
+
+If a request conflicts with this file, surface the conflict before coding.

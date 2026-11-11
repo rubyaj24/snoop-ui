@@ -1,0 +1,36 @@
+# Documentation
+
+Snoop is in M0 foundations. These pages describe the planned MVP and grow with
+the implementation. Start with the [quickstart](quickstart.md) once the package
+is installable.
+
+## Guides
+
+- [Quickstart](quickstart.md)
+- [Concepts](concepts.md)
+- [CLI reference](cli.md)
+- [Configuration](config.md)
+- [Schema reference](schema.md)
+- [Troubleshooting](troubleshooting.md)
+- [Security and privacy](security.md)
+
+## Styling
+
+- [Styling overview](styling/README.md)
+- [Inline styles](styling/inline.md)
+- [Global CSS](styling/global-css.md)
+- [CSS Modules](styling/css-modules.md)
+- [Tailwind CSS](styling/tailwind.md)
+
+## Rules
+
+- [Rules overview](rules/README.md)
+- [Hardcoded token match](rules/token-hardcoded-match.md)
+- [Near token match](rules/token-near-match.md)
+- [Undefined CSS variable](rules/token-undefined-var.md)
+
+## Project
+
+- [Contributing](../CONTRIBUTING.md)
+- [Product and strategy handbook](../handbook.md)
+- [Engineering instructions for agents](../AGENTS.md)

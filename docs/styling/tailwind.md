@@ -1,0 +1,34 @@
+# Tailwind CSS
+
+Snoop supports Tailwind v3 and v4 without reimplementing the Tailwind engine.
+
+## Values
+
+Utility values come from the generated stylesheet the browser is using. That
+keeps the reported value aligned with what the app actually renders.
+
+## Tokens
+
+- **Tailwind v3:** theme values come from Tailwind's own `resolveConfig`, so
+  `theme.extend` and config files are respected.
+- **Tailwind v4:** theme values come from CSS `@theme` variables and the
+  generated stylesheet.
+
+## Source labels
+
+The class string in JSX supplies the source location. Dynamic class names are
+read-only and labelled. A utility that resolves through several classes is shown
+as a composed source.
+
+## Fixtures
+
+The CI fixtures deliberately exercise both paths:
+
+- `examples/demo-legacy` uses a `tailwind.config.*` theme.
+- `examples/demo-modern` uses CSS `@theme`.
+
+## Related
+
+- [Styling overview](README.md)
+- [Near token match](../rules/token-near-match.md)
+- [Configuration](../config.md)

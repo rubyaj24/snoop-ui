@@ -1,0 +1,134 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { z } from 'zod';
+import { describe, expect, it } from 'vitest';
+import { ConfigSchema } from '../../src/schema/config.js';
+import { DiagnosticsFileSchema, sortDiagnostics } from '../../src/schema/diagnostics.js';
+import { ManifestSchema, sortManifest, type Manifest } from '../../src/schema/manifest.js';
+
+const schemaDirectory = resolve(import.meta.dirname, '../../schemas');
+
+describe('manifest schema', () => {
+  it('applies deterministic defaults', () => {
+    const manifest = ManifestSchema.parse({ version: 1 });
+
+    expect(manifest).toEqual({
+      version: 1,
+      tokens: {},
+      nodes: [],
+      edges: [],
+      errors: [],
+    });
+  });
+
+  it('rejects an unknown manifest version', () => {
+    expect(() => ManifestSchema.parse({ version: 2 })).toThrow();
+  });
+
+  it('sorts nodes, edges, errors, and tokens deterministically', () => {
+    const input: Manifest = {
+      version: 1,
+      tokens: { '--space-2': '8px', '--space-1': '4px' },
+      nodes: [
+        {
+          id: 'cmp:src/Z.tsx#Z',
+          kind: 'component',
+          name: 'Z',
+          file: 'src/Z.tsx',
+          props: [],
+        },
+        {
+          id: 'cmp:src/A.tsx#A',
+          kind: 'component',
+          name: 'A',
+          file: 'src/A.tsx',
+          props: [],
+        },
+      ],
+      edges: [
+        {
+          from: 'cmp:src/Z.tsx#Z',
+          to: 'cmp:src/A.tsx#A',
+          relation: 'renders',
+          confidence: 'EXTRACTED',
+        },
+      ],
+      errors: [
+        { code: 'parse/syntax', file: 'src/Z.tsx', message: 'Z failed' },
+        { code: 'parse/syntax', file: 'src/A.tsx', message: 'A failed' },
+      ],
+    };
+
+    const sorted = sortManifest(input);
+
+    expect(sorted.tokens).toEqual({ '--space-1': '4px', '--space-2': '8px' });
+    expect(sorted.nodes.map((node) => node.name)).toEqual(['A', 'Z']);
+    expect(sorted.errors.map((error) => error.file)).toEqual(['src/A.tsx', 'src/Z.tsx']);
+  });
+});
+
+describe('diagnostics schema', () => {
+  it('round-trips a diagnostic and sorts by source position', () => {
+    const file = DiagnosticsFileSchema.parse({
+      version: 1,
+      diagnostics: [
+        {
+          code: 'token/near-match',
+          severity: 'warning',
+          confidence: 'INFERRED',
+          file: 'src/Card.module.css',
+          range: { start: { line: 14, col: 3 }, end: { line: 14, col: 17 } },
+          message: 'padding: 13px is close to --space-3 (12px).',
+          fingerprint: 'token/near-match:src/Card.module.css:padding:13px',
+        },
+        {
+          code: 'token/undefined-var',
+          severity: 'warning',
+          confidence: 'INFERRED',
+          file: 'src/Card.module.css',
+          range: { start: { line: 3, col: 3 }, end: { line: 3, col: 20 } },
+          message: 'Unknown CSS variable --spce-3.',
+          fingerprint: 'token/undefined-var:src/Card.module.css:--spce-3',
+        },
+      ],
+    });
+
+    const sorted = sortDiagnostics(file);
+    expect(sorted.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'token/undefined-var',
+      'token/near-match',
+    ]);
+  });
+});
+
+describe('config schema', () => {
+  it('provides the documented defaults', () => {
+    const config = ConfigSchema.parse({});
+
+    expect(config.include).toEqual(['src/**/*.{jsx,tsx}']);
+    expect(config.tolerance).toEqual({ px: 1 });
+    expect(config.basePath).toBe('/ui');
+    expect(config.appUrl).toBe('/');
+    expect(config.baseline).toBe('.snoop/baseline.json');
+  });
+
+  it('rejects an invalid base path', () => {
+    expect(() => ConfigSchema.parse({ basePath: 'ui' })).toThrow();
+  });
+});
+
+describe('generated JSON schemas', () => {
+  it('are reproducible from the zod contracts', async () => {
+    const entries = [
+      ['manifest.v1.json', ManifestSchema],
+      ['diagnostics.v1.json', DiagnosticsFileSchema],
+      ['config.v1.json', ConfigSchema],
+    ] as const;
+
+    for (const [fileName, schema] of entries) {
+      const committed = JSON.parse(await readFile(resolve(schemaDirectory, fileName), 'utf8'));
+      const generated = z.toJSONSchema(schema, { target: 'draft-2020-12' });
+      expect(committed).toEqual(generated);
+    }
+  });
+});

@@ -1,0 +1,57 @@
+# Concepts
+
+Snoop has one data model shared by the dashboard, CLI, CI, and future tools.
+
+## Manifest
+
+The manifest is a deterministic JSON document describing components and how they
+use each other. Its default location is `.snoop/manifest.json`. See the
+[schema reference](schema.md).
+
+## Diagnostics
+
+A diagnostic is a problem with a source range, severity, confidence, message,
+optional fix, and a stable fingerprint. Diagnostics are separate from the
+manifest so they can be consumed by a CLI or CI job later.
+
+## Confidence
+
+- `EXTRACTED` means Snoop read the fact directly from source or the browser.
+- `INFERRED` means Snoop matched it indirectly, for example a numeric value near
+  a token or a source line that could not be mapped unambiguously.
+
+The dashboard labels both. Rules should prefer fewer `INFERRED` findings over
+more coverage.
+
+## Baseline
+
+A baseline stores fingerprints of known diagnostics so a first scan is not a
+wall of warnings. The fingerprint intentionally excludes line numbers, so an
+edit elsewhere in the file does not resurface an issue.
+
+## Dev-only model
+
+Snoop is a dev tool. The Vite plugin uses `apply: 'serve'`, and the runtime agent
+and source tags must be absent from production builds. See
+[security and privacy](security.md).
+
+## Measurement model
+
+The dashboard embeds the running app in a same-origin iframe. The runtime agent
+lives inside the app, measures rendered elements, and draws the overlay in the
+app document. A pop-out tab is the fallback when framing is blocked. Components
+that are not rendered on the current route are shown as not rendered rather than
+guessed.
+
+## Style provenance
+
+The browser's CSSOM is the source of truth for the winning declaration and
+resolved value. Static parsing supplies file and line labels. When a source line
+is ambiguous, the label is `INFERRED`. Tailwind v3 theme values come from
+Tailwind's own config resolution; Tailwind v4 values come from CSS `@theme`
+variables and the generated stylesheet.
+
+## Scope
+
+The MVP is read-only. Editing, diffs, undo, and CI gating are v1 work. See the
+[rules overview](rules/README.md) for the diagnostics that ship first.

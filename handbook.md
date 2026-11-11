@@ -1,0 +1,338 @@
+# Snoop: Docs, Strategy and Dependencies Handbook
+
+The working reference for building Snoop, a local, no-AI inspector that scans a React project, shows every component with its geometry and style sources, flags style problems with deterministic rules, and (from v1) edits the source safely. Research notes reflect what was found in November 2026; verify anything marked as unconfirmed before relying on it.
+
+## 1. Positioning
+
+**One line:** Swagger UI for your components. Install it, open `/ui`, and see what you shipped and what is wrong with it.
+
+**Audience:** developers inheriting or maintaining a React app, designers reviewing what was built, and tech leads who want style drift caught in CI.
+
+### Competitive landscape
+
+| Tool | What it is | Overlap | Snoop's angle |
+| --- | --- | --- | --- |
+| Onlook | Open-source visual editor for React that writes changes back to code; AI features included | Write-back, Tailwind and CSS Modules | Separate app vs. an npm package inside the project; no diagnosis layer |
+| react-rewrite | Overlay editor via local proxy; no AI; writes to source | Write-back, no-AI claim | Tailwind-centred, one page at a time, no component tree or issues engine |
+| Visualize Library | Zero-config component explorer with docgen props | Catalog, props | Read-only; no geometry, cascade or write-back |
+| AnyComp | Auto-registers components, Storybook-style browser | Catalog | No geometry or style analysis |
+| PropCreep Insight | Component tree and `components.json` with a static viewer | Manifest and viewer idea | Optional AI keys; read-only; low reach |
+| Storybook / Ladle | Component explorers driven by hand-written stories | Catalog | Stories required; no runtime style diagnosis |
+
+**What nobody combined (as far as the research found):** a `/ui` route from an npm install, labelled geometry skeletons, one resolver across inline, Tailwind, global CSS and CSS modules, a rule-based issues engine, a static JSON manifest, and no AI. The search was limited, so keep watching this space.
+
+**Unconfirmed:** whether Onlook's current release is Mac-only. Older releases had a Windows build. Do not base strategy on a platform gap; the lasting advantage is that Snoop lives inside the project and works on any OS, editor and CI.
+
+## 2. Product principles
+
+1. **Accuracy before breadth.** Measured numbers must match browser DevTools. One wrong number costs more trust than ten missing features earn.
+2. **Calm by default.** Few alerts, each actionable, each labelled with confidence. A baseline feature hides existing issues so the first scan is not 800 warnings.
+3. **Safe edits.** Preview, diff, undo, git-dirty warning, project-folder writes only.
+4. **Local-first, no AI in core.** No network calls, no telemetry, no keys. AI, if ever, is a separate opt-in package.
+5. **Zero-config, with escape hatches.** It works on an existing repo with one install; config exists for providers, tokens and ignores.
+6. **One schema everywhere.** The UI, CLI, CI and any future editor extension read the same manifest and diagnostic formats.
+
+## 3. Architecture
+
+### Packages
+
+| Package | Responsibility |
+| --- | --- |
+| `@snoop-ui/core` | Config, shared types, schema validation, event bus |
+| `@snoop-ui/scanner` | Component discovery, props, usage graph, content-hash cache |
+| `@snoop-ui/styles` | Style resolver for inline, Tailwind, global CSS and CSS modules; token table |
+| `@snoop-ui/rules` | Issues engine: rules that read the manifest and style data and emit diagnostics |
+| `@snoop-ui/runtime` | Small browser agent: measures rendered boxes, reads the cascade, catches render errors |
+| `@snoop-ui/writer` | Write-back: AST edits, diff, undo stack (v1) |
+| `@snoop-ui/vite-plugin`, `@snoop-ui/unplugin` | Serve `/ui`, inject the tagging transform, bridge browser and server |
+| `@snoop-ui/client` | The `/ui` dashboard (tree, panels, issues) |
+| `snoop-ui` | The CLI and the package users install: `scan`, `check`, `init` |
+
+Start as a single package with internal folders and split into a monorepo when a boundary hurts. Splitting early costs more than it saves.
+
+### Data flow
+
+1. **Scan (static):** parse source into ASTs; find components, props, imports and styling; build the manifest.
+2. **Tag (dev only):** a Babel transform adds a source-location attribute to every JSX element so a clicked element maps to file, line and column. This is needed because React 19 removed the old `_debugSource` fiber field.
+3. **Measure (runtime):** the browser agent reads real boxes, computed styles and matched CSS rules, and sends them to the server.
+4. **Diagnose:** rules combine static facts and measurements into diagnostics.
+5. **Present:** the dashboard renders the tree, geometry, skeleton and issues. `snoop scan` writes the same data to `components.json` for the static viewer.
+6. **Edit (v1):** the panel sends an edit request; the writer applies an AST change, shows a diff, writes the file, and records an undo entry; the dev server hot-reloads.
+
+### Manifest sketch
+
+```json
+{
+  "version": 1,
+  "tokens": { "--space-3": "12px" },
+  "nodes": [
+    {
+      "id": "cmp:src/Card.tsx#Card",
+      "kind": "component",
+      "name": "Card",
+      "file": "src/Card.tsx",
+      "props": [{ "name": "title", "type": "string", "required": true }]
+    }
+  ],
+  "edges": [
+    {
+      "from": "cmp:src/Page.tsx#Page",
+      "to": "cmp:src/Card.tsx#Card",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    }
+  ]
+}
+```
+
+The node-and-edge shape with a confidence label (EXTRACTED for facts read from source, INFERRED for suggestions) is borrowed from how Graphify structures its graph. It also lets other tools read Snoop's output.
+
+### Diagnostic sketch
+
+```json
+{
+  "code": "token/near-match",
+  "severity": "warning",
+  "confidence": "INFERRED",
+  "file": "src/Card.module.css",
+  "range": { "start": { "line": 14, "col": 3 }, "end": { "line": 14, "col": 17 } },
+  "message": "padding: 13px is close to --space-3 (12px).",
+  "fix": { "kind": "replace", "text": "var(--space-3)" }
+}
+```
+
+This mirrors how language servers report problems (range, severity, code, message, optional text edit), so a VS Code extension can reuse it later.
+
+### Config sketch
+
+```ts
+import { defineConfig } from 'snoop-ui'
+
+export default defineConfig({
+  include: ['src/**/*.{tsx,jsx}'],
+  tokens: ['src/styles/tokens.css'],
+  providers: './snoop.providers.tsx',
+  tolerance: { px: 1 },
+  baseline: '.snoop/baseline.json',
+})
+```
+
+## 4. Dependencies
+
+Versions are intentionally omitted here: pin exact versions in the lockfile, test against the current and previous major of each peer, and record the tested range in the docs.
+
+### Runtime dependencies
+
+| Dependency | Used for | Stage | Risk and fallback |
+| --- | --- | --- | --- |
+| `react-docgen-typescript` | Component names, props, types, defaults | MVP | Slow on very large TypeScript projects; cache results and fall back to `react-docgen` for plain JS |
+| `@babel/parser`, `@babel/traverse` | JSX parsing, tagging transform, skeleton tree | MVP | Stable and widely used; tagging must stay fast in dev |
+| `postcss`, `postcss-selector-parser`, `postcss-value-parser` | Parse CSS and CSS Modules, match selectors, read values | MVP | Mature; edge cases in nested CSS and preprocessors need fixtures |
+| `tailwindcss` (peer) | Map class names to values using the project's own theme | MVP | v3 reads a config file; v4 moved theme into CSS (`@theme`). Support both and verify against current docs |
+| `unplugin` | One plugin codebase for Vite, webpack, Rspack and esbuild | MVP (Vite), v1 (others) | Bundler API differences; Vite first, others by demand |
+| `ws` | Browser-to-server channel for measurements and edits | MVP | Small and stable; bind to `127.0.0.1` only |
+| `chokidar` | File watching for incremental re-scan | MVP | Use the bundler's watcher where available |
+| `axe-core` | Accessibility checks in the browser agent | v1 | Loaded only when the check is enabled to keep the agent small |
+| `recast` or `magic-string` | Edit source while preserving formatting | v1 | The core risk of write-back; every edit path needs round-trip tests |
+| `zod` (or similar) | Validate config, manifest and diagnostics | MVP | Keep it out of the browser bundle if size matters |
+| `cac` or `commander` | CLI argument parsing | MVP | Either is fine; pick one and stay |
+
+### Peer dependencies
+
+- `react` (the supported range to be decided and tested), `vite` (current and previous major), and `tailwindcss` when the project uses it.
+- Next.js and webpack support arrive through `unplugin` in v1.
+
+### Optional dependencies
+
+- `playwright` for the headless `scan --measure` mode (static manifest with measured sizes). Optional so the default install stays small.
+
+### Development dependencies
+
+- `typescript`, `tsup` (build), `vitest` (tests), `changesets` (releases), `eslint`, `prettier`, `playwright` for end-to-end tests.
+
+### Deliberately avoided
+
+- Any AI SDK, analytics SDK or crash-reporting SDK.
+- Anything that makes outbound network calls at install or run time.
+- Large UI kits in the dashboard bundle; use a small renderer and plain CSS so the tool itself stays easy to inspect.
+
+### Dependency rules
+
+1. **Few and boring.** Prefer widely used, actively maintained packages with permissive licenses.
+2. **Pin and audit.** Lockfile committed; automated advisory checks in CI; review changelogs on major updates.
+3. **License check in CI.** Fail the build on a license that conflicts with the project's chosen license.
+4. **Bundle budget.** Set a size limit for the runtime agent and the client bundle, and fail CI when exceeded.
+5. **No network in tests.** A CI job fails if the package makes an outbound request.
+6. **Supply chain hygiene.** Two-factor on the npm account, provenance on published packages, and a small list of maintainers with publish rights.
+
+## 5. Strategies
+
+### 5.1 Scanner strategy
+
+- Discover components through exports that return JSX, not by file name alone; include default and named exports and `forwardRef`/`memo` wrappers.
+- Build the usage graph from imports plus JSX usage; mark ambiguous cases as INFERRED instead of hiding them.
+- Cache per file by content hash; re-scan only changed files and their dependents.
+- Handle failures per file: one unparsable file must produce a warning in the UI, never a crashed scan.
+- Exclude `node_modules`, build output and test files by default, with a configurable ignore list.
+
+### 5.2 Style resolver strategy
+
+Two layers answer: which rules style this element, and where do I edit?
+
+- **Runtime layer:** read the browser's stylesheets and test each rule against the element. This gives the real winning rule, overridden declarations and specificity, whatever tool produced the CSS.
+- **Static layer:** map each source (inline object, Tailwind class, global rule, CSS Module rule) to a file and line, so every value carries a label like `padding 16px from .card in Card.module.css:12`.
+- Treat a rule that styles many elements as shared: show how many places it affects before any edit.
+- Dynamic class names (`clsx`, `cva`, ternaries) are read-only at first. Show them, label them, do not edit them.
+
+### 5.3 Write-back strategy (v1)
+
+- Order: inline styles, global CSS, CSS Modules, Tailwind. Each method ships only when its round-trip tests pass.
+- Use AST edits, never string replacement. Preserve formatting and comments.
+- Every edit: preview diff, apply, record undo. Undo must restore files byte for byte.
+- Safety rails: dev only; writes confined to the project folder; refuse when the target file changed on disk since the scan; warn on a dirty git tree; suggest working on a branch.
+- Snap to token: if a typed value is near a token, offer the token rather than creating a one-off value.
+
+### 5.4 Issues engine strategy
+
+- Each rule is a small function over the manifest and style data that returns diagnostics. Rules are independent and individually switchable.
+- Every diagnostic has severity, confidence and, where unambiguous, a fix.
+- **MVP rules:** hardcoded value matches a token; hardcoded value near a token (nearest-number search); undefined variable with a did-you-mean (string distance).
+- **v1 rules:** duplicate token definitions, token overridden locally, global selector leaking in, missing required props, render errors, console errors, failed images, zero-size or overflowing elements, accessibility and contrast.
+- **Shared-library hint:** gated by an app-size score (component count and number of distinct hardcoded values), with user-configurable thresholds so small pages are never nagged.
+- Keep false alarms rare: measure the false-positive rate on the test corpus every release and treat a rise as a bug.
+- Reuse existing linters where they fit (for example Stylelint for generic CSS rules) and write custom rules only for what is unique to Snoop.
+
+### 5.5 Performance strategy
+
+- Budget: a first scan of a 500-component app finishes in seconds to low tens of seconds; incremental scans in under a second. Measure on the real-repo corpus.
+- Run parsing in worker threads or processes for large repos.
+- Lazy-load the heavy checks (accessibility, screenshots) so the dashboard opens fast.
+- The browser agent must have negligible cost to the host app and must not exist in production builds.
+
+### 5.6 Security and privacy strategy
+
+- Bind the server to `127.0.0.1`; reject requests with unexpected origins; use a per-session token for write endpoints so a random web page cannot trigger edits.
+- Apply `apply: 'serve'` so the plugin never runs in production builds; add a build check that the runtime agent and tagging attributes are absent from production output.
+- No telemetry, no network calls. Add a CI test that fails on any outbound request.
+- Publish a short security policy and a private channel for reports.
+
+### 5.7 Testing strategy
+
+| Layer | Tests |
+| --- | --- |
+| Scanner | Golden-file tests: fixture project in, expected manifest out |
+| Resolver | Fixtures for each styling method, including Tailwind v3 and v4 |
+| Rules | One fixture per rule, with positive and negative cases |
+| Measurement | Parity tests comparing Snoop's numbers with the browser's own values |
+| Write-back | Round-trip tests: edit then diff must touch only the intended lines; undo must be byte-identical |
+| End to end | Playwright runs against the demo app and real-repo corpus |
+| Safety | Production build contains no Snoop code; no outbound network calls |
+
+Maintain a **real-repo corpus** of 5 to 10 open-source React projects across Vite, Next and webpack. Run it on every release.
+
+### 5.8 Release strategy
+
+- `0.x` until v1; semver after. Changesets for versioning and a public changelog.
+- Publish a `0.0.1` placeholder early to reserve the name; real releases begin with `0.1` after the MVP beta.
+- Use npm provenance, a documented release checklist, and a canary tag for testing before stable.
+- Decide the license (MIT or Apache 2.0) before the first real publish.
+
+### 5.9 Adoption strategy
+
+1. **Beta with 5 to 10 real teams** before `0.1`; collect false positives and setup friction.
+2. **Lead with `snoop check` in CI** for tech leads, and the `/ui` view for designers; they are different buyers of the same tool.
+3. **Show, do not tell:** a 60-second demo that installs Snoop on a real repo and fixes one conflict.
+4. **Interoperate:** export a manifest others can read, and a report that pastes into tickets.
+5. **Be honest in comparisons** with Onlook, react-rewrite and Storybook; position on diagnosis, no-AI local operation and package-inside-the-project.
+6. **Open source** with clear contribution guides and good-first-issues built from the rule list; rules are an easy way for others to contribute.
+
+### 5.10 AI strategy
+
+- Not in the MVP or v1, and never in core.
+- Consider a separate opt-in `@snoop-ui/ai` package only when users repeatedly ask for explanations or fixes that rules cannot provide, many issues remain unfixable automatically, and a real case corpus exists to evaluate suggestions.
+- If built: off by default, bring-your-own key or local model, limited to explaining issues and proposing fixes for ambiguous cases; every suggestion passes through the same diff preview, undo and deterministic validation.
+- A cheap earlier step: keep the JSON output clean so a user's own assistant can read it, with no AI inside Snoop.
+
+## 6. Documentation plan
+
+### Docs site map
+
+| Section | Contents | Ships with |
+| --- | --- | --- |
+| Quickstart | Install, add the plugin, open `/ui`, in under 5 minutes | MVP |
+| Concepts | Manifest, diagnostics, confidence labels, baseline, dev-only model | MVP |
+| Styling guides | One page each: inline, Tailwind (v3 and v4), global CSS, CSS Modules; what is read, what is editable | MVP, expanded in v1 |
+| Rules reference | One page per rule using the template below | MVP, grows with rules |
+| CLI reference | `scan`, `check`, `init`, flags, exit codes | MVP, `check` in v1 |
+| Config reference | Every option with defaults and examples | MVP |
+| Schema reference | Manifest and diagnostic formats, versioning policy | MVP |
+| Editing guide | Safety model, preview, undo, what cannot be edited | v1 |
+| CI guide | Running `snoop check`, baselines, failing builds | v1 |
+| Troubleshooting | Plain-language errors and fixes (for example: couldn't find the source for an element) | MVP |
+| Security and privacy | What runs, what is written, what never leaves the machine | MVP |
+| Contributing | Setup, writing a rule, test fixtures | MVP |
+| Changelog and migration | Per release | Every release |
+
+### Rule page template
+
+1. Rule code and one-sentence purpose
+2. Why it matters
+3. Bad example and good example
+4. When it fires, and when it deliberately does not
+5. Severity and confidence
+6. Whether an automatic fix exists, and what it changes
+7. How to configure or mute it
+
+### Documentation quality bar
+
+- **Docs as tests:** code samples in the docs run in CI against the demo app.
+- Every error message links to a troubleshooting entry.
+- Write for two readers: a developer who wants exact detail, and a designer who wants plain words. Keep a short glossary (token, cascade, specificity, baseline).
+- Version the docs with the package; the schema reference states which version of the manifest each release writes.
+
+## 7. Risk register
+
+| Risk | Likelihood | Impact | Mitigation |
+| --- | --- | --- | --- |
+| React 19 source-location changes break click-to-source | Medium | High | Own Babel tagging attributes; test against React 18 and 19 |
+| Tailwind v4 CSS-first theme breaks the class resolver | Medium | High | Resolve through Tailwind's own APIs; fixtures for v3 and v4; verify against current docs |
+| Write-back mangles formatting or edits wrong lines | Medium | Very high | AST edits, round-trip tests, preview and undo, ship per styling method |
+| False alarms erode trust | High | High | Confidence labels, baseline, false-positive metric on the corpus |
+| Dynamic class names cannot be edited | High | Medium | Read-only label; document the limit |
+| Competitors (Onlook, react-rewrite) move into diagnosis | Medium | Medium | Lead with the issues engine and interoperability; stay fast and small |
+| Large repos make scans slow | Medium | Medium | Cache, incremental scans, worker processes, performance budget |
+| Server abused from a web page | Low | High | Localhost only, origin checks, per-session token on writes |
+| Name conflict or trademark issue with Snoop | Low | Medium | Check domain, GitHub org, npm scope and trademarks before publishing |
+| Single-maintainer burnout | Medium | High | Keep scope tight, document decisions, recruit contributors via rules |
+
+## 8. Success metrics
+
+**MVP**
+
+- Finds at least 95% of components on the test corpus
+- Numbers match browser DevTools on all parity tests
+- Fewer than 1 in 10 beta warnings is a false alarm
+- Setup in under 5 minutes
+
+**v1**
+
+- Edits change only the intended lines in every round-trip test; undo is byte-identical
+- Works on at least one Vite, one Next and one webpack project in the wild
+- A handful of external teams running `snoop check` in CI
+
+**Ongoing**
+
+- Weekly installs and returning users
+- Share of diagnostics muted or dismissed (a high share signals noisy rules)
+- Median time from install to first useful finding
+
+## 9. Open decisions
+
+1. **License:** MIT or Apache 2.0.
+2. **Supported React range** and minimum Vite version.
+3. **Package naming:** single `snoop-ui` package or a scoped monorepo from day one; check that `@snoop-ui` is available on npm.
+4. **Tailwind v4 approach:** which Tailwind APIs to rely on, after reading current docs.
+5. **Static manifest fields:** whether rendered measurements are included by default or only with `--measure`.
+6. **Figma add-on:** offline-only (pasted or exported design data) or token-based live fetch, kept in a separate package either way.
+7. **First beta cohort:** who the 5 to 10 teams are and how they are recruited.
+8. **When to revisit AI:** agree the trigger conditions in section 5.10 now so the decision is not made under hype.
