@@ -20,11 +20,24 @@ Snoop is local-first and intentionally boring about data.
 
 - The dev bridge is intended for `127.0.0.1` only. If the Vite server is exposed
   on a network interface, Snoop warns and write endpoints will refuse requests.
-- WebSocket connections validate the origin and a per-session token.
+- WebSocket connections validate the origin and a per-session token. A browser
+  page on another site cannot open the bridge, and a native client without an
+  `Origin` header is allowed because it cannot be driven by a web page.
+- The dashboard API is read-only. Only `GET` and `HEAD` are accepted, and the
+  dashboard only serves files from its own build directory.
+- The per-session token is generated per dev-server session and is handed to the
+  dashboard through `/__snoop/session`. It is not written to disk and never
+  leaves the machine.
 - Files are written only under `.snoop/` in the MVP. `snoop init` may create
   `snoop.config.ts` when it does not exist.
 - Write-back is v1 and will add a preview, diff, undo, dirty-git warning, and a
   project-folder write boundary.
+
+## What the dashboard can see
+
+The dashboard renders your app in a same-origin iframe and reads the manifest
+that the scanner produced from your source files. It does not read files outside
+the project, and it does not send anything anywhere.
 
 ## Reporting
 

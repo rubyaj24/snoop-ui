@@ -54,6 +54,35 @@ Snoop is a dev tool. The Vite plugin uses `apply: 'serve'`, and the runtime agen
 and source tags must be absent from production builds. See
 [security and privacy](security.md).
 
+## Dashboard and dev server
+
+The Vite plugin serves a read-only dashboard at `basePath` (default `/ui`) and
+a small API under `/__snoop`:
+
+- `/__snoop/session` returns a per-session token, the dashboard path, and the
+  preview URL.
+- `/__snoop/manifest` returns the current manifest, in exactly the shape that
+  `snoop scan` writes to disk.
+- `/__snoop/status` returns the scan state (`idle`, `scanning`, `ready`,
+  `error`), file and component counts, and the time of the last scan.
+- `/__snoop/health` is a liveness probe.
+- `/__snoop/ws` is the WebSocket bridge. It sends the current snapshot on
+  connect and pushes a new snapshot after every scan.
+
+The bridge is read-only. It accepts `ping` (answered with `pong`) and
+`refresh` (rescan now); it ignores everything else. Requests must carry a
+matching `Origin` header and the session token from `/__snoop/session`.
+
+Scans are incremental in practice: the plugin uses Vite's own file watcher,
+debounces change events, and re-runs the scanner, which reuses its
+content-hash cache. A failed file becomes a warning in the dashboard, never a
+failed server.
+
+The dashboard renders the component tree, the detail of the selected
+component, the preview iframe, and any scan warnings. Runtime measurement,
+the overlay, and click-to-source are M3 work; until then the dashboard reports
+source facts only.
+
 ## Measurement model
 
 The dashboard embeds the running app in a same-origin iframe. The runtime agent

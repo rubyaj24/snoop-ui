@@ -1,0 +1,131 @@
+import type { IncomingMessage } from 'node:http';
+import type { Duplex } from 'node:stream';
+import { WebSocket, WebSocketServer } from 'ws';
+import type { ScanService, ScanSnapshot } from './service.js';
+
+export interface SnoopWebSocketOptions {
+  service: ScanService;
+  path?: string;
+}
+
+export interface SnoopWebSocketBridge {
+  handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void;
+  close(): void;
+}
+
+interface ClientMessage {
+  type?: unknown;
+}
+
+const DEFAULT_PATH = '/__snoop/ws';
+
+/**
+ * Read-only WebSocket bridge. It validates the origin and the per-session
+ * token, sends the current snapshot on connect, and pushes every scan update.
+ */
+export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSocketBridge {
+  const path = options.path ?? DEFAULT_PATH;
+  const { service } = options;
+  const wss = new WebSocketServer({ noServer: true });
+  const unsubscribe = service.subscribe((snapshot) => broadcast(snapshot));
+
+  function broadcast(snapshot: ScanSnapshot): void {
+    const payload = JSON.stringify({ type: 'snapshot', snapshot });
+
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(payload);
+      }
+    }
+  }
+
+  function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+    const url = parseUrl(req);
+
+    if (!url || url.pathname !== path) {
+      return;
+    }
+
+    if (!isAllowedOrigin(req)) {
+      reject(socket, 403, 'Forbidden');
+      return;
+    }
+
+    if (url.searchParams.get('token') !== service.token) {
+      reject(socket, 401, 'Unauthorized');
+      return;
+    }
+
+    wss.handleUpgrade(req, socket, head, (client) => {
+      wss.emit('connection', client, req);
+    });
+  }
+
+  wss.on('connection', (client) => {
+    client.send(JSON.stringify({ type: 'snapshot', snapshot: service.getSnapshot() }));
+
+    client.on('message', (data) => {
+      let message: ClientMessage;
+
+      try {
+        message = JSON.parse(data.toString()) as ClientMessage;
+      } catch {
+        return;
+      }
+
+      if (message.type === 'ping') {
+        client.send(JSON.stringify({ type: 'pong' }));
+      } else if (message.type === 'refresh') {
+        void service.refresh();
+      }
+    });
+  });
+
+  return {
+    handleUpgrade,
+    close() {
+      unsubscribe();
+
+      for (const client of wss.clients) {
+        client.terminate();
+      }
+
+      wss.close();
+    },
+  };
+}
+
+function parseUrl(req: IncomingMessage): URL | undefined {
+  try {
+    return new URL(req.url ?? '/', 'http://snoop.local');
+  } catch {
+    return undefined;
+  }
+}
+
+function isAllowedOrigin(req: IncomingMessage): boolean {
+  const origin = req.headers.origin;
+
+  // Non-browser clients omit Origin. Browsers always send it, so reject a
+  // mismatched one instead of trusting a web page opened on another site.
+  if (!origin) {
+    return true;
+  }
+
+  const host = req.headers.host;
+  if (!host) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(origin);
+    return parsed.host === host && (parsed.protocol === 'http:' || parsed.protocol === 'https:');
+  } catch {
+    return false;
+  }
+}
+
+function reject(socket: Duplex, statusCode: number, message: string): void {
+  socket.write(`HTTP/1.1 ${statusCode} ${message}\r\nConnection: close\r\n\r\n`);
+  socket.destroy();
+}

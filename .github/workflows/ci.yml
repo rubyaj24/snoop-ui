@@ -93,9 +93,22 @@ jobs:
       - run: pnpm --package=typescript@${{ matrix.typescript }} dlx tsc --noEmit -p examples/demo-modern/tsconfig.json
       - run: pnpm --package=typescript@${{ matrix.typescript }} dlx tsc --noEmit -p examples/demo-legacy/tsconfig.json
 
-  # M2: add the quickstart e2e job here once /ui exists. It will install the
-  # packed tarball into examples/demo-modern, start the dev server, and assert
-  # that the dashboard renders the component tree.
+  quickstart-e2e:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.10.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm run e2e:quickstart
 
   nightly:
     if: github.event_name == 'schedule'
