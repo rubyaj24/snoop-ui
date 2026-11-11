@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.snoop/
+.tmp/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.tgz
+.DS_Store
+.env
+.env.*
+!.env.example
+pnpm-debug.log*
