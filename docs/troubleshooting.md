@@ -2,6 +2,33 @@
 
 Every user-facing error should eventually link to an entry here.
 
+## The dashboard says it cannot reach the Snoop server
+
+The dashboard is served by the Vite plugin, so the dev server has to be running
+with `snoop()` in `vite.config.ts`. Restart the dev server after adding the
+plugin. The dashboard also expects the API under `/__snoop`; a proxy that
+rewrites paths can break it.
+
+## The dashboard says it is not built
+
+`/ui` returned a 503 because the dashboard bundle is missing. Build the Snoop
+package with `pnpm build` (the published package ships the built dashboard).
+The client is served from `dist/client`.
+
+## Live updates show “Offline”
+
+The WebSocket bridge could not connect. The dashboard still works: it falls
+back to fetching the manifest over HTTP and shows the last snapshot it read.
+Check that nothing proxies or strips WebSocket upgrades on the dev server, and
+that the page origin matches the dev server host.
+
+## The dashboard shows the wrong components
+
+The tree comes from the last scan. Press **Refresh** to rescan, and check
+`/__snoop/status` for the scan state. If the tree is stale, the file watcher
+may not see your files: check the `include` and `exclude` patterns and whether
+the project sits outside the Vite root.
+
 ## The dashboard shows “not rendered”
 
 Snoop measures the app that is actually running. If a component is not on the

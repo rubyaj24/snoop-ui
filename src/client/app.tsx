@@ -1,8 +1,741 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import {
+  connectSocket,
+  fetchManifest,
+  fetchSession,
+  fetchStatus,
+  requestRefresh,
+  type ScanSnapshot,
+  type ScanStatus,
+  type SessionInfo,
+} from './api.js';
+import { filterNodes, indexManifest, type ComponentTreeItem, type ManifestIndex } from './tree.js';
+import type { ComponentNode, ScanError } from '../schema/manifest.js';
+
+type ConnectionState = 'connecting' | 'open' | 'closed';
+
+const RECONNECT_DELAY = 1500;
+
 export function App() {
+  const [session, setSession] = useState<SessionInfo | null>(null);
+  const [snapshot, setSnapshot] = useState<ScanSnapshot | null>(null);
+  const [connection, setConnection] = useState<ConnectionState>('connecting');
+  const [fatal, setFatal] = useState<string | null>(null);
+  const [transportError, setTransportError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const [previewKey, setPreviewKey] = useState(0);
+  const socketRef = useRef<WebSocket | null>(null);
+
+  const applySnapshot = useCallback((next: ScanSnapshot) => {
+    setSnapshot((current) => {
+      if (current && next.updatedAt < current.updatedAt) {
+        return current;
+      }
+
+      return next;
+    });
+  }, []);
+
+  const loadHttp = useCallback(async () => {
+    const [manifest, status] = await Promise.all([fetchManifest(), fetchStatus()]);
+
+    applySnapshot({
+      status: status.status,
+      manifest,
+      ...(status.stats ? { stats: status.stats } : {}),
+      ...(status.error ? { error: status.error } : {}),
+      updatedAt: status.updatedAt,
+    });
+  }, [applySnapshot]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function bootstrap(): Promise<void> {
+      try {
+        const sessionInfo = await fetchSession();
+        if (cancelled) {
+          return;
+        }
+
+        setSession(sessionInfo);
+        await loadHttp();
+      } catch (error) {
+        if (!cancelled) {
+          setFatal(errorMessage(error));
+        }
+      }
+    }
+
+    void bootstrap();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loadHttp]);
+
+  useEffect(() => {
+    if (!session) {
+      return;
+    }
+
+    let closed = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let socket: WebSocket | null = null;
+
+    function open(): void {
+      setConnection('connecting');
+
+      socket = connectSocket(session?.token ?? '', {
+        onOpen() {
+          setConnection('open');
+        },
+        onSnapshot(next) {
+          applySnapshot(next);
+          setConnection('open');
+        },
+        onClose() {
+          if (closed) {
+            return;
+          }
+
+          setConnection('closed');
+          retry = setTimeout(open, RECONNECT_DELAY);
+        },
+      });
+
+      socket.addEventListener('error', () => {
+        socket?.close();
+      });
+
+      socketRef.current = socket;
+    }
+
+    open();
+
+    return () => {
+      closed = true;
+
+      if (retry) {
+        clearTimeout(retry);
+      }
+
+      socket?.close();
+      socketRef.current = null;
+    };
+  }, [session, applySnapshot]);
+
+  const index = useMemo(() => (snapshot ? indexManifest(snapshot.manifest) : null), [snapshot]);
+
+  useEffect(() => {
+    if (!index) {
+      return;
+    }
+
+    if (selectedId && index.byId.has(selectedId)) {
+      return;
+    }
+
+    setSelectedId(index.nodes[0]?.id ?? null);
+  }, [index, selectedId]);
+
+  const toggleCollapsed = useCallback((id: string) => {
+    setCollapsed((current) => {
+      const next = new Set(current);
+
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+
+      return next;
+    });
+  }, []);
+
+  const refresh = useCallback(() => {
+    setTransportError(null);
+    const socket = socketRef.current;
+
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      requestRefresh(socket);
+      return;
+    }
+
+    void loadHttp().catch((error: unknown) => {
+      setTransportError(errorMessage(error));
+    });
+  }, [loadHttp]);
+
+  const selected = selectedId ? (index?.byId.get(selectedId) ?? null) : null;
+  const status = snapshot?.status ?? 'idle';
+  const stats = snapshot?.stats;
+  const errors = snapshot?.manifest.errors ?? [];
+  const filtered = useMemo(() => (index ? filterNodes(index.nodes, query) : []), [index, query]);
+
   return (
-    <main class="shell">
-      <h1>Snoop</h1>
-      <p>The dashboard shell lands in M2.</p>
-    </main>
+    <div class="app">
+      <header class="topbar">
+        <Brand />
+
+        <div class="topbar-actions">
+          <div class="scan-meta">
+            <span class={`status-pill is-${status}`} aria-live="polite">
+              <span class="status-dot" aria-hidden="true" />
+              {statusLabel(status)}
+            </span>
+            <span class="meta-text">
+              {snapshot
+                ? `${snapshot.manifest.nodes.length} components · ${snapshot.manifest.edges.length} edges`
+                : 'Waiting for the first scan'}
+            </span>
+            {stats ? (
+              <span class="meta-text">
+                {stats.files} files · {stats.cachedFiles} cached
+              </span>
+            ) : null}
+            {snapshot ? (
+              <span class="meta-text meta-time">Updated {formatClock(snapshot.updatedAt)}</span>
+            ) : null}
+          </div>
+
+          <span
+            class={`live-indicator is-${connection}`}
+            title={connectionLabel(connection)}
+            aria-label={connectionLabel(connection)}
+          >
+            <span class="live-dot" aria-hidden="true" />
+            {connection === 'open'
+              ? 'Live'
+              : connection === 'connecting'
+                ? 'Connecting'
+                : 'Offline'}
+          </span>
+
+          <button
+            type="button"
+            class="button"
+            onClick={refresh}
+            disabled={!session}
+            title="Rescan the project"
+          >
+            <span
+              class={status === 'scanning' ? 'refresh-icon is-spinning' : 'refresh-icon'}
+              aria-hidden="true"
+            >
+              ↻
+            </span>
+            Refresh
+          </button>
+        </div>
+      </header>
+
+      {fatal ? (
+        <div class="fatal" role="alert">
+          <p class="eyebrow">Dashboard unavailable</p>
+          <h1>Cannot reach the Snoop server</h1>
+          <p>{fatal}</p>
+          <p class="fatal-hint">
+            Start the Vite dev server with the Snoop plugin enabled, then reload this page.
+          </p>
+          <button
+            type="button"
+            class="button button-primary"
+            onClick={() => window.location.reload()}
+          >
+            Reload dashboard
+          </button>
+        </div>
+      ) : (
+        <>
+          {transportError ? (
+            <div class="banner is-error" role="alert">
+              <strong>Could not refresh</strong>
+              <span>{transportError}</span>
+              <button
+                type="button"
+                class="button button-quiet"
+                onClick={() => setTransportError(null)}
+              >
+                Dismiss
+              </button>
+            </div>
+          ) : null}
+
+          {snapshot?.error ? (
+            <div class="banner is-error" role="alert">
+              <strong>Scan failed</strong>
+              <span>{snapshot.error}</span>
+            </div>
+          ) : null}
+
+          <main class="workspace">
+            <aside class="panel tree-panel" aria-label="Component tree">
+              <div class="panel-head">
+                <h2>Components</h2>
+                <span class="count">{snapshot?.manifest.nodes.length ?? 0}</span>
+              </div>
+
+              <label class="search">
+                <span class="visually-hidden">Filter components</span>
+                <input
+                  type="search"
+                  value={query}
+                  placeholder="Filter by name or file"
+                  onInput={(event) => setQuery(event.currentTarget.value)}
+                />
+              </label>
+
+              <div class="tree-scroll">
+                {!snapshot ? (
+                  <p class="muted-note">Scanning the project…</p>
+                ) : index && index.nodes.length === 0 ? (
+                  <div class="empty-note">
+                    <strong>No components found</strong>
+                    <p>
+                      Snoop only lists exported components that return JSX. Check the{' '}
+                      <code>include</code> and <code>exclude</code> patterns in{' '}
+                      <code>snoop.config.ts</code>.
+                    </p>
+                  </div>
+                ) : query.trim() ? (
+                  <FlatTree nodes={filtered} selectedId={selectedId} onSelect={setSelectedId} />
+                ) : index ? (
+                  <Tree
+                    items={index.roots}
+                    selectedId={selectedId}
+                    collapsed={collapsed}
+                    onSelect={setSelectedId}
+                    onToggle={toggleCollapsed}
+                  />
+                ) : null}
+              </div>
+
+              {errors.length > 0 ? <Warnings errors={errors} /> : null}
+
+              <div class="tree-foot">
+                <span>
+                  {stats
+                    ? `${stats.parsedFiles} parsed · ${stats.cachedFiles} cached`
+                    : 'Static scan'}
+                </span>
+                <span class="mono">manifest v{snapshot?.manifest.version ?? 1}</span>
+              </div>
+            </aside>
+
+            <section class="panel preview-panel" aria-label="Application preview">
+              <div class="panel-head">
+                <h2>Preview</h2>
+                <div class="preview-actions">
+                  <code class="app-url">{session?.appUrl ?? '/'}</code>
+                  <button
+                    type="button"
+                    class="button button-quiet"
+                    onClick={() => setPreviewKey((key) => key + 1)}
+                  >
+                    Reload
+                  </button>
+                  <a
+                    class="button button-quiet"
+                    href={session?.appUrl ?? '/'}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open tab
+                  </a>
+                </div>
+              </div>
+
+              <div class="preview-frame">
+                <iframe key={previewKey} src={session?.appUrl ?? '/'} title="Application preview" />
+              </div>
+
+              <p class="preview-note">
+                The preview is the running app. Select a component to inspect the facts from the
+                last static scan.
+              </p>
+            </section>
+
+            <aside class="panel detail-panel" aria-label="Component detail">
+              <DetailPanel node={selected} index={index} onSelect={setSelectedId} />
+            </aside>
+          </main>
+        </>
+      )}
+    </div>
   );
+}
+
+function Brand() {
+  return (
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        S
+      </span>
+      <span class="brand-copy">
+        <strong>Snoop</strong>
+        <span>React component inspector</span>
+      </span>
+    </div>
+  );
+}
+
+interface TreeProps {
+  items: ComponentTreeItem[];
+  selectedId: string | null;
+  collapsed: ReadonlySet<string>;
+  onSelect: (id: string) => void;
+  onToggle: (id: string) => void;
+}
+
+function Tree({ items, selectedId, collapsed, onSelect, onToggle }: TreeProps) {
+  return (
+    <ul class="tree" role="tree">
+      {items.map((item) => (
+        <TreeBranch
+          key={item.node.id}
+          item={item}
+          depth={0}
+          selectedId={selectedId}
+          collapsed={collapsed}
+          onSelect={onSelect}
+          onToggle={onToggle}
+        />
+      ))}
+    </ul>
+  );
+}
+
+interface TreeBranchProps extends Omit<TreeProps, 'items'> {
+  item: ComponentTreeItem;
+  depth: number;
+}
+
+function TreeBranch({ item, depth, selectedId, collapsed, onSelect, onToggle }: TreeBranchProps) {
+  const hasChildren = item.children.length > 0;
+  const isCollapsed = collapsed.has(item.node.id);
+
+  return (
+    <li role="none">
+      <NodeRow
+        node={item.node}
+        depth={depth}
+        hasChildren={hasChildren}
+        isCollapsed={isCollapsed}
+        isSelected={selectedId === item.node.id}
+        onSelect={onSelect}
+        onToggle={onToggle}
+      />
+
+      {hasChildren && !isCollapsed ? (
+        <ul role="group">
+          {item.children.map((child) => (
+            <TreeBranch
+              key={child.node.id}
+              item={child}
+              depth={depth + 1}
+              selectedId={selectedId}
+              collapsed={collapsed}
+              onSelect={onSelect}
+              onToggle={onToggle}
+            />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+interface FlatTreeProps {
+  nodes: ComponentNode[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}
+
+function FlatTree({ nodes, selectedId, onSelect }: FlatTreeProps) {
+  if (nodes.length === 0) {
+    return <p class="muted-note">No components match that filter.</p>;
+  }
+
+  return (
+    <ul class="tree" role="tree" aria-label="Filtered components">
+      {nodes.map((node) => (
+        <li key={node.id}>
+          <NodeRow
+            node={node}
+            depth={0}
+            hasChildren={false}
+            isCollapsed={false}
+            isSelected={selectedId === node.id}
+            onSelect={onSelect}
+            onToggle={() => undefined}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface NodeRowProps {
+  node: ComponentNode;
+  depth: number;
+  hasChildren: boolean;
+  isCollapsed: boolean;
+  isSelected: boolean;
+  onSelect: (id: string) => void;
+  onToggle: (id: string) => void;
+}
+
+function NodeRow({
+  node,
+  depth,
+  hasChildren,
+  isCollapsed,
+  isSelected,
+  onSelect,
+  onToggle,
+}: NodeRowProps) {
+  return (
+    <div
+      class={isSelected ? 'tree-row is-selected' : 'tree-row'}
+      style={{ paddingLeft: `${6 + depth * 14}px` }}
+      role="treeitem"
+      aria-selected={isSelected}
+      aria-expanded={hasChildren ? !isCollapsed : undefined}
+    >
+      <button
+        type="button"
+        class={hasChildren ? 'tree-toggle' : 'tree-toggle is-empty'}
+        onClick={() => onToggle(node.id)}
+        disabled={!hasChildren}
+        aria-label={
+          hasChildren ? (isCollapsed ? `Expand ${node.name}` : `Collapse ${node.name}`) : undefined
+        }
+        tabIndex={-1}
+      >
+        {hasChildren ? (
+          <span class={isCollapsed ? 'chevron is-collapsed' : 'chevron'} aria-hidden="true">
+            ▸
+          </span>
+        ) : null}
+      </button>
+
+      <button type="button" class="tree-select" onClick={() => onSelect(node.id)}>
+        <span class="component-glyph" aria-hidden="true">
+          {'</>'}
+        </span>
+        <span class="tree-name">{node.name}</span>
+        <span class="tree-file">{fileName(node.file)}</span>
+      </button>
+    </div>
+  );
+}
+
+interface DetailPanelProps {
+  node: ComponentNode | null;
+  index: ManifestIndex | null;
+  onSelect: (id: string) => void;
+}
+
+function DetailPanel({ node, index, onSelect }: DetailPanelProps) {
+  if (!node) {
+    return (
+      <>
+        <div class="panel-head">
+          <h2>Detail</h2>
+        </div>
+        <div class="detail-empty">
+          <p>Select a component to inspect its source facts.</p>
+        </div>
+      </>
+    );
+  }
+
+  const renders = index?.renders.get(node.id) ?? [];
+  const renderedBy = index?.renderedBy.get(node.id) ?? [];
+  const location = node.loc
+    ? `${node.file}:${node.loc.start.line}:${node.loc.start.col}`
+    : node.file;
+
+  return (
+    <>
+      <div class="panel-head">
+        <h2>Detail</h2>
+        <span class="chip">component</span>
+      </div>
+
+      <div class="detail-scroll">
+        <div class="detail-title">
+          <span class="detail-glyph" aria-hidden="true">
+            {'</>'}
+          </span>
+          <div>
+            <h3>{node.name}</h3>
+            <p class="mono file-path">{location}</p>
+          </div>
+        </div>
+
+        <dl class="meta-grid">
+          <div>
+            <dt>Export</dt>
+            <dd class="mono">{node.exportName ?? 'default'}</dd>
+          </div>
+          <div>
+            <dt>Node ID</dt>
+            <dd class="mono break-all">{node.id}</dd>
+          </div>
+        </dl>
+
+        <section class="detail-section">
+          <h4>
+            Props <span class="count">{node.props.length}</span>
+          </h4>
+
+          {node.props.length === 0 ? (
+            <p class="muted-note">No documented props.</p>
+          ) : (
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Required</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {node.props.map((prop) => (
+                    <tr key={prop.name}>
+                      <td class="mono">{prop.name}</td>
+                      <td class="mono type-cell">{prop.type ?? 'unknown'}</td>
+                      <td>{prop.required ? 'Yes' : 'No'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {node.props.some((prop) => prop.defaultValue !== undefined) ? (
+            <ul class="defaults">
+              {node.props
+                .filter((prop) => prop.defaultValue !== undefined)
+                .map((prop) => (
+                  <li key={prop.name}>
+                    <span class="mono">{prop.name}</span>
+                    <span class="mono">= {prop.defaultValue}</span>
+                  </li>
+                ))}
+            </ul>
+          ) : null}
+        </section>
+
+        <RelatedList title="Renders" nodes={renders} onSelect={onSelect} />
+        <RelatedList title="Rendered by" nodes={renderedBy} onSelect={onSelect} />
+
+        <section class="detail-section measurement-note">
+          <h4>Geometry</h4>
+          <p>
+            Runtime measurement and click-to-source are not part of this shell yet. This view
+            reports source facts only.
+          </p>
+        </section>
+      </div>
+    </>
+  );
+}
+
+interface RelatedListProps {
+  title: string;
+  nodes: ComponentNode[];
+  onSelect: (id: string) => void;
+}
+
+function RelatedList({ title, nodes, onSelect }: RelatedListProps) {
+  return (
+    <section class="detail-section">
+      <h4>
+        {title} <span class="count">{nodes.length}</span>
+      </h4>
+
+      {nodes.length === 0 ? (
+        <p class="muted-note">None.</p>
+      ) : (
+        <ul class="related">
+          {nodes.map((node) => (
+            <li key={node.id}>
+              <button type="button" class="related-chip" onClick={() => onSelect(node.id)}>
+                <span aria-hidden="true">{'</>'}</span>
+                {node.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Warnings({ errors }: { errors: ScanError[] }) {
+  return (
+    <details class="warnings">
+      <summary>
+        <span>Scan warnings</span>
+        <span class="badge">{errors.length}</span>
+      </summary>
+      <ul>
+        {errors.map((error, position) => (
+          <li key={`${error.file}:${error.code}:${position}`}>
+            <div class="warning-head">
+              <code>{error.code}</code>
+              <span class="mono">{error.file}</span>
+            </div>
+            <p>{error.message}</p>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function statusLabel(status: ScanStatus): string {
+  switch (status) {
+    case 'scanning':
+      return 'Scanning';
+    case 'ready':
+      return 'Up to date';
+    case 'error':
+      return 'Scan failed';
+    default:
+      return 'Waiting';
+  }
+}
+
+function connectionLabel(connection: ConnectionState): string {
+  switch (connection) {
+    case 'open':
+      return 'Live updates connected';
+    case 'connecting':
+      return 'Connecting to live updates';
+    default:
+      return 'Live updates offline; retrying';
+  }
+}
+
+function formatClock(value: number): string {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(new Date(value));
+}
+
+function fileName(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1);
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

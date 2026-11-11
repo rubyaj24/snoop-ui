@@ -1,0 +1,132 @@
+import type { Manifest } from '../schema/manifest.js';
+
+const API_PREFIX = '/__snoop';
+
+export type ScanStatus = 'idle' | 'scanning' | 'ready' | 'error';
+
+export interface ScanStats {
+  files: number;
+  parsedFiles: number;
+  cachedFiles: number;
+  components: number;
+  edges: number;
+  errors: number;
+}
+
+export interface ScanSnapshot {
+  status: ScanStatus;
+  manifest: Manifest;
+  stats?: ScanStats;
+  error?: string;
+  updatedAt: number;
+}
+
+export interface ScanStatusInfo {
+  status: ScanStatus;
+  stats?: ScanStats;
+  error?: string;
+  updatedAt: number;
+}
+
+export interface SessionInfo {
+  token: string;
+  basePath: string;
+  appUrl: string;
+}
+
+export interface SocketHandlers {
+  onOpen?: () => void;
+  onClose?: () => void;
+  onSnapshot?: (snapshot: ScanSnapshot) => void;
+}
+
+async function fetchJson<T>(path: string): Promise<T> {
+  const response = await fetch(path, {
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    throw new Error(`Snoop API request failed: ${response.status} ${response.statusText}`);
+  }
+
+  return (await response.json()) as T;
+}
+
+export function fetchSession(): Promise<SessionInfo> {
+  return fetchJson<SessionInfo>(`${API_PREFIX}/session`);
+}
+
+export function fetchManifest(): Promise<Manifest> {
+  return fetchJson<Manifest>(`${API_PREFIX}/manifest`);
+}
+
+export function fetchStatus(): Promise<ScanStatusInfo> {
+  return fetchJson<ScanStatusInfo>(`${API_PREFIX}/status`);
+}
+
+/**
+ * Open the read-only bridge. The socket pushes a full snapshot on connect and
+ * after every scan; the dashboard keeps the last snapshot it saw.
+ */
+export function connectSocket(token: string, handlers: SocketHandlers): WebSocket {
+  const url = new URL(`${API_PREFIX}/ws`, window.location.href);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  url.searchParams.set('token', token);
+
+  const socket = new WebSocket(url);
+
+  socket.addEventListener('open', () => {
+    handlers.onOpen?.();
+  });
+
+  socket.addEventListener('close', () => {
+    handlers.onClose?.();
+  });
+
+  socket.addEventListener('message', (event) => {
+    const message = parseMessage(event.data);
+    if (message) {
+      handlers.onSnapshot?.(message);
+    }
+  });
+
+  return socket;
+}
+
+export function requestRefresh(socket: WebSocket): void {
+  socket.send(JSON.stringify({ type: 'refresh' }));
+}
+
+function parseMessage(data: unknown): ScanSnapshot | undefined {
+  if (typeof data !== 'string') {
+    return undefined;
+  }
+
+  let value: unknown;
+  try {
+    value = JSON.parse(data);
+  } catch {
+    return undefined;
+  }
+
+  if (!isRecord(value) || value.type !== 'snapshot' || !isRecord(value.snapshot)) {
+    return undefined;
+  }
+
+  const snapshot = value.snapshot;
+
+  if (
+    typeof snapshot.status !== 'string' ||
+    typeof snapshot.updatedAt !== 'number' ||
+    !isRecord(snapshot.manifest)
+  ) {
+    return undefined;
+  }
+
+  return snapshot as unknown as ScanSnapshot;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}

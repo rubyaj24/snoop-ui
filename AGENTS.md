@@ -18,9 +18,10 @@ conflict, stop and raise the conflict instead of silently choosing one.
 ## 2. Current status
 
 The repository is greenfield. `handbook.md` and this file are the starting point.
-The current milestone is **M2: Vite plugin and `/ui` shell** — M0 foundations and
-M1 scanner/CLI/demo fixtures are complete. Do not implement dashboard, runtime,
-style resolver, or rules until their milestone begins.
+The current milestone is **M3: tagging, runtime measurement, overlay, and
+click-to-source** — M0 foundations, M1 scanner/CLI/demo fixtures, and the M2
+Vite plugin, `/ui` shell, manifest API, and WebSocket bridge are complete. Do
+not implement the style resolver or rules until their milestone begins.
 
 Current milestone plan:
 
@@ -333,6 +334,10 @@ Every release must keep these green:
 | 2026-11-11 | Scanner includes only exported components | Matches the product promise and avoids listing private helpers as inspectable components |
 | 2026-11-11 | Import edges only for single-component modules | Multi-component modules rely on `renders` edges instead of guessing which sibling owns an import |
 | 2026-11-11 | Scanner cache at `.snoop/cache/scanner.v1.json` | SHA-256 content hash per file; cache failures are ignored and never fail a scan |
+| 2026-11-11 | Dev server core is Connect middleware plus `ws`, API under `/__snoop` | Keeps the core bundler-agnostic for a later `unplugin`; the dashboard base path stays configurable |
+| 2026-11-11 | Plugin uses Vite's watcher, not a second `chokidar` instance | One file watcher avoids duplicate events; `chokidar` was dropped as a direct dependency |
+| 2026-11-11 | Dashboard fetches session/status/manifest and subscribes to snapshots | Works even when the WebSocket bridge is blocked; HTTP snapshot is the fallback |
+| 2026-11-11 | Quickstart e2e is a Vite dev-server script, not Playwright | Exercises `/ui`, the manifest API, and the bridge without adding Playwright to the core install |
 
 ## 15. How to use this file
 

@@ -58,6 +58,7 @@
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only",
     "pack:smoke": "node scripts/pack-smoke.mjs",
+    "e2e:quickstart": "node scripts/quickstart-e2e.mjs",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run schemas && pnpm run publint && pnpm run attw && pnpm run docs:links && pnpm run licenses:check && pnpm run pack:smoke",
     "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true});fs.rmSync('.tmp',{recursive:true,force:true});fs.rmSync('coverage',{recursive:true,force:true})\""
   },
@@ -66,7 +67,6 @@
     "@babel/traverse": "^7.28.5",
     "@babel/types": "^7.28.5",
     "cac": "^7.1.0",
-    "chokidar": "^5.0.0",
     "jiti": "^2.7.0",
     "postcss": "^8.5.32",
     "postcss-selector-parser": "^7.2.0",
