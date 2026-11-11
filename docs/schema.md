@@ -23,6 +23,7 @@ The default output is `.snoop/manifest.json`.
       "kind": "component",
       "name": "Card",
       "file": "src/Card.tsx",
+      "exportName": "Card",
       "props": [{ "name": "title", "type": "string", "required": true }]
     }
   ],
@@ -39,7 +40,16 @@ The default output is `.snoop/manifest.json`.
 ```
 
 Manifest output is deterministic: arrays are sorted, paths use POSIX separators,
-IDs are stable, and no timestamps are included.
+IDs are stable, and no timestamps are included. Per-file failures are recorded
+instead of aborting the scan:
+
+```json
+{
+  "code": "parse/syntax",
+  "file": "src/Broken.tsx",
+  "message": "Unterminated JSX contents. (2:14)"
+}
+```
 
 ## Diagnostics
 

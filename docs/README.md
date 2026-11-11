@@ -1,8 +1,8 @@
 # Documentation
 
-Snoop is in M0 foundations. These pages describe the planned MVP and grow with
-the implementation. Start with the [quickstart](quickstart.md) once the package
-is installable.
+Snoop is in M1 scanner and CLI work. These pages describe the planned MVP and
+grow with the implementation. Start with the [quickstart](quickstart.md) once the
+package is installable.
 
 ## Guides
 

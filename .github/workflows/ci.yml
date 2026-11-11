@@ -50,6 +50,49 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  demo-matrix:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        demo: [demo-modern, demo-legacy]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.10.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --dir examples/${{ matrix.demo }} run build
+
+  typescript-consumers:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        typescript: ['5.9', '6.0', '7.0']
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.10.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --package=typescript@${{ matrix.typescript }} dlx tsc --noEmit -p examples/demo-modern/tsconfig.json
+      - run: pnpm --package=typescript@${{ matrix.typescript }} dlx tsc --noEmit -p examples/demo-legacy/tsconfig.json
+
   # M2: add the quickstart e2e job here once /ui exists. It will install the
   # packed tarball into examples/demo-modern, start the dev server, and assert
   # that the dashboard renders the component tree.

@@ -8,6 +8,25 @@ The manifest is a deterministic JSON document describing components and how they
 use each other. Its default location is `.snoop/manifest.json`. See the
 [schema reference](schema.md).
 
+## Scanner
+
+The scanner reads files matched by `include` (default `src/**/*.{jsx,tsx}`),
+skipping `exclude` and build output. It discovers components from exported
+declarations, including default exports and `memo` / `forwardRef` wrappers, and
+records their props, source location, and export name.
+
+The graph has two edge kinds:
+
+- `renders` comes from JSX usage of an imported or local component.
+- `imports` is added only when a module has a single component, so the scanner
+  never guesses which sibling in a multi-component module owns an import.
+
+JSX edges are `EXTRACTED` because the source proves the relationship. A broken
+file becomes an entry in `manifest.errors`; it never aborts the scan. Parsed
+files are cached by SHA-256 content hash in
+`.snoop/cache/scanner.v1.json`, so a rescan only re-parses changed files. The
+cache is an optimization: corrupt or unreadable cache data is ignored.
+
 ## Diagnostics
 
 A diagnostic is a problem with a source range, severity, confidence, message,
