@@ -1,31 +1,102 @@
 #!/usr/bin/env node
+import { resolve } from 'node:path';
 import { cac } from 'cac';
 import pkg from '../../package.json' with { type: 'json' };
+import { relativePosix } from '../utils/paths.js';
+import { initConfig } from './init.js';
+import { DEFAULT_MANIFEST_PATH, runScan } from './scan.js';
+
+interface InitCliOptions {
+  cwd?: string;
+  force?: boolean;
+}
+
+interface ScanCliOptions {
+  cwd?: string;
+  out?: string;
+  config?: string;
+  cache?: boolean;
+}
 
 const cli = cac('snoop');
 
 cli
   .command('init', 'Create a snoop.config.ts file')
   .option('--force', 'Overwrite an existing config')
-  .action(() => {
-    console.error('snoop init is not implemented yet (M1).');
-    process.exitCode = 1;
+  .option('--cwd <path>', 'Project directory')
+  .action(async (options: InitCliOptions) => {
+    const cwd = resolve(options.cwd ?? process.cwd());
+    const result = await initConfig({ cwd, force: options.force });
+    console.log(`Created ${displayPath(cwd, result.path)}.`);
   });
 
 cli
   .command('scan', 'Scan the project and write .snoop/manifest.json')
-  .option('--out <path>', 'Output path', { default: '.snoop/manifest.json' })
-  .option('--cwd <path>', 'Project directory', { default: process.cwd() })
-  .action(() => {
-    console.error('snoop scan is not implemented yet (M1).');
-    process.exitCode = 1;
+  .option('--out <path>', 'Output path', { default: DEFAULT_MANIFEST_PATH })
+  .option('--cwd <path>', 'Project directory')
+  .option('--config <path>', 'Config file to load')
+  .option('--no-cache', 'Disable the content-hash scan cache')
+  .action(async (options: ScanCliOptions) => {
+    const cwd = resolve(options.cwd ?? process.cwd());
+    const { result, outPath } = await runScan({
+      cwd,
+      out: options.out,
+      ...(options.config ? { configFile: options.config } : {}),
+      cache: options.cache,
+    });
+    const { stats } = result;
+    const output = displayPath(cwd, outPath);
+
+    if (stats.components === 0) {
+      console.log(`No components found in ${stats.files} file(s).`);
+    } else {
+      console.log(`Scanned ${stats.components} component(s) in ${stats.files} file(s).`);
+    }
+
+    if (stats.cachedFiles > 0) {
+      console.log(`Reused ${stats.cachedFiles} cached file(s).`);
+    }
+
+    if (stats.errors > 0) {
+      console.log(`${stats.errors} file(s) had warnings; see ${output}.`);
+    }
+
+    console.log(`Wrote ${output}.`);
   });
 
 cli.help();
 cli.version(pkg.version);
 
-if (process.argv.slice(2).length === 0) {
-  cli.outputHelp();
-} else {
-  cli.parse(process.argv);
+async function main(): Promise<void> {
+  if (process.argv.slice(2).length === 0) {
+    cli.outputHelp();
+    return;
+  }
+
+  const wantsHelp = process.argv.includes('--help') || process.argv.includes('-h');
+  const wantsVersion = process.argv.includes('--version') || process.argv.includes('-v');
+
+  cli.parse(process.argv, { run: false });
+
+  if (!cli.matchedCommand) {
+    if (!wantsHelp && !wantsVersion && cli.args[0]) {
+      console.error(`Unknown command: ${cli.args[0]}`);
+      cli.outputHelp();
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  try {
+    await cli.runMatchedCommand();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
 }
+
+function displayPath(cwd: string, path: string): string {
+  return relativePosix(cwd, path) || '.';
+}
+
+await main();

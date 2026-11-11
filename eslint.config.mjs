@@ -6,10 +6,10 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   {
     ignores: [
-      'dist/**',
-      'coverage/**',
-      'node_modules/**',
-      '.snoop/**',
+      '**/dist/**',
+      '**/coverage/**',
+      '**/node_modules/**',
+      '**/.snoop/**',
       '.tmp/**',
       'schemas/**',
       'playwright-report/**',

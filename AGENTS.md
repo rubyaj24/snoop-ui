@@ -18,8 +18,8 @@ conflict, stop and raise the conflict instead of silently choosing one.
 ## 2. Current status
 
 The repository is greenfield. `handbook.md` and this file are the starting point.
-The current milestone is **M0: foundations** — package scaffold, contracts,
-toolchain, CI, and docs stubs. Do not implement scanner, dashboard, runtime,
+The current milestone is **M2: Vite plugin and `/ui` shell** — M0 foundations and
+M1 scanner/CLI/demo fixtures are complete. Do not implement dashboard, runtime,
 style resolver, or rules until their milestone begins.
 
 Current milestone plan:
@@ -329,6 +329,10 @@ Every release must keep these green:
 | 2026-11-11 | Node floor `>=22.18.0` | Highest real toolchain floor: Vite 8 needs 22.12, tsup 9 needs 22.18 |
 | 2026-11-11 | Build/lint TypeScript 6.0.x | typescript-eslint 8.72 does not accept TypeScript 7 yet; consumers are still checked against 7.0 |
 | 2026-11-11 | `attw --profile esm-only`, `licenses:check` script | The package is ESM-only; `pnpm licenses` is a pnpm builtin and cannot be a script name |
+| 2026-11-11 | react-docgen v8 primary; Babel for ranges/imports/JSX | Handles multiple exports, TS props/defaults, `memo`, and `forwardRef` without a hand-rolled type parser |
+| 2026-11-11 | Scanner includes only exported components | Matches the product promise and avoids listing private helpers as inspectable components |
+| 2026-11-11 | Import edges only for single-component modules | Multi-component modules rely on `renders` edges instead of guessing which sibling owns an import |
+| 2026-11-11 | Scanner cache at `.snoop/cache/scanner.v1.json` | SHA-256 content hash per file; cache failures are ignored and never fail a scan |
 
 ## 15. How to use this file
 
