@@ -74,7 +74,13 @@ export type AgentMessage =
 export type DashboardMessage =
   | { kind: 'measure'; enabled: boolean }
   | { kind: 'inspect'; enabled: boolean }
-  | { kind: 'select'; srcs: string[] }
+  | { kind: 'isolate'; enabled: boolean }
+  | {
+      kind: 'select';
+      srcs: string[];
+      /** Scroll the first source to the centre of the viewport. */
+      reveal?: boolean;
+    }
   | { kind: 'sync' };
 
 export type RelayPayload = AgentMessage | DashboardMessage;
@@ -110,6 +116,7 @@ export function isDashboardMessage(value: unknown): value is DashboardMessage {
   switch (value.kind) {
     case 'measure':
     case 'inspect':
+    case 'isolate':
     case 'select':
     case 'sync':
       return true;

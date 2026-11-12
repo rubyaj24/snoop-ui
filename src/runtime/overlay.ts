@@ -8,6 +8,12 @@ export interface OverlayItem {
 export interface Overlay {
   showHover(item: OverlayItem | undefined): void;
   showSelected(items: OverlayItem[]): void;
+  /**
+   * Isolated view: cover everything except the selection with an opaque
+   * backdrop and drop the selection outlines. The page itself is not changed,
+   * so measurement and inspection keep working.
+   */
+  setIsolated(isolated: boolean): void;
   clearHover(): void;
   clearSelected(): void;
   destroy(): void;
@@ -15,6 +21,81 @@ export interface Overlay {
 
 const HOVER_COLOR = '#6366f1';
 const SELECTED_COLOR = '#16a34a';
+const FOCUS_DIM = 'rgba(17, 17, 41, 0.55)';
+const ISOLATE_BACKDROP = '#f4f2fb';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const DIM_MASK_ID = 'snoop-dim-mask';
+
+interface Dim {
+  svg: SVGSVGElement;
+  update(rects: Rect[], fill: string): void;
+}
+
+/**
+ * A layer over the whole viewport with the selected rectangles cut out. A mask
+ * is used instead of per-box shadows because overlapping or nested selections
+ * must stay clear.
+ */
+function createDim(doc: Document): Dim {
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.cssText = [
+    'position:fixed',
+    'top:0',
+    'left:0',
+    'width:100vw',
+    'height:100vh',
+    'display:none',
+    'pointer-events:none',
+  ].join(';');
+
+  const defs = doc.createElementNS(SVG_NS, 'defs');
+  const mask = doc.createElementNS(SVG_NS, 'mask');
+  mask.setAttribute('id', DIM_MASK_ID);
+  mask.setAttribute('maskUnits', 'userSpaceOnUse');
+  mask.setAttribute('x', '0');
+  mask.setAttribute('y', '0');
+  mask.setAttribute('width', '100%');
+  mask.setAttribute('height', '100%');
+
+  const visible = doc.createElementNS(SVG_NS, 'rect');
+  visible.setAttribute('width', '100%');
+  visible.setAttribute('height', '100%');
+  visible.setAttribute('fill', '#fff');
+
+  const holes = doc.createElementNS(SVG_NS, 'g');
+  holes.setAttribute('fill', '#000');
+
+  mask.append(visible, holes);
+  defs.append(mask);
+
+  const layer = doc.createElementNS(SVG_NS, 'rect');
+  layer.setAttribute('width', '100%');
+  layer.setAttribute('height', '100%');
+  layer.setAttribute('mask', `url(#${DIM_MASK_ID})`);
+
+  svg.append(defs, layer);
+
+  return {
+    svg,
+    update(rects, fill) {
+      holes.replaceChildren();
+
+      for (const rect of rects) {
+        const hole = doc.createElementNS(SVG_NS, 'rect');
+        hole.setAttribute('x', String(rect.left));
+        hole.setAttribute('y', String(rect.top));
+        hole.setAttribute('width', String(rect.width));
+        hole.setAttribute('height', String(rect.height));
+        holes.append(hole);
+      }
+
+      layer.setAttribute('fill', fill);
+      svg.style.display = rects.length > 0 ? 'block' : 'none';
+    },
+  };
+}
 
 /**
  * Draw the inspection overlay inside the host app document.
@@ -38,10 +119,14 @@ export function createOverlay(doc: Document): Overlay {
     'contain:layout style size',
   ].join(';');
 
+  const dim = createDim(doc);
   const hover = createMarker(doc, HOVER_COLOR);
   const selected: Marker[] = [];
+  let items: OverlayItem[] = [];
+  let isolated = false;
 
-  root.append(hover.box, hover.label);
+  // The dim layer goes first so the markers draw on top of it.
+  root.append(dim.svg, hover.box, hover.label);
   doc.body?.append(root);
 
   function place(marker: Marker, rect: Rect, label: string): void {
@@ -64,7 +149,7 @@ export function createOverlay(doc: Document): Overlay {
     marker.label.style.display = 'none';
   }
 
-  function clearSelected(): void {
+  function removeMarkers(): void {
     for (const marker of selected) {
       hide(marker);
       marker.box.remove();
@@ -72,6 +157,30 @@ export function createOverlay(doc: Document): Overlay {
     }
 
     selected.length = 0;
+  }
+
+  function render(): void {
+    removeMarkers();
+
+    // Outlines are noise in the isolated view; the backdrop frames the selection.
+    if (!isolated) {
+      for (const item of items) {
+        const marker = createMarker(doc, SELECTED_COLOR);
+        root.append(marker.box, marker.label);
+        selected.push(marker);
+        place(marker, item.rect, item.label);
+      }
+    }
+
+    dim.update(
+      items.map((item) => item.rect),
+      isolated ? ISOLATE_BACKDROP : FOCUS_DIM,
+    );
+  }
+
+  function clearSelected(): void {
+    items = [];
+    render();
   }
 
   return {
@@ -84,15 +193,14 @@ export function createOverlay(doc: Document): Overlay {
       place(hover, item.rect, item.label);
     },
 
-    showSelected(items) {
-      clearSelected();
+    showSelected(next) {
+      items = next;
+      render();
+    },
 
-      for (const item of items) {
-        const marker = createMarker(doc, SELECTED_COLOR);
-        root.append(marker.box, marker.label);
-        selected.push(marker);
-        place(marker, item.rect, item.label);
-      }
+    setIsolated(next) {
+      isolated = next;
+      render();
     },
 
     clearHover() {
@@ -102,9 +210,10 @@ export function createOverlay(doc: Document): Overlay {
     clearSelected,
 
     destroy() {
-      clearSelected();
+      removeMarkers();
       hover.box.remove();
       hover.label.remove();
+      dim.svg.remove();
       root.remove();
     },
   };
