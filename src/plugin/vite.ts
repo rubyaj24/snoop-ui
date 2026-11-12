@@ -106,7 +106,9 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin {
         cwd,
         include: config.include,
         exclude: config.exclude,
+        tokens: config.tokens,
         ...(options.cache !== undefined ? { cache: options.cache } : {}),
+        resolveCssModules: (files) => resolveCssModules(server, files),
         onError(error) {
           server.config.logger.error(
             `[snoop] scan failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -175,7 +177,16 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin {
       });
 
       warnIfExposed(server);
-      void service.refresh();
+
+      // `transformRequest` (used for CSS Modules) needs the plugin container to
+      // be fully ready. Defer the first scan until the server is listening.
+      if (server.httpServer?.listening) {
+        void service.refresh();
+      } else if (server.httpServer) {
+        server.httpServer.once('listening', () => void service.refresh());
+      } else {
+        void service.refresh();
+      }
     },
 
     closeBundle() {
@@ -209,6 +220,83 @@ function transformSource(code: string, id: string, root: string) {
   }
 
   return { code: result.code, map: null };
+}
+
+/**
+ * Ask Vite for each CSS Module's generated class mapping. The dev server's own
+ * transform owns the naming scheme, so Snoop never reimplements it.
+ */
+async function resolveCssModules(
+  server: ViteDevServer,
+  files: string[],
+): Promise<Record<string, Record<string, string>>> {
+  const maps: Record<string, Record<string, string>> = {};
+
+  await Promise.all(
+    files.map(async (file) => {
+      try {
+        const result = await server.transformRequest(`/${file}`);
+        const map = parseCssModuleExports(result?.code ?? '');
+
+        if (map) {
+          maps[file] = map;
+        }
+      } catch {
+        // A module that Vite cannot transform simply keeps its original
+        // selectors. The resolver labels those matches INFERRED.
+      }
+    }),
+  );
+
+  return maps;
+}
+
+/** Read original -> generated class names from Vite's CSS Modules JS output. */
+export function parseCssModuleExports(code: string): Record<string, string> | undefined {
+  const named = new Map<string, string>();
+  const namedPattern = /export const (\w+) = ("(?:[^"\\]|\\.)*");/g;
+
+  for (const match of code.matchAll(namedPattern)) {
+    const name = match[1];
+    const value = match[2];
+    if (name && value) {
+      named.set(name, decodeStringLiteral(value));
+    }
+  }
+
+  const defaultMatch = /export default\s*(\{[\s\S]*?\});?\s*(?:import\.meta|$)/.exec(code);
+
+  if (!defaultMatch?.[1]) {
+    return named.size > 0 ? Object.fromEntries(named) : undefined;
+  }
+
+  const body = defaultMatch[1];
+  const map: Record<string, string> = {};
+  const entryPattern =
+    /(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|(\w+))\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|(\w+))/g;
+
+  for (const match of body.matchAll(entryPattern)) {
+    const key = match[1] ?? match[2] ?? match[3];
+    const quotedValue = match[4] ?? match[5];
+    const reference = match[6];
+
+    if (!key) {
+      continue;
+    }
+
+    const value =
+      quotedValue !== undefined ? decodeStringLiteral(quotedValue) : named.get(reference ?? '');
+    if (value) {
+      map[key] = value;
+    }
+  }
+
+  return Object.keys(map).length > 0 ? map : named.size > 0 ? Object.fromEntries(named) : undefined;
+}
+
+function decodeStringLiteral(value: string): string {
+  const unquoted = /^(['"]).*\1$/s.test(value) ? value.slice(1, -1) : value;
+  return unquoted.replace(/\\(.)/g, '$1');
 }
 
 function loadAgentModule(): string {
@@ -272,7 +360,11 @@ function shouldRefresh(file: string, cwd: string): boolean {
     return true;
   }
 
-  return /\.(jsx?|tsx?|mjs|cjs|mts|cts)$/.test(relativePath);
+  if (basename(relativePath).startsWith('tailwind.config.')) {
+    return true;
+  }
+
+  return /\.(jsx?|tsx?|mjs|cjs|mts|cts|css)$/.test(relativePath);
 }
 
 function warnIfExposed(server: ViteDevServer): void {

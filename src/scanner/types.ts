@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PosixPathSchema, RangeSchema } from '../schema/common.js';
+import { ConfidenceSchema, PosixPathSchema, RangeSchema } from '../schema/common.js';
 import { PropSchema } from '../schema/manifest.js';
 
 /**
@@ -34,16 +34,27 @@ export const JsxUsageSchema = z.object({
 });
 export type JsxUsage = z.infer<typeof JsxUsageSchema>;
 
+export const InlineStyleAnalysisSchema = z.object({
+  /** `file:line:col` of the tagged JSX element. */
+  src: z.string().min(1),
+  file: PosixPathSchema,
+  range: RangeSchema,
+  /** EXTRACTED for an object literal, INFERRED for a spread or expression. */
+  confidence: ConfidenceSchema,
+});
+export type InlineStyleAnalysis = z.infer<typeof InlineStyleAnalysisSchema>;
+
 export const FileAnalysisSchema = z.object({
   file: PosixPathSchema,
   hash: z.string().regex(/^[a-f0-9]{64}$/),
   components: z.array(ComponentAnalysisSchema),
   imports: z.array(ImportBindingSchema),
   usages: z.array(JsxUsageSchema),
+  inlineStyles: z.array(InlineStyleAnalysisSchema).default([]),
 });
 export type FileAnalysis = z.infer<typeof FileAnalysisSchema>;
 
-export const SCANNER_CACHE_VERSION = 1 as const;
+export const SCANNER_CACHE_VERSION = 2 as const;
 
 export const ScannerCacheSchema = z.object({
   version: z.literal(SCANNER_CACHE_VERSION),

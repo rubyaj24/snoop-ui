@@ -51,6 +51,12 @@ The dashboard renders your app in a same-origin iframe and reads the manifest
 that the scanner produced from your source files. It does not read files outside
 the project, and it does not send anything anywhere.
 
+For style provenance, the dev server reads CSS files inside the project's
+`include` scope plus any configured token files. CSS Modules pass through Vite's
+own `transformRequest`, so the class map comes from the same build the app runs;
+Snoop does not execute project CSS itself. The resulting style index stays on
+the local dev server and is served only at `/__snoop/styles`.
+
 ## Reporting
 
 A security policy and private reporting channel will be published before the

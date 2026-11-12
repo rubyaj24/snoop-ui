@@ -16,9 +16,10 @@ keeps the reported value aligned with what the app actually renders.
 
 ## Source labels
 
-The class string in JSX supplies the source location. Dynamic class names are
-read-only and labelled. A utility that resolves through several classes is shown
-as a composed source.
+The class string in JSX supplies the source location. A utility match is
+labelled `tailwind` with the element's own `file:line:col` and `INFERRED`,
+because the generated utility rule has no stable source line. Dynamic class
+names are read-only and labelled the same way.
 
 ## Fixtures
 

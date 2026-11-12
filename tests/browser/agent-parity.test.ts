@@ -6,7 +6,9 @@ import { createServer, type ViteDevServer } from 'vite';
 import { WebSocket } from 'ws';
 import { buildContainmentIndex } from '../../src/scanner/containment.js';
 import type { Manifest } from '../../src/schema/manifest.js';
+import type { StyleIndex } from '../../src/schema/styles.js';
 import type { ElementDetail, MeasuredElement } from '../../src/runtime/protocol.js';
+import { createStyleIndexer } from '../../src/styles/provenance.js';
 import { findBrowser, launchBrowser, type Browser, type Page } from './cdp.js';
 
 const demoRoot = resolve(import.meta.dirname, '../../examples/demo-modern');
@@ -228,6 +230,44 @@ describe.skipIf(!canRun)('runtime agent parity', () => {
     expect(detail?.style['font-size']).toBe(computed['font-size']);
     expect(detail?.style.width).toBe(computed.width);
     expect(detail?.style.height).toBe(computed.height);
+  });
+
+  it('resolves the selected element style to a source file', async () => {
+    const target = await page.evaluate<BrowserElement | undefined>(`(() => {
+      const elements = ${COLLECT_ELEMENTS};
+      return elements.find((element) => element.tag === 'article');
+    })()`);
+
+    expect(target).toBeDefined();
+
+    socket.send(
+      JSON.stringify({
+        type: 'relay',
+        payload: { kind: 'select', srcs: [target!.src] },
+      }),
+    );
+
+    const message = await inbox.next(
+      (entry) => entry.payload?.kind === 'detail' && entry.payload.detail?.src === target!.src,
+    );
+    const detail = message.payload?.detail;
+
+    expect(detail).toBeDefined();
+    expect(detail?.matchedRules.length).toBeGreaterThan(0);
+    expect(detail?.classes.some((className) => className.startsWith('_card_'))).toBe(true);
+
+    const styles = (await (await fetch(`${base}/__snoop/styles`)).json()) as StyleIndex;
+    expect(styles.rules.length).toBeGreaterThan(0);
+
+    const provenance = createStyleIndexer(styles).resolve(detail!);
+    expect(Object.keys(provenance).length).toBeGreaterThan(0);
+
+    expect(provenance['border-radius']).toMatchObject({
+      kind: 'css-module',
+      file: 'src/components/Card.module.css',
+      confidence: 'EXTRACTED',
+    });
+    expect(provenance['border-radius']?.line).toBeGreaterThan(0);
   });
 });
 

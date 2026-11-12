@@ -12,7 +12,10 @@ import {
   type ScanError,
 } from '../schema/manifest.js';
 import { MANIFEST_VERSION } from '../schema/version.js';
+import { scanStyles } from '../styles/scan.js';
+import type { StyleIndex } from '../schema/styles.js';
 import { mapLimit } from '../utils/async.js';
+import { ALWAYS_IGNORED } from '../utils/globs.js';
 import { sanitizeMessage, toPosixPath } from '../utils/paths.js';
 import { analyzeFile } from './analyze.js';
 import { createImportResolver } from './resolve.js';
@@ -24,22 +27,19 @@ import {
   type ScannerCache,
 } from './types.js';
 
-const CACHE_PATH = '.snoop/cache/scanner.v1.json';
+const CACHE_PATH = '.snoop/cache/scanner.v2.json';
 const READ_CONCURRENCY = 8;
-const ALWAYS_IGNORED = [
-  '.snoop/**',
-  '**/node_modules/**',
-  '**/dist/**',
-  '**/build/**',
-  '**/coverage/**',
-];
 
 export interface ScanProjectOptions {
   cwd?: string;
   include?: string[];
   exclude?: string[];
+  /** Extra CSS token files from `snoop.config.ts`. */
+  tokens?: string[];
   /** Cache parsed files by content hash. Enabled by default. */
   cache?: boolean;
+  /** Resolve Vite CSS Modules class names. The dev plugin supplies this. */
+  resolveCssModules?: (files: string[]) => Promise<Record<string, Record<string, string>>>;
 }
 
 export interface ScanStats {
@@ -53,6 +53,7 @@ export interface ScanStats {
 
 export interface ScanResult {
   manifest: Manifest;
+  styles: StyleIndex;
   stats: ScanStats;
 }
 
@@ -259,10 +260,18 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
     }
   }
 
+  const styles = await scanStyles({
+    cwd,
+    ...(options.tokens ? { tokenFiles: options.tokens } : {}),
+    exclude,
+    inlineStyles: analyses.flatMap((analysis) => analysis.inlineStyles),
+    ...(options.resolveCssModules ? { resolveCssModules: options.resolveCssModules } : {}),
+  });
+
   const manifest = ManifestSchema.parse(
     sortManifest({
       version: MANIFEST_VERSION,
-      tokens: {},
+      tokens: styles.tokens,
       nodes,
       edges: [...edges.values()],
       errors,
@@ -271,6 +280,7 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
 
   return {
     manifest,
+    styles,
     stats: {
       files: files.length,
       parsedFiles: results.filter((result) => result.parsed).length,

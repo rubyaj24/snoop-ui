@@ -1,12 +1,18 @@
 import { parse as parseSource } from '@babel/parser';
 import type { ParserPlugin } from '@babel/parser';
 import traverseModule from '@babel/traverse';
-import type { File, Node, VariableDeclaration } from '@babel/types';
+import type { File, JSXAttribute, Node, VariableDeclaration } from '@babel/types';
 import { ERROR_CODES, builtinResolvers, parse as parseComponents } from 'react-docgen';
 import type { Documentation, PropDescriptor, TypeDescriptor } from 'react-docgen';
 import type { Prop, SourceRange } from '../schema/index.js';
 import { sanitizeMessage } from '../utils/paths.js';
-import type { ComponentAnalysis, FileAnalysis, ImportBinding, JsxUsage } from './types.js';
+import type {
+  ComponentAnalysis,
+  FileAnalysis,
+  ImportBinding,
+  JsxUsage,
+  InlineStyleAnalysis,
+} from './types.js';
 
 /**
  * `@babel/traverse` ships CommonJS. Depending on how a bundler handles the
@@ -88,6 +94,7 @@ export function analyzeFile(options: AnalyzeFileOptions): AnalyzeFileResult {
   const moduleInfo = collectModuleInfo(ast.program.body);
   const imports = collectImports(ast.program.body);
   const usages = collectJsxUsages(ast);
+  const inlineStyles = collectInlineStyles(ast, file);
 
   let docs: Documentation[] = [];
   let docgenError: AnalyzeFileResult['error'];
@@ -124,6 +131,7 @@ export function analyzeFile(options: AnalyzeFileOptions): AnalyzeFileResult {
       components,
       imports,
       usages,
+      inlineStyles,
     },
     ...(docgenError ? { error: docgenError } : {}),
   };
@@ -308,6 +316,68 @@ function collectImports(body: Node[]): ImportBinding[] {
   }
 
   return imports.sort((a, b) => compare(a.local, b.local));
+}
+
+function collectInlineStyles(ast: File, file: string): InlineStyleAnalysis[] {
+  const inlineStyles: InlineStyleAnalysis[] = [];
+
+  traverse(ast, {
+    JSXOpeningElement(path) {
+      const name = path.node.name;
+
+      if (name.type !== 'JSXIdentifier' || !isIntrinsicName(name.name)) {
+        return;
+      }
+
+      const attribute = path.node.attributes.find(
+        (candidate): candidate is JSXAttribute =>
+          candidate.type === 'JSXAttribute' &&
+          candidate.name.type === 'JSXIdentifier' &&
+          candidate.name.name === 'style',
+      );
+
+      if (!attribute) {
+        return;
+      }
+
+      const range = sourceRange(attribute);
+      const line = name.loc?.start.line;
+      const col = name.loc ? name.loc.start.column + 1 : 0;
+
+      if (!range || !line || col < 1) {
+        return;
+      }
+
+      inlineStyles.push({
+        src: `${file}:${line}:${col}`,
+        file,
+        range,
+        confidence: isStaticStyleObject(attribute) ? 'EXTRACTED' : 'INFERRED',
+      });
+    },
+  });
+
+  return inlineStyles.sort((a, b) => compare(a.src, b.src));
+}
+
+function isStaticStyleObject(attribute: JSXAttribute): boolean {
+  const value = attribute.value;
+
+  if (value?.type !== 'JSXExpressionContainer') {
+    return false;
+  }
+
+  const expression = value.expression;
+
+  return (
+    expression.type === 'ObjectExpression' &&
+    !expression.properties.some((property) => property.type === 'SpreadElement')
+  );
+}
+
+function isIntrinsicName(name: string): boolean {
+  const first = name.charAt(0);
+  return first === first.toLowerCase() && first !== first.toUpperCase();
 }
 
 function collectJsxUsages(ast: File): JsxUsage[] {

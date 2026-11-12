@@ -4,6 +4,7 @@ import {
   fetchManifest,
   fetchSession,
   fetchStatus,
+  fetchStyles,
   requestRefresh,
   sendRelay,
   type ScanSnapshot,
@@ -14,6 +15,13 @@ import { filterNodes, indexManifest, type ComponentTreeItem, type ManifestIndex 
 import { buildContainmentIndex, type ContainmentIndex } from '../scanner/containment.js';
 import type { AgentMessage, ElementDetail, MeasuredElement } from '../runtime/protocol.js';
 import type { ComponentNode, ScanError } from '../schema/manifest.js';
+import {
+  createStyleIndexer,
+  type StyleProvenance,
+  type StyleSource,
+  type StyleSourceKind,
+} from '../styles/provenance.js';
+import type { StyleIndex } from '../schema/styles.js';
 
 type ConnectionState = 'connecting' | 'open' | 'closed';
 
@@ -33,6 +41,8 @@ export function App() {
   const [inspectEnabled, setInspectEnabled] = useState(false);
   const [elements, setElements] = useState<MeasuredElement[]>([]);
   const [detail, setDetail] = useState<ElementDetail | null>(null);
+  const [styles, setStyles] = useState<StyleIndex | null>(null);
+  const [styleError, setStyleError] = useState<string | null>(null);
   const [hoverSrc, setHoverSrc] = useState<string | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const containmentRef = useRef<ContainmentIndex | null>(null);
@@ -60,6 +70,15 @@ export function App() {
     });
   }, [applySnapshot]);
 
+  const loadStyles = useCallback(async () => {
+    try {
+      setStyles(await fetchStyles());
+      setStyleError(null);
+    } catch (error) {
+      setStyleError(errorMessage(error));
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -71,7 +90,7 @@ export function App() {
         }
 
         setSession(sessionInfo);
-        await loadHttp();
+        await Promise.all([loadHttp(), loadStyles()]);
       } catch (error) {
         if (!cancelled) {
           setFatal(errorMessage(error));
@@ -84,7 +103,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [loadHttp]);
+  }, [loadHttp, loadStyles]);
 
   const handleRelay = useCallback((message: AgentMessage) => {
     switch (message.kind) {
@@ -140,6 +159,10 @@ export function App() {
         onSnapshot(next) {
           applySnapshot(next);
           setConnection('open');
+
+          if (next.status === 'ready') {
+            void loadStyles();
+          }
         },
         onRelay: handleRelay,
         onClose() {
@@ -177,6 +200,12 @@ export function App() {
   const containment = useMemo(
     () => (snapshot ? buildContainmentIndex(snapshot.manifest) : null),
     [snapshot],
+  );
+
+  const styleIndexer = useMemo(() => (styles ? createStyleIndexer(styles) : null), [styles]);
+  const provenance = useMemo<StyleProvenance>(
+    () => (detail && styleIndexer ? styleIndexer.resolve(detail) : {}),
+    [detail, styleIndexer],
   );
 
   useEffect(() => {
@@ -381,6 +410,16 @@ export function App() {
             </div>
           ) : null}
 
+          {styleError ? (
+            <div class="banner is-error" role="alert">
+              <strong>Style index unavailable</strong>
+              <span>{styleError}</span>
+              <button type="button" class="button button-quiet" onClick={() => void loadStyles()}>
+                Retry
+              </button>
+            </div>
+          ) : null}
+
           <main class="workspace">
             <aside class="panel tree-panel" aria-label="Component tree">
               <div class="panel-head">
@@ -424,6 +463,10 @@ export function App() {
               </div>
 
               {errors.length > 0 ? <Warnings errors={errors} /> : null}
+
+              {styles && styles.errors.length > 0 ? (
+                <Warnings errors={styles.errors} title="Style warnings" />
+              ) : null}
 
               <div class="tree-foot">
                 <span>
@@ -475,6 +518,8 @@ export function App() {
                 containment={containment}
                 elements={elements}
                 detail={detail}
+                provenance={provenance}
+                styleIndex={styles}
                 agentConnected={agentConnected}
                 hoverSrc={hoverSrc}
                 editor={session?.editor}
@@ -659,11 +704,21 @@ interface DetailPanelProps {
   containment: ContainmentIndex | null;
   elements: MeasuredElement[];
   detail: ElementDetail | null;
+  provenance: StyleProvenance;
+  styleIndex: StyleIndex | null;
   agentConnected: boolean;
   hoverSrc: string | null;
   editor?: string;
   onSelect: (id: string) => void;
 }
+
+const STYLE_KIND_LABELS: Record<StyleSourceKind, string> = {
+  inline: 'inline',
+  stylesheet: 'css',
+  'css-module': 'module',
+  tailwind: 'tailwind',
+  unknown: 'unknown',
+};
 
 const HIGHLIGHTED_STYLE_PROPERTIES = [
   'display',
@@ -686,6 +741,8 @@ function DetailPanel({
   containment,
   elements,
   detail,
+  provenance,
+  styleIndex,
   agentConnected,
   hoverSrc,
   editor,
@@ -724,6 +781,7 @@ function DetailPanel({
       <div class="panel-head">
         <h2>Detail</h2>
         <div class="detail-head-actions">
+          {detail ? <span class="chip chip-tag">{detail.tag}</span> : null}
           {editorHref ? (
             <a class="button button-quiet" href={editorHref} target="_blank" rel="noreferrer">
               Open source
@@ -789,13 +847,18 @@ function DetailPanel({
 
         {styleEntries.length > 0 ? (
           <section class="detail-section">
-            <h4>Computed style</h4>
+            <h4>
+              Computed style
+              {styleIndex?.tailwind ? <span class="source-kind is-tailwind">tailwind</span> : null}
+            </h4>
+            {detail ? <p class="mono selected-source">{detail.src}</p> : null}
             <div class="table-wrap">
-              <table>
+              <table class="style-table">
                 <thead>
                   <tr>
                     <th scope="col">Property</th>
                     <th scope="col">Value</th>
+                    <th scope="col">Source</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -803,6 +866,7 @@ function DetailPanel({
                     <tr key={property}>
                       <td class="mono">{property}</td>
                       <td class="mono type-cell">{value}</td>
+                      <SourceCell source={provenance[property]} />
                     </tr>
                   ))}
                 </tbody>
@@ -862,6 +926,48 @@ function DetailPanel({
   );
 }
 
+function SourceCell({ source }: { source: StyleSource | undefined }) {
+  if (!source) {
+    return (
+      <td class="source-cell">
+        <span class="muted-note">—</span>
+      </td>
+    );
+  }
+
+  const location = source.file
+    ? `${fileName(source.file)}${source.line ? `:${source.line}` : ''}`
+    : 'unknown';
+  const title = source.file
+    ? `${source.file}${source.line ? `:${source.line}` : ''}${source.col ? `:${source.col}` : ''}`
+    : undefined;
+
+  return (
+    <td class="source-cell">
+      <span class="source-badges">
+        <span class={`source-kind is-${source.kind}`}>{STYLE_KIND_LABELS[source.kind]}</span>
+        <span class={`source-confidence is-${source.confidence.toLowerCase()}`}>
+          {source.confidence === 'EXTRACTED' ? 'exact' : 'inferred'}
+        </span>
+      </span>
+      <span class="mono source-location" title={title}>
+        {location}
+      </span>
+      {source.selector && source.selector !== 'style' ? (
+        <code class="source-selector" title={source.selector}>
+          {source.selector}
+        </code>
+      ) : null}
+      {source.atRules?.length ? (
+        <span class="source-atrules" title={source.atRules.join(' ')}>
+          {source.atRules[source.atRules.length - 1]}
+        </span>
+      ) : null}
+      {source.candidates ? <span class="source-note">{source.candidates} matches</span> : null}
+    </td>
+  );
+}
+
 interface RelatedListProps {
   title: string;
   nodes: ComponentNode[];
@@ -893,11 +999,11 @@ function RelatedList({ title, nodes, onSelect }: RelatedListProps) {
   );
 }
 
-function Warnings({ errors }: { errors: ScanError[] }) {
+function Warnings({ errors, title = 'Scan warnings' }: { errors: ScanError[]; title?: string }) {
   return (
     <details class="warnings">
       <summary>
-        <span>Scan warnings</span>
+        <span>{title}</span>
         <span class="badge">{errors.length}</span>
       </summary>
       <ul>

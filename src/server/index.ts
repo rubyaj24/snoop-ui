@@ -1,6 +1,7 @@
 export {
   createScanService,
   emptyManifest,
+  emptyStyleIndex,
   type ScanService,
   type ScanServiceOptions,
   type ScanSnapshot,

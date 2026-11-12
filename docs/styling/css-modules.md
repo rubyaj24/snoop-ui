@@ -11,9 +11,13 @@ through the original module source.
 
 ## Source labels
 
-Vite adds a development identifier to injected style tags, which lets Snoop map
-the generated stylesheet back to `Card.module.css`. The line number is matched
-against the parsed module source. When the match is ambiguous, the label is
+The plugin asks Vite's dev server for the compiled CSS Module through
+`server.transformRequest`, so the class map comes from the same transform the
+app runs. Snoop parses the generated exports into an original-to-generated class
+map and records the generated selector as `runtimeSelector` on each rule. The
+runtime agent reports the generated classes on the element, so a matched rule
+maps back to the original `.card` selector and its line in `Card.module.css`.
+When two source rules could produce the same runtime selector, the label is
 `INFERRED`.
 
 ## Limits

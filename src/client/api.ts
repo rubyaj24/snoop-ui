@@ -1,4 +1,5 @@
 import type { Manifest } from '../schema/manifest.js';
+import type { StyleIndex } from '../schema/styles.js';
 import {
   isAgentMessage,
   type AgentMessage,
@@ -68,6 +69,10 @@ export function fetchSession(): Promise<SessionInfo> {
 
 export function fetchManifest(): Promise<Manifest> {
   return fetchJson<Manifest>(`${API_PREFIX}/manifest`);
+}
+
+export function fetchStyles(): Promise<StyleIndex> {
+  return fetchJson<StyleIndex>(`${API_PREFIX}/styles`);
 }
 
 export function fetchStatus(): Promise<ScanStatusInfo> {

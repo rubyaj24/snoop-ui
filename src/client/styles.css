@@ -497,6 +497,13 @@ a {
   letter-spacing: 0.03em;
 }
 
+.chip-tag {
+  font-family: var(--mono);
+  background: var(--panel-soft);
+  color: var(--text-soft);
+  border: 1px solid var(--border);
+}
+
 /* Component tree --------------------------------------------------------- */
 
 .search {
@@ -956,6 +963,120 @@ tr:last-child td {
 .type-cell {
   max-width: 140px;
   overflow-wrap: anywhere;
+}
+
+.style-table th:nth-child(1),
+.style-table td:nth-child(1) {
+  width: 34%;
+}
+
+.style-table th:nth-child(2),
+.style-table td:nth-child(2) {
+  width: 32%;
+}
+
+.style-table th:nth-child(3),
+.style-table td:nth-child(3) {
+  width: 34%;
+}
+
+.selected-source {
+  margin: -4px 0 8px;
+  color: var(--muted);
+  font-size: 9.5px;
+  overflow-wrap: anywhere;
+}
+
+.source-cell {
+  max-width: 118px;
+}
+
+.source-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-bottom: 3px;
+}
+
+.source-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-soft);
+  color: var(--muted);
+  font-size: 8.5px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.source-kind.is-inline {
+  border-color: transparent;
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.source-kind.is-stylesheet {
+  color: var(--text-soft);
+}
+
+.source-kind.is-css-module {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.source-kind.is-tailwind {
+  border-color: transparent;
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.source-kind.is-unknown {
+  border-color: transparent;
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.source-confidence {
+  font-size: 8.5px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.source-confidence.is-extracted {
+  color: var(--green);
+}
+
+.source-confidence.is-inferred {
+  color: var(--amber);
+}
+
+.source-location,
+.source-selector,
+.source-atrules,
+.source-note {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.source-location {
+  color: var(--text-soft);
+  font-size: 9.5px;
+}
+
+.source-selector {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.source-atrules,
+.source-note {
+  color: var(--muted);
+  font-size: 8.5px;
 }
 
 .defaults {

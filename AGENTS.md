@@ -18,10 +18,11 @@ conflict, stop and raise the conflict instead of silently choosing one.
 ## 2. Current status
 
 The repository is greenfield. `handbook.md` and this file are the starting point.
-The current milestone is **M4: style resolver and provenance** — M0 foundations,
+The current milestone is **M5: rules, diagnostics, baseline** — M0 foundations,
 M1 scanner/CLI/demo fixtures, M2 Vite plugin, `/ui` shell, manifest API, and
-WebSocket bridge, and M3 tagging, runtime measurement, overlay, and
-click-to-source are complete. Do not implement rules or diagnostics until M5.
+WebSocket bridge, M3 tagging, runtime measurement, overlay, and click-to-source,
+and M4 style resolver and provenance are complete. Rules and diagnostics start
+now; do not begin M6 hardening early.
 
 Current milestone plan:
 
@@ -33,7 +34,7 @@ Current milestone plan:
 - M5: rules, diagnostics, baseline
 - M6: docs, hardening, release dry run
 
-M0–M3 is the usable alpha checkpoint. M0–M6 is the MVP.
+M0–M4 is the usable alpha checkpoint. M0–M6 is the MVP.
 
 ## 3. Non-negotiable principles
 
@@ -350,6 +351,12 @@ Every release must keep these green:
 | 2026-11-12 | Bridge is a role-based relay; the server never reads payloads | Keeps measurement protocol on the client side and the server bundler-agnostic, with `refresh` still dashboard-only |
 | 2026-11-12 | Browser parity uses raw CDP over the existing `ws` dependency | Proves geometry and computed style without adding Playwright to the core install; skips locally when no Chrome exists, fails in CI |
 | 2026-11-12 | Bundle budgets in `scripts/check-bundle-size.mjs` | Enforces the handbook budget for the agent and dashboard on every `pnpm check` |
+| 2026-11-13 | CSSOM supplies winning declarations; static index supplies provenance | Keeps measured values accurate for any CSS source while file/line labels stay static and cheap |
+| 2026-11-13 | Style index served at `/__snoop/styles`, not merged into the manifest | Keeps measurement and provenance separate and lets the dashboard retry the index without rescanning |
+| 2026-11-13 | Tailwind v3 tokens from `resolveConfig`, diffed against the default theme; v4 from `@theme` | Reuses Tailwind's own semantics without dumping the whole default palette into the token table |
+| 2026-11-13 | CSS Modules class maps come from Vite `transformRequest` | Uses the exact transform the app runs instead of reimplementing Vite's class naming |
+| 2026-11-13 | Scanner cache bumped to `.snoop/cache/scanner.v2.json` | File analysis now records inline `style` prop ranges; v1 entries lack them |
+| 2026-11-13 | Initial style scan deferred until the Vite `listening` event | CSS Module `transformRequest` needs a listening dev server; avoids racing plugin setup |
 
 ## 15. How to use this file
 

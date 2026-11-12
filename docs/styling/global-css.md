@@ -6,7 +6,7 @@ real cascade.
 ## What is read
 
 - Selector text, declarations, and source ranges.
-- Media and support conditions.
+- Media, supports, container, and layer conditions.
 - Specificity, source order, and `!important`.
 - The winning declaration per property.
 

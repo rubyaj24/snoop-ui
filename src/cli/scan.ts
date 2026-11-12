@@ -27,6 +27,7 @@ export async function runScan(options: ScanOptions = {}): Promise<ScanCommandRes
     cwd,
     include: config.include,
     exclude: config.exclude,
+    tokens: config.tokens,
     cache: options.cache,
   });
 

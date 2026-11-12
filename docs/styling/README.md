@@ -8,6 +8,12 @@ Snoop resolves styles in two layers:
 2. **Static:** map each source to a file and line so values carry a label such
    as `padding 16px from .card in Card.module.css:12`.
 
+The static layer is a separate `/__snoop/styles` payload, so measurement stays
+cheap and provenance can be rebuilt without touching the manifest. The detail
+panel's **Source** column combines both layers per property: kind (`inline`,
+`css`, `module`, `tailwind`, or `unknown`), confidence, and `file:line`, plus the
+matched selector and any enclosing at-rule.
+
 The MVP supports the following sources:
 
 - [Inline styles](inline.md)

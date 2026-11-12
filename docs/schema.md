@@ -8,6 +8,7 @@ files live in `schemas/` and are shipped with the package.
 | Manifest         | 1       | `schemas/manifest.v1.json`    |
 | Diagnostics file | 1       | `schemas/diagnostics.v1.json` |
 | Config           | 1       | `schemas/config.v1.json`      |
+| Style index      | 1       | `schemas/styles.v1.json`      |
 
 ## Manifest
 
@@ -51,6 +52,50 @@ instead of aborting the scan:
 }
 ```
 
+## Style index
+
+The style index is a separate payload served by the plugin at
+`/__snoop/styles`. It is deliberately not merged into the manifest: the browser
+CSSOM remains the source of truth for values, and the index only supplies
+file/line provenance, tokens, and inline-style locations.
+
+```json
+{
+  "version": 1,
+  "tokens": { "--color-accent": "#2f6feb" },
+  "rules": [
+    {
+      "file": "src/Card.module.css",
+      "selector": ".card",
+      "runtimeSelector": "._card_1uyz9_1",
+      "declarations": [
+        { "property": "padding", "value": "1.5rem", "important": false, "line": 4, "col": 3 }
+      ],
+      "atRules": [],
+      "module": true,
+      "line": 1,
+      "col": 1
+    }
+  ],
+  "inlineStyles": [
+    {
+      "src": "src/Button.tsx:10:5",
+      "file": "src/Button.tsx",
+      "range": { "start": { "line": 10, "col": 5 }, "end": { "line": 10, "col": 40 } },
+      "confidence": "EXTRACTED"
+    }
+  ],
+  "tailwind": false,
+  "errors": []
+}
+```
+
+`runtimeSelector` is present when the browser matches a different selector than
+the source text, which is the CSS Modules case. `inlineStyles` carries the
+source range of the JSX `style` attribute so the resolver can point at the
+attribute, not just the element. The index is deterministic and uses the same
+POSIX-relative paths as the manifest.
+
 ## Diagnostics
 
 Diagnostics are a separate artifact because they depend on measurements and
@@ -75,9 +120,9 @@ the file.
 
 ## Versioning
 
-Manifest and diagnostics files carry an explicit version. A breaking shape
-change increments the version and is documented in the changelog. Additive
-fields do not require a version bump.
+Manifest, diagnostics, and style-index files carry an explicit version. A
+breaking shape change increments the version and is documented in the
+changelog. Additive fields do not require a version bump.
 
 ## Related
 

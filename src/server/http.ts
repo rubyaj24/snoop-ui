@@ -11,7 +11,7 @@ export type SnoopMiddleware = (
 ) => void;
 
 export interface SnoopMiddlewareOptions {
-  service: Pick<ScanService, 'getSnapshot' | 'token'>;
+  service: Pick<ScanService, 'getSnapshot' | 'getStyles' | 'token'>;
   /** Directory containing the built dashboard (`index.html` plus assets). */
   clientDir: string;
   basePath?: string;
@@ -84,6 +84,9 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
         return;
       case `${API_PREFIX}/manifest`:
         sendJson(res, req, 200, options.service.getSnapshot().manifest);
+        return;
+      case `${API_PREFIX}/styles`:
+        sendJson(res, req, 200, options.service.getStyles());
         return;
       case `${API_PREFIX}/status`: {
         const snapshot = options.service.getSnapshot();
