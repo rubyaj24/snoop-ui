@@ -1,5 +1,6 @@
 import type { Manifest } from '../schema/manifest.js';
 import type { StyleIndex } from '../schema/styles.js';
+import type { DiagnosticsFile } from '../schema/diagnostics.js';
 import {
   isAgentMessage,
   type AgentMessage,
@@ -23,6 +24,7 @@ export interface ScanStats {
 export interface ScanSnapshot {
   status: ScanStatus;
   manifest: Manifest;
+  diagnostics: DiagnosticsFile;
   stats?: ScanStats;
   error?: string;
   updatedAt: number;
@@ -73,6 +75,10 @@ export function fetchManifest(): Promise<Manifest> {
 
 export function fetchStyles(): Promise<StyleIndex> {
   return fetchJson<StyleIndex>(`${API_PREFIX}/styles`);
+}
+
+export function fetchDiagnostics(): Promise<DiagnosticsFile> {
+  return fetchJson<DiagnosticsFile>(`${API_PREFIX}/diagnostics`);
 }
 
 export function fetchStatus(): Promise<ScanStatusInfo> {
@@ -151,7 +157,8 @@ function parseMessage(data: unknown): ParsedMessage | undefined {
     if (
       typeof snapshot.status !== 'string' ||
       typeof snapshot.updatedAt !== 'number' ||
-      !isRecord(snapshot.manifest)
+      !isRecord(snapshot.manifest) ||
+      !isRecord(snapshot.diagnostics)
     ) {
       return undefined;
     }

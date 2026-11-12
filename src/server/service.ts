@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Manifest } from '../schema/manifest.js';
 import { MANIFEST_VERSION, STYLE_INDEX_VERSION } from '../schema/version.js';
 import type { StyleIndex } from '../schema/styles.js';
+import type { DiagnosticsFile } from '../schema/diagnostics.js';
 import { scanProject, type ScanStats } from '../scanner/index.js';
 import { sanitizeMessage } from '../utils/paths.js';
 
@@ -14,6 +15,7 @@ export type ScanStatus = 'idle' | 'scanning' | 'ready' | 'error';
 export interface ScanSnapshot {
   status: ScanStatus;
   manifest: Manifest;
+  diagnostics: DiagnosticsFile;
   stats?: ScanStats;
   error?: string;
   updatedAt: number;
@@ -34,6 +36,7 @@ export interface ScanService {
   readonly token: string;
   getSnapshot(): ScanSnapshot;
   getStyles(): StyleIndex;
+  getDiagnostics(): DiagnosticsFile;
   refresh(): Promise<ScanSnapshot>;
   subscribe(listener: (snapshot: ScanSnapshot) => void): () => void;
   dispose(): void;
@@ -60,6 +63,13 @@ export function emptyStyleIndex(): StyleIndex {
   };
 }
 
+export function emptyDiagnostics(): DiagnosticsFile {
+  return {
+    version: 1,
+    diagnostics: [],
+  };
+}
+
 export function createScanService(options: ScanServiceOptions): ScanService {
   const token = randomBytes(24).toString('hex');
   const listeners = new Set<(snapshot: ScanSnapshot) => void>();
@@ -67,9 +77,11 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   let snapshot: ScanSnapshot = {
     status: 'idle',
     manifest: emptyManifest(),
+    diagnostics: emptyDiagnostics(),
     updatedAt: Date.now(),
   };
   let styles = emptyStyleIndex();
+  let diagnostics = emptyDiagnostics();
   let running: Promise<ScanSnapshot> | undefined;
   let queued = false;
   let disposed = false;
@@ -102,6 +114,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     update({
       status: 'scanning',
       manifest: snapshot.manifest,
+      diagnostics: snapshot.diagnostics,
       ...(snapshot.stats ? { stats: snapshot.stats } : {}),
       updatedAt: Date.now(),
     });
@@ -112,6 +125,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
           manifest,
           stats,
           styles: nextStyles,
+          diagnostics: nextDiagnostics,
         } = await scanProject({
           cwd: options.cwd,
           ...(options.include ? { include: options.include } : {}),
@@ -122,10 +136,12 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         });
 
         styles = nextStyles;
+        diagnostics = nextDiagnostics;
 
         update({
           status: 'ready',
           manifest,
+          diagnostics,
           stats,
           updatedAt: Date.now(),
         });
@@ -138,6 +154,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         update({
           status: 'error',
           manifest: snapshot.manifest,
+          diagnostics: snapshot.diagnostics,
           ...(snapshot.stats ? { stats: snapshot.stats } : {}),
           error: message,
           updatedAt: Date.now(),
@@ -162,6 +179,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     token,
     getSnapshot: () => snapshot,
     getStyles: () => styles,
+    getDiagnostics: () => diagnostics,
     refresh: run,
     subscribe(listener) {
       listeners.add(listener);

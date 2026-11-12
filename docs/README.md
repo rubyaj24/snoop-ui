@@ -1,11 +1,9 @@
 # Documentation
 
-Snoop is in the M4 style-provenance milestone: the Vite plugin, scanner,
-dashboard, live bridge, and runtime agent are in place, and computed style is
-labelled with its source for inline styles, global CSS, CSS Modules, and
-Tailwind. Rules and diagnostics arrive in M5. These pages describe the
-implemented MVP and grow with it. Start with the
-[quickstart](quickstart.md) once the package is installable.
+Snoop is in the M6 hardening milestone: the Vite plugin, scanner,
+dashboard, live bridge, runtime agent, style provenance, and rules/diagnostics
+are all in place. These pages describe the implemented MVP and grow with it.
+Start with the [quickstart](quickstart.md) once the package is installable.
 
 ## Guides
 

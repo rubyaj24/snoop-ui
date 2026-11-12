@@ -1,23 +1,24 @@
-# Near token match
+# token/near-match
 
-**Code:** `token/near-match`
-
-Flags a length that is close to a design token but not equal to it.
+**Purpose:** Flag length values that are close to a design token (within tolerance).
 
 ## Why it matters
 
-Near matches are usually typos or stale values. They look intentional and are
-easy to miss in review.
+Values like `padding: 13px` when the token is `--space-3: 12px` are often
+intentional uses of the token that drifted by a pixel or two. Surfacing these
+helps catch near-misses that `hardcoded-match` would not catch.
 
-## Bad and good
+## Bad example
 
 ```css
-/* Bad: --space-3 is 12px; tolerance is 1px */
 .card {
-  padding: 13px;
+  padding: 13px; /* --space-3 is 12px */
 }
+```
 
-/* Good */
+## Good example
+
+```css
 .card {
   padding: var(--space-3);
 }
@@ -25,34 +26,39 @@ easy to miss in review.
 
 ## When it fires
 
-- A length value is within `tolerance.px` of exactly one token.
-- The nearest token is unambiguous.
+- A declaration value is a length (px, rem, em, etc.).
+- The numeric value differs from a token's numeric value by at most the
+  configured tolerance (default `1px`).
+- The units match (e.g., both `px`).
+- The declaration does not already use `var(--token)`.
 
-It deliberately does not compare colours in the MVP; colour distance is too
-subjective to flag safely. It also skips values that sit between two tokens with
-no clear winner.
+## When it deliberately does not fire
+
+- The value already uses `var(--token)`.
+- The value is not a length (colors, keywords, etc.).
+- The difference exceeds the tolerance.
+- The units don't match (e.g., `13px` vs `0.8125rem`).
 
 ## Severity and confidence
 
-Warning, `INFERRED`. The match is a suggestion, not a fact.
+- **Severity:** `info` (configurable)
+- **Confidence:** `INFERRED` — the match is based on numeric proximity, not
+  source evidence.
 
-## Fix
+## Automatic fix
 
-The diagnostic carries a suggested token replacement. Applying it is v1 work.
+The fix replaces the hardcoded value with `var(--token-name)`.
 
-## Configure
+## Configuration
 
 ```ts
-export default {
-  tolerance: { px: 1 },
-  rules: {
-    'token/near-match': 'off',
-  },
-};
+rules: {
+  'token/near-match': 'info', // 'error' | 'warning' | 'info' | 'off'
+}
+tolerance: {
+  px: 1, // adjust the pixel tolerance
+}
 ```
 
-## Related
-
-- [Rules overview](README.md)
-- [Tailwind CSS](../styling/tailwind.md)
-- [Configuration](../config.md)
+The tolerance applies to all length units after conversion to the declaration's
+unit.

@@ -8,11 +8,15 @@ import {
   createSnoopMiddleware,
   emptyManifest,
   emptyStyleIndex,
+  emptyDiagnostics,
   type ScanService,
   type ScanSnapshot,
 } from '../../src/server/index.js';
 
-type MiddlewareService = Pick<ScanService, 'getSnapshot' | 'getStyles' | 'token'>;
+type MiddlewareService = Pick<
+  ScanService,
+  'getSnapshot' | 'getStyles' | 'getDiagnostics' | 'token'
+>;
 
 let server: Server | undefined;
 let clientDir: string | undefined;
@@ -44,6 +48,7 @@ function createService(): MiddlewareService {
         },
       ],
     },
+    diagnostics: emptyDiagnostics(),
     stats: {
       files: 1,
       parsedFiles: 1,
@@ -73,6 +78,7 @@ function createService(): MiddlewareService {
         },
       ],
     }),
+    getDiagnostics: () => emptyDiagnostics(),
   };
 }
 
@@ -177,6 +183,13 @@ describe('createSnoopMiddleware', () => {
 
     const health = await fetch(`${url}/__snoop/health`);
     expect(await health.json()).toEqual({ ok: true });
+
+    const diagnostics = await fetch(`${url}/__snoop/diagnostics`);
+    expect(diagnostics.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(await diagnostics.json()).toMatchObject({
+      version: 1,
+      diagnostics: [],
+    });
   });
 
   it('allows HEAD requests without a body', async () => {

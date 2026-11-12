@@ -14,6 +14,12 @@ import {
 import { MANIFEST_VERSION } from '../schema/version.js';
 import { scanStyles } from '../styles/scan.js';
 import type { StyleIndex } from '../schema/styles.js';
+import { createRulesEngine } from '../rules/index.js';
+import {
+  DiagnosticsFileSchema,
+  sortDiagnostics,
+  type DiagnosticsFile,
+} from '../schema/diagnostics.js';
 import { mapLimit } from '../utils/async.js';
 import { ALWAYS_IGNORED } from '../utils/globs.js';
 import { sanitizeMessage, toPosixPath } from '../utils/paths.js';
@@ -54,6 +60,7 @@ export interface ScanStats {
 export interface ScanResult {
   manifest: Manifest;
   styles: StyleIndex;
+  diagnostics: DiagnosticsFile;
   stats: ScanStats;
 }
 
@@ -278,9 +285,24 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
     }),
   );
 
+  // Run rules to generate diagnostics
+  const config = ConfigSchema.parse({
+    include,
+    exclude,
+    ...(options.tokens ? { tokens: options.tokens } : {}),
+  });
+  const rulesResult = createRulesEngine({ manifest, styleIndex: styles, config });
+  const diagnostics = DiagnosticsFileSchema.parse(
+    sortDiagnostics({
+      version: 1,
+      diagnostics: rulesResult.diagnostics,
+    }),
+  );
+
   return {
     manifest,
     styles,
+    diagnostics,
     stats: {
       files: files.length,
       parsedFiles: results.filter((result) => result.parsed).length,

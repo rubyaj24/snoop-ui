@@ -1,60 +1,58 @@
-# Undefined CSS variable
+# token/undefined-var
 
-**Code:** `token/undefined-var`
-
-Flags a `var(--name)` reference whose variable is not defined in the scanned
-sources, with a did-you-mean suggestion.
+**Purpose:** Flag `var(--custom-property)` references that point to undefined variables, with a did-you-mean suggestion.
 
 ## Why it matters
 
-A missing custom property silently falls back to the browser default or to
-nothing, which produces a style that is hard to trace.
+A typo in a CSS variable name (e.g., `var(--spcae-4)` instead of `var(--space-4)`)
+falls back to the initial value or the fallback, silently breaking the design.
+This rule catches those typos and suggests the closest defined token.
 
-## Bad and good
+## Bad example
 
 ```css
-/* Bad: defined token is --space-3 */
 .card {
-  padding: var(--spce-3);
+  padding: var(--spcae-4); /* typo: should be --space-4 */
 }
+```
 
-/* Good */
+## Good example
+
+```css
 .card {
-  padding: var(--space-3);
+  padding: var(--space-4);
 }
 ```
 
 ## When it fires
 
-- A `var()` reference cannot be resolved from scanned CSS or the Tailwind theme.
-- The name is not defined by an inline style or a runtime source Snoop knows
-  about.
+- A declaration value contains `var(--name)`.
+- `--name` is not found in the manifest's token table.
+- `--name` is not defined as a custom property in any scanned stylesheet.
 
-It deliberately does not fire when the variable is defined anywhere in the
-scanned set, even if the definition is in a different file. The finding is
-`INFERRED` because runtime definitions can exist outside the static scan.
+The rule extracts all `--name` references from `var()` functions, including
+those with fallbacks like `var(--name, fallback)`.
+
+## When it deliberately does not fire
+
+- The variable is defined in the token table or in a scanned stylesheet.
+- The `var()` reference uses a valid variable name.
 
 ## Severity and confidence
 
-Warning, `INFERRED`.
+- **Severity:** `error` (configurable)
+- **Confidence:** `INFERRED` — the undefined status is certain, but the
+  did-you-mean suggestion is a heuristic (Levenshtein distance ≤ 3).
 
-## Fix
+## Automatic fix
 
-The diagnostic suggests the closest token name using string distance. The MVP
-does not apply it.
+If a close match is found (edit distance ≤ 3), the fix replaces the variable
+name in the declaration with the suggested name.
 
-## Configure
+## Configuration
 
 ```ts
-export default {
-  rules: {
-    'token/undefined-var': 'off',
-  },
-};
+rules: {
+  'token/undefined-var': 'error', // 'error' | 'warning' | 'info' | 'off'
+}
 ```
-
-## Related
-
-- [Rules overview](README.md)
-- [Concepts](../concepts.md)
-- [Configuration](../config.md)

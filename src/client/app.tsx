@@ -5,6 +5,7 @@ import {
   fetchSession,
   fetchStatus,
   fetchStyles,
+  fetchDiagnostics,
   requestRefresh,
   sendRelay,
   type ScanSnapshot,
@@ -22,6 +23,7 @@ import {
   type StyleSourceKind,
 } from '../styles/provenance.js';
 import type { StyleIndex } from '../schema/styles.js';
+import type { DiagnosticsFile, Diagnostic } from '../schema/diagnostics.js';
 
 type ConnectionState = 'connecting' | 'open' | 'closed';
 
@@ -43,6 +45,8 @@ export function App() {
   const [detail, setDetail] = useState<ElementDetail | null>(null);
   const [styles, setStyles] = useState<StyleIndex | null>(null);
   const [styleError, setStyleError] = useState<string | null>(null);
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsFile | null>(null);
+  const [diagError, setDiagError] = useState<string | null>(null);
   const [hoverSrc, setHoverSrc] = useState<string | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const containmentRef = useRef<ContainmentIndex | null>(null);
@@ -59,11 +63,16 @@ export function App() {
   }, []);
 
   const loadHttp = useCallback(async () => {
-    const [manifest, status] = await Promise.all([fetchManifest(), fetchStatus()]);
+    const [manifest, status, diagnosticsResult] = await Promise.all([
+      fetchManifest(),
+      fetchStatus(),
+      fetchDiagnostics(),
+    ]);
 
     applySnapshot({
       status: status.status,
       manifest,
+      diagnostics: diagnosticsResult,
       ...(status.stats ? { stats: status.stats } : {}),
       ...(status.error ? { error: status.error } : {}),
       updatedAt: status.updatedAt,
@@ -79,6 +88,15 @@ export function App() {
     }
   }, []);
 
+  const loadDiagnostics = useCallback(async () => {
+    try {
+      setDiagnostics(await fetchDiagnostics());
+      setDiagError(null);
+    } catch (error) {
+      setDiagError(errorMessage(error));
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -90,7 +108,7 @@ export function App() {
         }
 
         setSession(sessionInfo);
-        await Promise.all([loadHttp(), loadStyles()]);
+        await Promise.all([loadHttp(), loadStyles(), loadDiagnostics()]);
       } catch (error) {
         if (!cancelled) {
           setFatal(errorMessage(error));
@@ -162,6 +180,7 @@ export function App() {
 
           if (next.status === 'ready') {
             void loadStyles();
+            void loadDiagnostics();
           }
         },
         onRelay: handleRelay,
@@ -525,6 +544,10 @@ export function App() {
                 editor={session?.editor}
                 onSelect={setSelectedId}
               />
+            </aside>
+
+            <aside class="panel issues-panel" aria-label="Issues">
+              <IssuesPanel diagnostics={diagnostics} diagError={diagError} />
             </aside>
           </main>
         </>
@@ -923,6 +946,104 @@ function DetailPanel({
         <RelatedList title="Rendered by" nodes={renderedBy} onSelect={onSelect} />
       </div>
     </>
+  );
+}
+
+function IssuesPanel({
+  diagnostics,
+  diagError,
+}: {
+  diagnostics: DiagnosticsFile | null;
+  diagError: string | null;
+}) {
+  if (!diagnostics && !diagError) {
+    return (
+      <div class="panel-empty">
+        <p class="muted-note">No issues found.</p>
+      </div>
+    );
+  }
+
+  if (diagError) {
+    return (
+      <div class="panel-empty">
+        <div class="banner is-error" role="alert">
+          <strong>Issues unavailable</strong>
+          <span>{diagError}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!diagnostics) {
+    return (
+      <div class="panel-empty">
+        <p class="muted-note">No issues found.</p>
+      </div>
+    );
+  }
+
+  const items = diagnostics.diagnostics;
+  const bySeverity = {
+    error: items.filter((d: Diagnostic) => d.severity === 'error'),
+    warning: items.filter((d: Diagnostic) => d.severity === 'warning'),
+    info: items.filter((d: Diagnostic) => d.severity === 'info'),
+  };
+
+  const total = items.length;
+
+  return (
+    <div class="issues-panel">
+      <div class="panel-head">
+        <h2>Issues</h2>
+        <div class="issues-summary">
+          {bySeverity.error.length > 0 && (
+            <span class="severity-badge is-error">{bySeverity.error.length} errors</span>
+          )}
+          {bySeverity.warning.length > 0 && (
+            <span class="severity-badge is-warning">{bySeverity.warning.length} warnings</span>
+          )}
+          {bySeverity.info.length > 0 && (
+            <span class="severity-badge is-info">{bySeverity.info.length} info</span>
+          )}
+        </div>
+      </div>
+
+      <div class="issues-list">
+        {total === 0 ? (
+          <p class="muted-note">No issues found.</p>
+        ) : (
+          <ul>
+            {(['error', 'warning', 'info'] as const).flatMap(
+              (severity: 'error' | 'warning' | 'info') =>
+                bySeverity[severity].map((diag: Diagnostic) => (
+                  <li key={diag.fingerprint} class={`issue is-${severity}`}>
+                    <div class="issue-head">
+                      <span class="issue-code">{diag.code}</span>
+                      <span class="issue-severity">{severity}</span>
+                    </div>
+                    <p class="issue-message">{diag.message}</p>
+                    <div class="issue-meta">
+                      <code class="mono issue-file">{diag.file}</code>
+                      <span class="mono issue-range">
+                        {diag.range.start.line}:{diag.range.start.col}–{diag.range.end.line}:
+                        {diag.range.end.col}
+                      </span>
+                      <span class="issue-confidence">{diag.confidence}</span>
+                    </div>
+                    {diag.fix ? (
+                      <div class="issue-fix">
+                        <strong>Suggested fix:</strong>
+                        <code class="mono">{diag.fix.text}</code>
+                      </div>
+                    ) : null}
+                  </li>
+                )),
+            )}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }
 
