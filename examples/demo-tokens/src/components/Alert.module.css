@@ -1,0 +1,20 @@
+.alert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  /* Typo: `--colour-danger` is not defined. Snoop suggests `--color-danger`. */
+  border: 1px solid var(--colour-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.title {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.detail {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
