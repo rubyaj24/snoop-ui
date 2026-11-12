@@ -1,6 +1,6 @@
 {
   "name": "@snoop-ui/adapter-vite",
-  "version": "0.0.1",
+  "version": "0.1.0-beta.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -12,6 +12,22 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./src/client/tree.js": {
+      "types": "./dist/client/tree.d.ts",
+      "import": "./dist/client/tree.js"
+    },
+    "./src/client/tree.ts": {
+      "types": "./dist/client/tree.d.ts",
+      "import": "./dist/client/tree.js"
+    },
+    "./src/vite.js": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
+    },
+    "./src/vite.ts": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
     }
   },
   "files": [

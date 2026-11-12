@@ -67,6 +67,18 @@ The preview includes a 32px grid overlay, margin/padding/gap measurements, and
 inline issue markers. Toggle **Box model** to see margins, borders, and padding.
 Toggle **Skeleton** to view structure-only wireframes.
 
+![Select Card](/docs/assets/motion/select-card.gif)
+*Click a card to select it and see its measurements*
+
+![Inspect Gap](/docs/assets/motion/inspect-gap.gif)
+*Click a gap to inspect the spacing and see near-match diagnostics*
+
+![Box Model Toggle](/docs/assets/motion/box-model-toggle.gif)
+*Toggle Box Model to see margins, borders, and padding*
+
+![Skeleton Toggle](/docs/assets/motion/skeleton-toggle.gif)
+*Toggle Skeleton to view structure-only wireframes*
+
 Inspect mode intercepts clicks while it is on, so turn it off to use the app
 normally. The tagging transform and the agent only exist in dev; nothing is
 written to your source files.

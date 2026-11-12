@@ -58,7 +58,10 @@
                     "maximum": 9007199254740991
                   }
                 },
-                "required": ["line", "col"],
+                "required": [
+                  "line",
+                  "col"
+                ],
                 "additionalProperties": false
               },
               "end": {
@@ -75,11 +78,17 @@
                     "maximum": 9007199254740991
                   }
                 },
-                "required": ["line", "col"],
+                "required": [
+                  "line",
+                  "col"
+                ],
                 "additionalProperties": false
               }
             },
-            "required": ["start", "end"],
+            "required": [
+              "start",
+              "end"
+            ],
             "additionalProperties": false
           },
           "props": {
@@ -103,12 +112,21 @@
                   "type": "string"
                 }
               },
-              "required": ["name", "required"],
+              "required": [
+                "name",
+                "required"
+              ],
               "additionalProperties": false
             }
           }
         },
-        "required": ["id", "kind", "name", "file", "props"],
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "file",
+          "props"
+        ],
         "additionalProperties": false
       }
     },
@@ -128,14 +146,25 @@
           },
           "relation": {
             "type": "string",
-            "enum": ["renders", "imports"]
+            "enum": [
+              "renders",
+              "imports"
+            ]
           },
           "confidence": {
             "type": "string",
-            "enum": ["EXTRACTED", "INFERRED"]
+            "enum": [
+              "EXTRACTED",
+              "INFERRED"
+            ]
           }
         },
-        "required": ["from", "to", "relation", "confidence"],
+        "required": [
+          "from",
+          "to",
+          "relation",
+          "confidence"
+        ],
         "additionalProperties": false
       }
     },
@@ -158,11 +187,21 @@
             "minLength": 1
           }
         },
-        "required": ["code", "file", "message"],
+        "required": [
+          "code",
+          "file",
+          "message"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["version", "tokens", "nodes", "edges", "errors"],
+  "required": [
+    "version",
+    "tokens",
+    "nodes",
+    "edges",
+    "errors"
+  ],
   "additionalProperties": false
 }

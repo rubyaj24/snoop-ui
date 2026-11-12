@@ -1,5 +1,5 @@
 <div align=center>
-<img width="763" height="237" alt="snoop_banner" src="https://github.com/user-attachments/assets/d15a6912-95fe-44d7-98e9-079a25636374" />
+<img width="763" height="237" alt="snoop_banner" src="docs/assets/brand/snoop-banner.png" />
 </div>
 <br>
 
