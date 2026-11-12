@@ -26,6 +26,11 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The runtime parity gate compares Snoop's numbers with Chrome's own
+      # geometry and computed style. The runner image ships Chrome; the test
+      # fails instead of skipping when CI is set and no browser is found.
+      - name: Verify Chrome
+        run: google-chrome --version
       - run: pnpm check
 
   node-matrix:

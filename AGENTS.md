@@ -18,10 +18,10 @@ conflict, stop and raise the conflict instead of silently choosing one.
 ## 2. Current status
 
 The repository is greenfield. `handbook.md` and this file are the starting point.
-The current milestone is **M3: tagging, runtime measurement, overlay, and
-click-to-source** — M0 foundations, M1 scanner/CLI/demo fixtures, and the M2
-Vite plugin, `/ui` shell, manifest API, and WebSocket bridge are complete. Do
-not implement the style resolver or rules until their milestone begins.
+The current milestone is **M4: style resolver and provenance** — M0 foundations,
+M1 scanner/CLI/demo fixtures, M2 Vite plugin, `/ui` shell, manifest API, and
+WebSocket bridge, and M3 tagging, runtime measurement, overlay, and
+click-to-source are complete. Do not implement rules or diagnostics until M5.
 
 Current milestone plan:
 
@@ -199,6 +199,7 @@ snoop-ui/
 │  └─ utils/
 └─ tests/
    ├─ unit/
+   ├─ browser/
    ├─ golden/
    ├─ fixtures/
    ├─ parity/
@@ -218,10 +219,12 @@ pnpm dev
 pnpm build
 pnpm test
 pnpm test:watch
+pnpm test:browser   # runtime parity against a real Chrome; skips without one
 pnpm typecheck
 pnpm lint
 pnpm format
 pnpm check          # the single local gate; must match CI
+pnpm bundle:size
 pnpm docs:links
 pnpm pack:smoke
 pnpm licenses:check
@@ -274,8 +277,12 @@ Every release must keep these green:
 
 - Scanner golden tests: fixture projects in, expected manifests out.
 - Resolver fixtures: inline, global CSS, CSS Modules, Tailwind v3, Tailwind v4.
-- Measurement parity: Playwright compares Snoop values with the browser's own
-  `boundingBox()` and `getComputedStyle()` within 1px.
+- Measurement parity: a headless Chrome check compares Snoop values with the
+  browser's own `getBoundingClientRect()` and `getComputedStyle()` within 1px.
+  It uses raw CDP over the existing `ws` dependency, skips locally when no
+  browser is found, and fails in CI when the browser is missing.
+- Bundle budgets: `pnpm bundle:size` fails when the runtime agent or the
+  dashboard grows past its budget.
 - Rules: positive and negative fixture per rule.
 - Baseline: known issues hidden, new issues visible, fingerprints stable.
 - Safety: production build contains no Snoop code or source tags.
@@ -338,6 +345,11 @@ Every release must keep these green:
 | 2026-11-11 | Plugin uses Vite's watcher, not a second `chokidar` instance | One file watcher avoids duplicate events; `chokidar` was dropped as a direct dependency |
 | 2026-11-11 | Dashboard fetches session/status/manifest and subscribes to snapshots | Works even when the WebSocket bridge is blocked; HTTP snapshot is the fallback |
 | 2026-11-11 | Quickstart e2e is a Vite dev-server script, not Playwright | Exercises `/ui`, the manifest API, and the bridge without adding Playwright to the core install |
+| 2026-11-12 | Tagging edits source text after the tag name; Babel parser only | Keeps formatting and comments, avoids codegen churn, and tags exactly the intrinsic elements the DOM can show |
+| 2026-11-12 | The agent is injected as an inline module with `transformIndexHtml` order `pre` | Vite rewrites the inline module into an html-proxy request before its own dev HTML hook; injecting later leaves an unprocessed `virtual:` import |
+| 2026-11-12 | Bridge is a role-based relay; the server never reads payloads | Keeps measurement protocol on the client side and the server bundler-agnostic, with `refresh` still dashboard-only |
+| 2026-11-12 | Browser parity uses raw CDP over the existing `ws` dependency | Proves geometry and computed style without adding Playwright to the core install; skips locally when no Chrome exists, fails in CI |
+| 2026-11-12 | Bundle budgets in `scripts/check-bundle-size.mjs` | Enforces the handbook budget for the agent and dashboard on every `pnpm check` |
 
 ## 15. How to use this file
 

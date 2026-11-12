@@ -275,4 +275,93 @@ describe('createSnoopWebSocket', () => {
     await expect(inbox.next()).resolves.toMatchObject({ type: 'snapshot' });
     socket.close();
   });
+
+  it('relays dashboard messages to agents only', async () => {
+    const service = createFakeService();
+    const { url } = await startBridge(service);
+    const dashboard = await openSocket(url);
+    const agent = await openSocket(`${url}&role=agent`);
+
+    await dashboard.inbox.next();
+    await agent.inbox.next();
+
+    dashboard.socket.send(
+      JSON.stringify({ type: 'relay', payload: { kind: 'inspect', enabled: true } }),
+    );
+
+    await expect(agent.inbox.next()).resolves.toEqual({
+      type: 'relay',
+      payload: { kind: 'inspect', enabled: true },
+    });
+
+    dashboard.socket.close();
+    agent.socket.close();
+  });
+
+  it('relays agent messages to dashboards only', async () => {
+    const service = createFakeService();
+    const { url } = await startBridge(service);
+    const dashboard = await openSocket(url);
+    const agent = await openSocket(`${url}&role=agent`);
+
+    await dashboard.inbox.next();
+    await agent.inbox.next();
+    // The dashboard is told that an agent connected.
+    await dashboard.inbox.next();
+
+    agent.socket.send(
+      JSON.stringify({ type: 'relay', payload: { kind: 'click', src: 'src/App.tsx:4:5' } }),
+    );
+
+    await expect(dashboard.inbox.next()).resolves.toEqual({
+      type: 'relay',
+      payload: { kind: 'click', src: 'src/App.tsx:4:5' },
+    });
+
+    dashboard.socket.close();
+    agent.socket.close();
+  });
+
+  it('announces agent presence to dashboards', async () => {
+    const service = createFakeService();
+    const { url } = await startBridge(service);
+    const dashboard = await openSocket(url);
+
+    await dashboard.inbox.next();
+
+    const agent = await openSocket(`${url}&role=agent`);
+    await expect(dashboard.inbox.next()).resolves.toEqual({
+      type: 'relay',
+      payload: { kind: 'presence', connected: true },
+    });
+    expect(bridge?.agentCount()).toBe(1);
+
+    agent.socket.close();
+    await expect(dashboard.inbox.next()).resolves.toEqual({
+      type: 'relay',
+      payload: { kind: 'presence', connected: false },
+    });
+
+    dashboard.socket.close();
+  });
+
+  it('does not let an agent trigger a rescan', async () => {
+    const service = createFakeService();
+    let refreshes = 0;
+    service.refresh = async () => {
+      refreshes += 1;
+      return service.getSnapshot();
+    };
+
+    const { url } = await startBridge(service);
+    const agent = await openSocket(`${url}&role=agent`);
+
+    await agent.inbox.next();
+    agent.socket.send(JSON.stringify({ type: 'refresh' }));
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(refreshes).toBe(0);
+
+    agent.socket.close();
+  });
 });

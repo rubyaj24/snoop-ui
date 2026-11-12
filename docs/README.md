@@ -1,8 +1,9 @@
 # Documentation
 
-Snoop is in M2 dev-plugin and dashboard work. These pages describe the planned
-MVP and grow with the implementation. Start with the [quickstart](quickstart.md)
-once the package is installable.
+Snoop is in the M3 runtime-measurement milestone: the Vite plugin, scanner,
+dashboard, and live bridge are in place, and the runtime agent measures the
+running app. These pages describe the implemented MVP and grow with it. Start
+with the [quickstart](quickstart.md) once the package is installable.
 
 ## Guides
 

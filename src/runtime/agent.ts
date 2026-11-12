@@ -1,0 +1,371 @@
+import { collectMeasuredElements, describeElement, findSourceElement } from './measure.js';
+import { createOverlay, type Overlay, type OverlayItem } from './overlay.js';
+import {
+  isDashboardMessage,
+  type AgentMessage,
+  type DashboardMessage,
+  type MeasuredElement,
+} from './protocol.js';
+
+const SESSION_ENDPOINT = '/__snoop/session';
+const WS_ENDPOINT = '/__snoop/ws';
+const MEASURE_DEBOUNCE = 120;
+const RECONNECT_DELAY = 2000;
+
+export interface AgentOptions {
+  sessionEndpoint?: string;
+  websocketEndpoint?: string;
+}
+
+/**
+ * Start the runtime agent inside the host app.
+ *
+ * The agent is injected by the Vite plugin in dev mode only. It stays idle
+ * until the dashboard asks for measurements, so a dev server without an open
+ * dashboard costs one WebSocket and nothing else.
+ */
+export function startAgent(options: AgentOptions = {}): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return;
+  }
+
+  void run(options);
+}
+
+async function run(options: AgentOptions): Promise<void> {
+  const sessionEndpoint = options.sessionEndpoint ?? SESSION_ENDPOINT;
+  const websocketEndpoint = options.websocketEndpoint ?? WS_ENDPOINT;
+
+  const token = await fetchToken(sessionEndpoint);
+  if (!token) {
+    return;
+  }
+
+  const sessionToken = token;
+
+  const state: State = {
+    socket: null,
+    overlay: null,
+    measureEnabled: false,
+    inspectEnabled: false,
+    selectedSrcs: [],
+    hoverSrc: null,
+    elements: [],
+    reconnectTimer: undefined,
+    measureTimer: undefined,
+    observer: undefined,
+    listening: false,
+  };
+
+  function send(message: AgentMessage): void {
+    const socket = state.socket;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      return;
+    }
+
+    socket.send(JSON.stringify({ type: 'relay', payload: message }));
+  }
+
+  function sendElements(): void {
+    if (!state.measureEnabled) {
+      return;
+    }
+
+    const elements = collectMeasuredElements(document, window);
+    state.elements = elements;
+    send({ kind: 'elements', elements });
+  }
+
+  function sendDetail(src: string): void {
+    const element = findElementBySource(src);
+    if (!element) {
+      return;
+    }
+
+    const detail = describeElement(element, window);
+    if (detail) {
+      send({ kind: 'detail', detail });
+    }
+  }
+
+  function ensureOverlay(): Overlay {
+    if (!state.overlay) {
+      state.overlay = createOverlay(document);
+    }
+
+    return state.overlay;
+  }
+
+  function showSelected(srcs: string[]): void {
+    const items: OverlayItem[] = [];
+
+    for (const src of srcs) {
+      const element = findElementBySource(src);
+      if (!element) {
+        continue;
+      }
+
+      items.push({ rect: toOverlayRect(element), label: src });
+    }
+
+    ensureOverlay().showSelected(items);
+  }
+
+  function showHover(src: string | null): void {
+    const overlay = ensureOverlay();
+
+    if (!src) {
+      overlay.showHover(undefined);
+      return;
+    }
+
+    const element = findElementBySource(src);
+    if (!element) {
+      overlay.showHover(undefined);
+      return;
+    }
+
+    overlay.showHover({ rect: toOverlayRect(element), label: src });
+  }
+
+  function scheduleMeasure(): void {
+    if (state.measureTimer !== undefined) {
+      window.clearTimeout(state.measureTimer);
+    }
+
+    state.measureTimer = window.setTimeout(() => {
+      state.measureTimer = undefined;
+      sendElements();
+    }, MEASURE_DEBOUNCE);
+  }
+
+  function startMeasureListeners(): void {
+    if (state.listening) {
+      return;
+    }
+
+    state.listening = true;
+    window.addEventListener('scroll', scheduleMeasure, true);
+    window.addEventListener('resize', scheduleMeasure);
+    state.observer = new MutationObserver(scheduleMeasure);
+    state.observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+  }
+
+  function stopMeasureListeners(): void {
+    if (!state.listening) {
+      return;
+    }
+
+    state.listening = false;
+    window.removeEventListener('scroll', scheduleMeasure, true);
+    window.removeEventListener('resize', scheduleMeasure);
+    state.observer?.disconnect();
+    state.observer = undefined;
+  }
+
+  function onClick(event: MouseEvent): void {
+    const element = findSourceElement(event.target);
+    const src = element?.getAttribute('data-snoop-src');
+
+    if (!src) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    state.selectedSrcs = [src];
+    showSelected(state.selectedSrcs);
+    send({ kind: 'click', src });
+  }
+
+  let hoverFrame = 0;
+
+  function onMouseMove(event: MouseEvent): void {
+    if (hoverFrame) {
+      return;
+    }
+
+    const target = event.target;
+    hoverFrame = window.requestAnimationFrame(() => {
+      hoverFrame = 0;
+
+      const element = findSourceElement(target);
+      const src = element?.getAttribute('data-snoop-src') ?? null;
+
+      if (src === state.hoverSrc) {
+        return;
+      }
+
+      state.hoverSrc = src;
+      showHover(src);
+      send({ kind: 'hover', src });
+    });
+  }
+
+  function handleDashboardMessage(message: DashboardMessage): void {
+    switch (message.kind) {
+      case 'measure': {
+        state.measureEnabled = message.enabled;
+
+        if (message.enabled) {
+          startMeasureListeners();
+          sendElements();
+        } else {
+          stopMeasureListeners();
+        }
+
+        break;
+      }
+
+      case 'inspect': {
+        state.inspectEnabled = message.enabled;
+
+        if (message.enabled) {
+          document.addEventListener('click', onClick, true);
+          document.addEventListener('mousemove', onMouseMove, true);
+        } else {
+          document.removeEventListener('click', onClick, true);
+          document.removeEventListener('mousemove', onMouseMove, true);
+          state.hoverSrc = null;
+          showHover(null);
+        }
+
+        break;
+      }
+
+      case 'select': {
+        state.selectedSrcs = message.srcs;
+
+        const first = message.srcs[0];
+        if (first) {
+          showSelected(message.srcs);
+          sendDetail(first);
+        } else {
+          ensureOverlay().showSelected([]);
+        }
+
+        break;
+      }
+
+      case 'sync': {
+        send({ kind: 'ready' });
+        sendElements();
+
+        const first = state.selectedSrcs[0];
+        if (first) {
+          sendDetail(first);
+        }
+
+        break;
+      }
+    }
+  }
+
+  function connect(): void {
+    const url = new URL(websocketEndpoint, window.location.href);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.searchParams.set('token', sessionToken);
+    url.searchParams.set('role', 'agent');
+
+    const socket = new WebSocket(url);
+    state.socket = socket;
+
+    socket.addEventListener('open', () => {
+      send({ kind: 'ready' });
+      sendElements();
+    });
+
+    socket.addEventListener('message', (event) => {
+      let payload: unknown;
+
+      try {
+        payload = JSON.parse(String(event.data));
+      } catch {
+        return;
+      }
+
+      if (
+        typeof payload === 'object' &&
+        payload !== null &&
+        (payload as { type?: unknown }).type === 'relay' &&
+        isDashboardMessage((payload as { payload?: unknown }).payload)
+      ) {
+        handleDashboardMessage((payload as { payload: DashboardMessage }).payload);
+      }
+    });
+
+    socket.addEventListener('close', () => {
+      state.socket = null;
+      state.reconnectTimer = window.setTimeout(connect, RECONNECT_DELAY);
+    });
+  }
+
+  connect();
+}
+
+interface State {
+  socket: WebSocket | null;
+  overlay: Overlay | null;
+  measureEnabled: boolean;
+  inspectEnabled: boolean;
+  selectedSrcs: string[];
+  hoverSrc: string | null;
+  elements: MeasuredElement[];
+  reconnectTimer: number | undefined;
+  measureTimer: number | undefined;
+  observer: MutationObserver | undefined;
+  listening: boolean;
+}
+
+async function fetchToken(endpoint: string): Promise<string | undefined> {
+  try {
+    const response = await fetch(endpoint, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      return undefined;
+    }
+
+    const session = (await response.json()) as { token?: unknown };
+    return typeof session.token === 'string' ? session.token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function findElementBySource(src: string): Element | undefined {
+  const elements = document.querySelectorAll('[data-snoop-src]');
+
+  for (const element of elements) {
+    if (element.getAttribute('data-snoop-src') === src) {
+      return element;
+    }
+  }
+
+  return undefined;
+}
+
+function toOverlayRect(element: Element): OverlayItem['rect'] {
+  const rect = element.getBoundingClientRect();
+
+  return {
+    x: round(rect.x),
+    y: round(rect.y),
+    width: round(rect.width),
+    height: round(rect.height),
+    top: round(rect.top),
+    left: round(rect.left),
+    right: round(rect.right),
+    bottom: round(rect.bottom),
+  };
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}

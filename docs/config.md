@@ -35,6 +35,20 @@ export default defineConfig({
 | `editor`       | system default                               | Optional editor link template                                  |
 | `providers`    | unset                                        | Reserved for post-MVP isolated previews; not used by the MVP   |
 
+## Editor links
+
+`editor` turns the dashboard's **Open source** action into a deep link. Use the
+`{file}`, `{line}`, and `{col}` placeholders:
+
+```ts
+export default defineConfig({
+  editor: 'vscode://file/{file}:{line}:{col}',
+});
+```
+
+The path is the POSIX path relative to the project root. Leave `editor` unset to
+hide the action.
+
 ## Config loading
 
 Snoop looks for `snoop.config.ts`, `snoop.config.mts`, `snoop.config.js`,
