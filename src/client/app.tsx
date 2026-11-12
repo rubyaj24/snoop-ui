@@ -12,7 +12,14 @@ import {
   type ScanStatus,
   type SessionInfo,
 } from './api.js';
-import { filterNodes, indexManifest, type ComponentTreeItem, type ManifestIndex } from './tree.js';
+import {
+  filterNodes,
+  indexManifest,
+  computeDiagnosticCounts,
+  type ComponentTreeItem,
+  type ManifestIndex,
+  type DiagnosticCounts,
+} from './tree.js';
 import { buildContainmentIndex, type ContainmentIndex } from '../scanner/containment.js';
 import type { AgentMessage, ElementDetail, MeasuredElement } from '../runtime/protocol.js';
 import type { ComponentNode, ScanError } from '../schema/manifest.js';
@@ -221,6 +228,14 @@ export function App() {
     [snapshot],
   );
 
+  const diagnosticCounts = useMemo(
+    () =>
+      snapshot && diagnostics
+        ? computeDiagnosticCounts(snapshot.manifest.nodes, diagnostics)
+        : new Map(),
+    [snapshot, diagnostics],
+  );
+
   const styleIndexer = useMemo(() => (styles ? createStyleIndexer(styles) : null), [styles]);
   const provenance = useMemo<StyleProvenance>(
     () => (detail && styleIndexer ? styleIndexer.resolve(detail) : {}),
@@ -276,7 +291,6 @@ export function App() {
   const stats = snapshot?.stats;
   const errors = snapshot?.manifest.errors ?? [];
   const filtered = useMemo(() => (index ? filterNodes(index.nodes, query) : []), [index, query]);
-
   const selectedSources = useMemo(() => {
     if (!selected || !containment) {
       return [];
@@ -469,7 +483,12 @@ export function App() {
                     </p>
                   </div>
                 ) : query.trim() ? (
-                  <FlatTree nodes={filtered} selectedId={selectedId} onSelect={setSelectedId} />
+                  <FlatTree
+                    nodes={filtered}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                    diagnosticCounts={diagnosticCounts}
+                  />
                 ) : index ? (
                   <Tree
                     items={index.roots}
@@ -477,6 +496,7 @@ export function App() {
                     collapsed={collapsed}
                     onSelect={setSelectedId}
                     onToggle={toggleCollapsed}
+                    diagnosticCounts={diagnosticCounts}
                   />
                 ) : null}
               </div>
@@ -576,9 +596,10 @@ interface TreeProps {
   collapsed: ReadonlySet<string>;
   onSelect: (id: string) => void;
   onToggle: (id: string) => void;
+  diagnosticCounts: Map<string, DiagnosticCounts>;
 }
 
-function Tree({ items, selectedId, collapsed, onSelect, onToggle }: TreeProps) {
+function Tree({ items, selectedId, collapsed, onSelect, onToggle, diagnosticCounts }: TreeProps) {
   return (
     <ul class="tree" role="tree">
       {items.map((item) => (
@@ -590,6 +611,7 @@ function Tree({ items, selectedId, collapsed, onSelect, onToggle }: TreeProps) {
           collapsed={collapsed}
           onSelect={onSelect}
           onToggle={onToggle}
+          diagnosticCounts={diagnosticCounts}
         />
       ))}
     </ul>
@@ -601,7 +623,15 @@ interface TreeBranchProps extends Omit<TreeProps, 'items'> {
   depth: number;
 }
 
-function TreeBranch({ item, depth, selectedId, collapsed, onSelect, onToggle }: TreeBranchProps) {
+function TreeBranch({
+  item,
+  depth,
+  selectedId,
+  collapsed,
+  onSelect,
+  onToggle,
+  diagnosticCounts,
+}: TreeBranchProps) {
   const hasChildren = item.children.length > 0;
   const isCollapsed = collapsed.has(item.node.id);
 
@@ -615,6 +645,7 @@ function TreeBranch({ item, depth, selectedId, collapsed, onSelect, onToggle }: 
         isSelected={selectedId === item.node.id}
         onSelect={onSelect}
         onToggle={onToggle}
+        diagnosticCounts={diagnosticCounts}
       />
 
       {hasChildren && !isCollapsed ? (
@@ -628,6 +659,7 @@ function TreeBranch({ item, depth, selectedId, collapsed, onSelect, onToggle }: 
               collapsed={collapsed}
               onSelect={onSelect}
               onToggle={onToggle}
+              diagnosticCounts={diagnosticCounts}
             />
           ))}
         </ul>
@@ -640,9 +672,10 @@ interface FlatTreeProps {
   nodes: ComponentNode[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  diagnosticCounts: Map<string, DiagnosticCounts>;
 }
 
-function FlatTree({ nodes, selectedId, onSelect }: FlatTreeProps) {
+function FlatTree({ nodes, selectedId, onSelect, diagnosticCounts }: FlatTreeProps) {
   if (nodes.length === 0) {
     return <p class="muted-note">No components match that filter.</p>;
   }
@@ -659,6 +692,7 @@ function FlatTree({ nodes, selectedId, onSelect }: FlatTreeProps) {
             isSelected={selectedId === node.id}
             onSelect={onSelect}
             onToggle={() => undefined}
+            diagnosticCounts={diagnosticCounts}
           />
         </li>
       ))}
@@ -674,6 +708,7 @@ interface NodeRowProps {
   isSelected: boolean;
   onSelect: (id: string) => void;
   onToggle: (id: string) => void;
+  diagnosticCounts: Map<string, DiagnosticCounts>;
 }
 
 function NodeRow({
@@ -684,7 +719,11 @@ function NodeRow({
   isSelected,
   onSelect,
   onToggle,
+  diagnosticCounts,
 }: NodeRowProps) {
+  const counts = diagnosticCounts.get(node.id) ?? { total: 0, errors: 0, warnings: 0, infos: 0 };
+  const hasIssues = counts.total > 0;
+
   return (
     <div
       class={isSelected ? 'tree-row is-selected' : 'tree-row'}
@@ -716,6 +755,10 @@ function NodeRow({
         </span>
         <span class="tree-name">{node.name}</span>
         <span class="tree-file">{fileName(node.file)}</span>
+        <span class={`tree-issue-badge ${hasIssues ? 'has-issues' : 'no-issues'}`}>
+          <span class="issue-dot" aria-hidden="true" />
+          <span class="issue-count">{counts.total}</span>
+        </span>
       </button>
     </div>
   );
