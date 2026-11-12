@@ -64,7 +64,8 @@ export function buildContainmentIndex(manifest: Manifest): ContainmentIndex {
       const node = byId.get(componentId);
       const location = parseSourceLocation(src);
 
-      if (!node?.loc || !location) {
+      // A line range only means something inside the component's own file.
+      if (!node?.loc || !location || node.file !== location.file) {
         return false;
       }
 

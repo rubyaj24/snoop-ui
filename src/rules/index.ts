@@ -62,6 +62,9 @@ function runHardcodedTokenMatch(context: RuleContext): RuleResult {
 
   for (const rule of styleIndex.rules) {
     for (const declaration of rule.declarations) {
+      // A token definition (--space-4: 16px) is the source of truth, not a use.
+      if (declaration.property.startsWith('--')) continue;
+
       if (isLengthOrColor(declaration.value)) {
         const normalized = normalizeTokenValue(declaration.value);
         const token = tokenValues.get(normalized);
@@ -113,6 +116,9 @@ function runNearTokenMatch(context: RuleContext): RuleResult {
 
   for (const rule of styleIndex.rules) {
     for (const declaration of rule.declarations) {
+      // A token definition is the source of truth, not a use.
+      if (declaration.property.startsWith('--')) continue;
+
       const parsed = parseLength(declaration.value);
       if (!parsed) continue;
 
@@ -122,7 +128,12 @@ function runNearTokenMatch(context: RuleContext): RuleResult {
       for (const token of tokenLengths) {
         if (parsed.unit !== token.unit) continue;
 
-        const diff = Math.abs(parsed.numeric - token.numeric);
+        // The tolerance is in pixels, so express the gap in pixels. Units with no
+        // fixed pixel size (em, vw, ch, ...) cannot be compared this way.
+        const pixelsPerUnit = PIXELS_PER_UNIT[parsed.unit];
+        if (pixelsPerUnit === undefined) continue;
+
+        const diff = Math.abs(parsed.numeric - token.numeric) * pixelsPerUnit;
         if (diff > 0 && diff <= tolerance) {
           diagnostics.push({
             code: 'token/near-match',
@@ -196,6 +207,12 @@ function runUndefinedCssVar(context: RuleContext): RuleResult {
 
   return { diagnostics };
 }
+
+/** Absolute pixel size of one unit, assuming the browser default 16 px root. */
+const PIXELS_PER_UNIT: Partial<Record<string, number>> = {
+  px: 1,
+  rem: 16,
+};
 
 function normalizeTokenValue(value: string): string {
   return value.trim().toLowerCase();
