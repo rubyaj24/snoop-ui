@@ -1,22 +1,25 @@
 /**
  * Snoop UI Design Tokens
  * Synced from Figma: https://www.figma.com/design/Dd46TjaIGMiMRuDHQWChhY/Snoop
- * Do not edit manually — update via design sync or modify this file directly.
+ *
+ * The dashboard chrome (top bar, explorer, inspector, status bar) is always
+ * dark. The preview workspace opts into the light palette with `.surface-light`.
  */
 
 :root {
   /* ═══════════════════════════════════════════
-     BRAND PRIMITIVES (from Figma)
+     BRAND PRIMITIVES
      ═══════════════════════════════════════════ */
   --ink-950: #111129;
   --purple-600: #713fff;
+  --purple-300: #a98bff;
   --pink-500: #ff49b4;
   --orange-500: #ff9345;
   --cyan-500: #36cde8;
   --neutral-100: #f3efff;
   --neutral-0: #ffffff;
 
-  /* Dark theme semantic roles (DEFAULT - matches Figma) */
+  /* Dark roles (default chrome) */
   --canvas: var(--ink-950);
   --surface: #1c193b;
   --surface-subtle: #1c193b;
@@ -24,31 +27,27 @@
   --surface-card-hover: #25214a;
 
   --action-primary: var(--purple-600);
-  --action-primary-hover: #5d2ee8;
-  --action-tint: #ece5ff;
+  --action-primary-hover: #5829d1;
+  --action-tint: #302950;
   --action-tint-dark: #302950;
 
   --text-primary: var(--neutral-0);
   --text-secondary: #a9a3c2;
   --text-tertiary: #7f7a9c;
   --text-on-action: var(--neutral-0);
-  --text-accent: var(--purple-600);
-  --text-accent-dark: #a98bff;
+  --text-accent: var(--purple-300);
 
   --border-default: #302950;
   --border-strong: #3f385a;
-  --border-focus: var(--purple-600);
+  --border-focus: var(--purple-300);
 
-  --status-success: #11755d;
-  --status-success-surface: #dcf7ee;
-  --status-success-surface-dark: rgba(74, 222, 128, 0.12);
-  --status-error: #b91c1c;
-  --status-error-surface: #fee2e2;
-  --status-error-surface-dark: #ffe8ef;
-  --status-warning: #b45309;
-  --status-warning-surface: #fef3c7;
-  --status-info: var(--purple-600);
-  --status-info-surface: var(--neutral-100);
+  --status-success: #4ade80;
+  --status-success-surface: rgba(74, 222, 128, 0.12);
+  --status-error: #b43255;
+  --status-error-surface: #ffe8ef;
+  --status-error-text: #ffe8ef;
+  --status-warning: #fbbf24;
+  --status-warning-surface: rgba(251, 191, 36, 0.12);
 
   /* ═══════════════════════════════════════════
      SPACING SCALE (4px base)
@@ -79,9 +78,8 @@
   --control-lg: 48px;
 
   /* ═══════════════════════════════════════════
-     TYPOGRAPHY SCALE
+     TYPOGRAPHY
      ═══════════════════════════════════════════ */
-  /* Font families */
   --font-wordmark:
     'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
     sans-serif;
@@ -91,17 +89,6 @@
     'JetBrains Mono', ui-monospace, sfmono-regular, menlo, monaco, consolas, 'Liberation Mono',
     monospace;
 
-  /* Font sizes + line heights (size / line-height) */
-  --text-display: 24.12px / 29.48px;
-  --text-h1: 24px / 32px;
-  --text-h2: 18px / 26px;
-  --text-h3: 16px / 24px;
-  --text-body: 14px / 22px;
-  --text-label: 14px / 20px;
-  --text-caption: 12px / 18px;
-  --text-code: 14px / 22px;
-
-  /* Font weights */
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semi-bold: 600;
@@ -111,92 +98,43 @@
   /* ═══════════════════════════════════════════
      SHADOWS
      ═══════════════════════════════════════════ */
-  --shadow-sm: 0 1px 2px rgba(17, 17, 41, 0.04);
-  --shadow-md: 0 4px 12px rgba(17, 17, 41, 0.08);
-  --shadow-lg: 0 8px 24px rgba(17, 17, 41, 0.12);
-  --shadow-focus: 0 0 0 2px var(--border-focus);
-}
-
-/* ═══════════════════════════════════════════
-   LIGHT THEME OVERRIDES (opt-in)
-   ═══════════════════════════════════════════ */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) {
-    --canvas: var(--neutral-0);
-    --surface: var(--neutral-0);
-    --surface-subtle: var(--neutral-100);
-    --surface-card: var(--neutral-0);
-    --surface-card-hover: var(--neutral-100);
-
-    --action-primary: var(--purple-600);
-    --action-primary-hover: #5d2ee8;
-    --action-tint: var(--neutral-100);
-    --action-tint-dark: var(--neutral-100);
-
-    --text-primary: var(--ink-950);
-    --text-secondary: #625d7b;
-    --text-tertiary: #8b8b95;
-    --text-on-action: var(--neutral-0);
-    --text-accent: var(--purple-600);
-    --text-accent-dark: var(--purple-600);
-
-    --border-default: #e4dff2;
-    --border-strong: #d4d0e0;
-    --border-focus: var(--purple-600);
-
-    --status-success: #11755d;
-    --status-success-surface: #dcf7ee;
-    --status-error: #b91c1c;
-    --status-error-surface: #fee2e2;
-    --status-warning: #b45309;
-    --status-warning-surface: #fef3c7;
-    --status-info: var(--purple-600);
-    --status-info-surface: var(--neutral-100);
-
-    --shadow-sm: 0 1px 2px rgba(17, 17, 41, 0.04);
-    --shadow-md: 0 4px 12px rgba(17, 17, 41, 0.08);
-    --shadow-lg: 0 8px 24px rgba(17, 17, 41, 0.12);
-    --shadow-focus: 0 0 0 2px var(--border-focus);
-  }
-}
-
-/* Explicit dark theme (for manual toggle) */
-[data-theme='dark'] {
-  --canvas: var(--ink-950);
-  --surface: #1c193b;
-  --surface-subtle: #1c193b;
-  --surface-card: #1c193b;
-  --surface-card-hover: #25214a;
-
-  --action-primary: var(--purple-600);
-  --action-primary-hover: #5d2ee8;
-  --action-tint: #ece5ff;
-  --action-tint-dark: #302950;
-
-  --text-primary: var(--neutral-0);
-  --text-secondary: #a9a3c2;
-  --text-tertiary: #7f7a9c;
-  --text-on-action: var(--neutral-0);
-  --text-accent: var(--purple-600);
-  --text-accent-dark: #a98bff;
-
-  --border-default: #302950;
-  --border-strong: #3f385a;
-  --border-focus: var(--purple-600);
-
-  --status-success: #4ade80;
-  --status-success-surface: rgba(74, 222, 128, 0.12);
-  --status-error: #f87171;
-  --status-error-surface: rgba(248, 113, 113, 0.1);
-  --status-warning: #fbbf24;
-  --status-warning-surface: rgba(251, 191, 36, 0.12);
-  --status-info: #8b8bf0;
-  --status-info-surface: rgba(139, 139, 240, 0.14);
-
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.25);
   --shadow-focus: 0 0 0 2px var(--border-focus);
+}
+
+/* ═══════════════════════════════════════════
+   LIGHT SURFACE (preview workspace)
+   ═══════════════════════════════════════════ */
+.surface-light {
+  --canvas: #faf9ff;
+  --surface: var(--neutral-0);
+  --surface-subtle: var(--neutral-100);
+  --surface-card: var(--neutral-0);
+  --surface-card-hover: var(--neutral-100);
+
+  --action-tint: #ece5ff;
+  --action-tint-dark: #ece5ff;
+
+  --text-primary: var(--ink-950);
+  --text-secondary: #625d7b;
+  --text-tertiary: #8b8b95;
+  --text-accent: var(--purple-600);
+
+  --border-default: #e4dff2;
+  --border-strong: #d4d0e0;
+  --border-focus: var(--purple-600);
+
+  --status-success: #11755d;
+  --status-success-surface: #dcf7ee;
+  --status-error: #b43255;
+  --status-error-surface: #ffe8ef;
+  --status-error-text: #b43255;
+
+  --shadow-sm: 0 1px 2px rgba(17, 17, 41, 0.04);
+  --shadow-md: 0 4px 12px rgba(17, 17, 41, 0.08);
+  --shadow-lg: 0 8px 24px rgba(17, 17, 41, 0.12);
 }
 
 /* ═══════════════════════════════════════════
