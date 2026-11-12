@@ -160,7 +160,10 @@ Fixtures:
 - `examples/demo-legacy`: React 18 + Vite 7 + Tailwind 3, with a
   `tailwind.config.*` theme.
 
-Both fixtures should render a mirrored component set so resolver results can be
+- `examples/demo-tokens`: a showcase for plain-CSS tokens, CSS Modules, and inline
+  styles. It is not part of the compatibility matrix and has no golden manifest.
+
+The two compatibility fixtures should render a mirrored component set so resolver results can be
 compared. Do not add a full matrix of cross-combinations without a reported bug.
 The React, Vite, Tailwind, and TypeScript-consumer matrix jobs land with those
 fixtures in M1; until then the Node axis and the quality job are the active CI
@@ -183,7 +186,8 @@ snoop-ui/
 ├─ docs/
 ├─ examples/
 │  ├─ demo-modern/
-│  └─ demo-legacy/
+│  ├─ demo-legacy/
+│  └─ demo-tokens/
 ├─ scripts/
 ├─ src/
 │  ├─ index.ts
