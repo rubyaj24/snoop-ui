@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { initConfig } from '@snoop-ui/cli/src/cli/init.js';
+import { initConfig } from '../src/cli/init.ts';
 
 const temporaryDirectories: string[] = [];
 

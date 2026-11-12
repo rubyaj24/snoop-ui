@@ -15,9 +15,11 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": ["node"],
     "paths": {
-      "@snoop-ui/core/*": ["../core/src/*"]
+      "@snoop-ui/core/*": ["../core/src/*"],
+      "@snoop-ui/cli/*": ["./src/*"]
     }
   },
   "include": ["src/**/*", "tests/**/*", "scripts/**/*"],

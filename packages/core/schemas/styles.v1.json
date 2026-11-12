@@ -62,7 +62,13 @@
                   "maximum": 9007199254740991
                 }
               },
-              "required": ["property", "value", "important", "line", "col"],
+              "required": [
+                "property",
+                "value",
+                "important",
+                "line",
+                "col"
+              ],
               "additionalProperties": false
             }
           },
@@ -88,7 +94,15 @@
             "maximum": 9007199254740991
           }
         },
-        "required": ["file", "selector", "declarations", "atRules", "module", "line", "col"],
+        "required": [
+          "file",
+          "selector",
+          "declarations",
+          "atRules",
+          "module",
+          "line",
+          "col"
+        ],
         "additionalProperties": false
       }
     },
@@ -123,7 +137,10 @@
                     "maximum": 9007199254740991
                   }
                 },
-                "required": ["line", "col"],
+                "required": [
+                  "line",
+                  "col"
+                ],
                 "additionalProperties": false
               },
               "end": {
@@ -140,19 +157,33 @@
                     "maximum": 9007199254740991
                   }
                 },
-                "required": ["line", "col"],
+                "required": [
+                  "line",
+                  "col"
+                ],
                 "additionalProperties": false
               }
             },
-            "required": ["start", "end"],
+            "required": [
+              "start",
+              "end"
+            ],
             "additionalProperties": false
           },
           "confidence": {
             "type": "string",
-            "enum": ["EXTRACTED", "INFERRED"]
+            "enum": [
+              "EXTRACTED",
+              "INFERRED"
+            ]
           }
         },
-        "required": ["src", "file", "range", "confidence"],
+        "required": [
+          "src",
+          "file",
+          "range",
+          "confidence"
+        ],
         "additionalProperties": false
       }
     },
@@ -179,11 +210,22 @@
             "minLength": 1
           }
         },
-        "required": ["code", "file", "message"],
+        "required": [
+          "code",
+          "file",
+          "message"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["version", "tokens", "rules", "inlineStyles", "tailwind", "errors"],
+  "required": [
+    "version",
+    "tokens",
+    "rules",
+    "inlineStyles",
+    "tailwind",
+    "errors"
+  ],
   "additionalProperties": false
 }

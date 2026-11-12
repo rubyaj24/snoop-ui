@@ -3,7 +3,9 @@
   "type": "object",
   "properties": {
     "include": {
-      "default": ["src/**/*.{jsx,tsx}"],
+      "default": [
+        "src/**/*.{jsx,tsx}"
+      ],
       "type": "array",
       "items": {
         "type": "string"
@@ -44,7 +46,9 @@
           "minimum": 0
         }
       },
-      "required": ["px"],
+      "required": [
+        "px"
+      ],
       "additionalProperties": false
     },
     "baseline": {
@@ -69,7 +73,12 @@
       },
       "additionalProperties": {
         "type": "string",
-        "enum": ["off", "info", "warning", "error"]
+        "enum": [
+          "off",
+          "info",
+          "warning",
+          "error"
+        ]
       }
     },
     "editor": {

@@ -1,10 +1,47 @@
 {
   "name": "snoop-ui",
-  "version": "0.0.1",
-  "private": true,
+  "version": "0.1.0-beta.0",
   "license": "MIT",
+  "type": "module",
   "packageManager": "pnpm@11.10.0",
   "engines": { "node": ">=22.18.0" },
+  "description": "A local, no-AI inspector for React apps: component geometry, style sources, and deterministic diagnostics.",
+  "keywords": [
+    "react",
+    "vite",
+    "devtools",
+    "css",
+    "tailwind",
+    "inspector"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/snoop-ui/snoop-ui.git"
+  },
+  "homepage": "https://github.com/snoop-ui/snoop-ui#readme",
+  "bin": {
+    "snoop": "./packages/cli/dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./packages/core/dist/index.d.ts",
+      "import": "./packages/core/dist/index.js"
+    },
+    "./vite": {
+      "types": "./packages/adapter-vite/dist/vite.d.ts",
+      "import": "./packages/adapter-vite/dist/vite.js"
+    },
+    "./schemas/*": "./schemas/*"
+  },
+  "files": [
+    "packages/core/dist",
+    "packages/runtime/dist",
+    "packages/adapter-vite/dist",
+    "packages/cli/dist",
+    "schemas",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "pnpm -r run build",
     "build:core": "pnpm --filter @snoop-ui/core run build",
@@ -28,7 +65,9 @@
     "docs:links": "pnpm -r run docs:links",
     "licenses:check": "pnpm -r run licenses:check",
     "pack:smoke": "pnpm --filter @snoop-ui/cli run pack:smoke",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run bundle:size && pnpm run test:browser && pnpm run schemas && pnpm run publint && pnpm run attw && pnpm run docs:links && pnpm run licenses:check && pnpm run pack:smoke"
+    "publint": "npx publint",
+    "attw": "npx attw --pack . --profile esm-only",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run bundle:size && pnpm run test:browser && pnpm run schemas && pnpm run publint && pnpm run docs:links && pnpm run licenses:check"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

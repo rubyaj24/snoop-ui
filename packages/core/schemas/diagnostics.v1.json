@@ -18,11 +18,18 @@
           },
           "severity": {
             "type": "string",
-            "enum": ["info", "warning", "error"]
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ]
           },
           "confidence": {
             "type": "string",
-            "enum": ["EXTRACTED", "INFERRED"]
+            "enum": [
+              "EXTRACTED",
+              "INFERRED"
+            ]
           },
           "file": {
             "type": "string",
@@ -45,7 +52,10 @@
                     "maximum": 9007199254740991
                   }
                 },
-                "required": ["line", "col"],
+                "required": [
+                  "line",
+                  "col"
+                ],
                 "additionalProperties": false
               },
               "end": {
@@ -62,11 +72,17 @@
                     "maximum": 9007199254740991
                   }
                 },
-                "required": ["line", "col"],
+                "required": [
+                  "line",
+                  "col"
+                ],
                 "additionalProperties": false
               }
             },
-            "required": ["start", "end"],
+            "required": [
+              "start",
+              "end"
+            ],
             "additionalProperties": false
           },
           "message": {
@@ -84,7 +100,10 @@
                 "type": "string"
               }
             },
-            "required": ["kind", "text"],
+            "required": [
+              "kind",
+              "text"
+            ],
             "additionalProperties": false
           },
           "fingerprint": {
@@ -92,11 +111,22 @@
             "minLength": 1
           }
         },
-        "required": ["code", "severity", "confidence", "file", "range", "message", "fingerprint"],
+        "required": [
+          "code",
+          "severity",
+          "confidence",
+          "file",
+          "range",
+          "message",
+          "fingerprint"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["version", "diagnostics"],
+  "required": [
+    "version",
+    "diagnostics"
+  ],
   "additionalProperties": false
 }
