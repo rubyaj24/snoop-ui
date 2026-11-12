@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="700" viewBox="0 0 400 700">
+  <rect width="400" height="700" fill="#111129"/>
+  <!-- Panel background -->
+  <rect x="8" y="8" width="384" height="684" rx="12" fill="#1c193b" stroke="#302950"/>
+  <!-- Heading -->
+  <rect x="24" y="24" width="352" height="24" rx="6" fill="#1c193b"/>
+  <text x="24" y="40" font-family="system-ui" font-size="14" font-weight="600" fill="white">Explorer</text>
+  <circle cx="360" cy="36" r="9" fill="#302950"/>
+  <text x="357" y="41" font-family="system-ui" font-size="12" fill="#a98bff" font-weight="700">+</text>
+  <!-- Search -->
+  <rect x="24" y="72" width="352" height="40" rx="8" fill="#1c193b" stroke="#302950"/>
+  <circle cx="40" cy="92" r="8" fill="#a9a3c2"/>
+  <text x="56" y="98" font-family="system-ui" font-size="12" fill="#a9a3c2">Find component…</text>
+  <text x="310" y="98" font-family="system-ui" font-size="12" fill="#a9a3c2">⌘ K</text>
+  <!-- Tree -->
+  <text x="24" y="140" font-family="system-ui" font-size="12" font-weight="600" fill="#a9a3c2">COMPONENTS</text>
+  <g font-family="system-ui" font-size="14" fill="white">
+    <rect x="24" y="155" width="352" height="40" rx="8" fill="#302950"/>
+    <text x="32" y="180">▸  </>  App</text>
+    <text x="300" y="180" fill="#4ade80">Clear</text>
+    <circle cx="330" cy="175" r="2.5" fill="#4ade80"/>
+    <rect x="24" y="210" width="352" height="40" rx="8" fill="#1c193b"/>
+    <text x="32" y="235">  </>  Button</text>
+    <text x="300" y="235" fill="#f87171">3 issues</text>
+    <circle cx="330" cy="230" r="2.5" fill="#f87171"/>
+    <rect x="24" y="265" width="352" height="40" rx="8" fill="#302950" fill-opacity="0.5"/>
+    <text x="32" y="290" fill="#a98bff" font-weight="600">  </>  Card</text>
+    <text x="300" y="290" fill="#f87171">2 issues</text>
+    <circle cx="330" cy="285" r="2.5" fill="#f87171"/>
+    <rect x="24" y="320" width="352" height="40" rx="8" fill="#1c193b"/>
+    <text x="32" y="345">  </>  Badge</text>
+    <text x="300" y="345" fill="#4ade80">Clear</text>
+    <circle cx="330" cy="340" r="2.5" fill="#4ade80"/>
+    <rect x="24" y="375" width="352" height="40" rx="8" fill="#1c193b"/>
+    <text x="32" y="400">  </>  Layout</text>
+    <text x="300" y="400" fill="#4ade80">Clear</text>
+    <circle cx="330" cy="395" r="2.5" fill="#4ade80"/>
+    <rect x="24" y="430" width="352" height="40" rx="8" fill="#1c193b"/>
+    <text x="32" y="455">  </>  Tabs</text>
+    <text x="300" y="455" fill="#f87171">2 issues</text>
+    <circle cx="330" cy="450" r="2.5" fill="#f87171"/>
+  </g>
+  <!-- Foundations -->
+  <text x="24" y="500" font-family="system-ui" font-size="12" font-weight="600" fill="#a9a3c2">FOUNDATIONS</text>
+  <rect x="24" y="515" width="352" height="98" rx="12" fill="#1c193b" stroke="#302950"/>
+  <text x="36" y="535" font-family="JetBrains Mono" font-size="14" fill="white">--space-4</text>
+  <text x="36" y="560" font-family="system-ui" font-size="12" fill="#a9a3c2">Used 41× · 16 px</text>
+  <text x="36" y="585" font-family="system-ui" font-size="12" fill="#f87171">12 hardcoded near-matches</text>
+  <rect x="24" y="625" width="352" height="30" rx="8" fill="#1c193b" stroke="#302950"/>
+  <text x="36" y="645" font-family="system-ui" font-size="12" fill="#a9a3c2">Colors</text>
+  <text x="300" y="645" font-family="system-ui" font-size="12" fill="#a9a3c2">Typography</text>
+  <!-- Usage tip -->
+  <rect x="24" y="670" width="352" height="96" rx="12" fill="#1c193b" stroke="#302950"/>
+  <text x="36" y="690" font-family="system-ui" font-size="12" font-weight="600" fill="#a9a3c2">COMPONENT USAGE</text>
+  <text x="36" y="715" font-family="system-ui" font-size="14" font-weight="600" fill="white">Used in 6 places</text>
+  <text x="36" y="740" font-family="system-ui" font-size="12" fill="#a98bff">View usage map →</text>
+</svg>

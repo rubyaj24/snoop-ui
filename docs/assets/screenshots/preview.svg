@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="700" viewBox="0 0 800 700">
+  <rect width="800" height="700" fill="#faf9ff"/>
+  <!-- Selection header -->
+  <rect x="0" y="0" width="800" height="104" fill="white" stroke="#e4dff2" stroke-width="1" stroke-dasharray="0" stroke-linecap="butt"/>
+  <rect x="24" y="21" width="560" height="62" fill="none"/>
+  <text x="24" y="50" font-family="system-ui" font-size="24" font-weight="600" fill="#111129">Card</text>
+  <rect x="100" y="30" width="106" height="24" rx="999" fill="#ece5ff"/>
+  <text x="115" y="47" font-family="system-ui" font-size="14" font-weight="600" fill="#5829d1">Component</text>
+  <text x="24" y="85" font-family="JetBrains Mono" font-size="14" fill="#625d7b">src/components/ui/card.tsx  ·  Used in 6 places</text>
+  <!-- Action button -->
+  <rect x="632" y="32" width="168" height="40" rx="12" fill="#713fff"/>
+  <text x="680" y="57" font-family="system-ui" font-size="14" font-weight="600" fill="white">Open in editor</text>
+  <!-- Preview toolbar -->
+  <rect x="0" y="104" width="800" height="48" fill="white" stroke="#e4dff2" stroke-width="1" stroke-dasharray="0" stroke-linecap="butt"/>
+  <!-- Preview/Source tabs -->
+  <rect x="24" y="104" width="64" height="48" fill="white"/>
+  <rect x="24" y="150" width="64" height="2" fill="#713fff"/>
+  <text x="32" y="130" font-family="system-ui" font-size="14" font-weight="600" fill="#5829d1">Preview</text>
+  <text x="112" y="130" font-family="system-ui" font-size="14" fill="#625d7b">Source</text>
+  <!-- Controls -->
+  <rect x="174" y="112" width="120" height="32" rx="8" fill="#ece5ff"/>
+  <circle cx="190" cy="128" r="2.5" fill="#713fff"/>
+  <text x="200" y="132" font-family="system-ui" font-size="12" font-weight="500" fill="#5829d1">Box model</text>
+  <rect x="310" y="112" width="112" height="32" rx="8" fill="#ece5ff"/>
+  <circle cx="334" cy="128" r="2.5" fill="#713fff"/>
+  <text x="347" y="132" font-family="system-ui" font-size="12" font-weight="500" fill="#5829d1">Skeleton</text>
+  <rect x="438" y="112" width="108" height="32" rx="8" fill="white" stroke="#e4dff2"/>
+  <circle cx="446" cy="128" r="8" fill="#e4dff2"/>
+  <text x="462" y="132" font-family="system-ui" font-size="12" font-weight="500" fill="#625d7b">Desktop</text>
+  <text x="600" y="132" font-family="system-ui" font-size="12" font-weight="500" fill="#625d7b">100%</text>
+  <!-- Live canvas -->
+  <rect x="0" y="152" width="800" height="548" fill="#faf9ff"/>
+  <!-- Grid overlay -->
+  <g stroke="#e4dff2" stroke-opacity="0.18" stroke-width="1">
+    <line x1="24" y1="152" x2="24" y2="700"/>
+    <line x1="56" y1="152" x2="56" y2="700"/>
+    <line x1="88" y1="152" x2="88" y2="700"/>
+    <line x1="120" y1="152" x2="120" y2="700"/>
+    <line x1="152" y1="152" x2="152" y2="700"/>
+    <line x1="184" y1="152" x2="184" y2="700"/>
+    <line x1="216" y1="152" x2="216" y2="700"/>
+    <line x1="248" y1="152" x2="248" y2="700"/>
+    <line x1="280" y1="152" x2="280" y2="700"/>
+    <line x1="312" y1="152" x2="312" y2="700"/>
+    <line x1="344" y1="152" x2="344" y2="700"/>
+    <line x1="376" y1="152" x2="376" y2="700"/>
+    <line x1="408" y1="152" x2="408" y2="700"/>
+    <line x1="440" y1="152" x2="440" y2="700"/>
+    <line x1="472" y1="152" x2="472" y2="700"/>
+    <line x1="504" y1="152" x2="504" y2="700"/>
+    <line x1="536" y1="152" x2="536" y2="700"/>
+    <line x1="568" y1="152" x2="568" y2="700"/>
+    <line x1="600" y1="152" x2="600" y2="700"/>
+    <line x1="632" y1="152" x2="632" y2="700"/>
+    <line x1="664" y1="152" x2="664" y2="700"/>
+    <line x1="696" y1="152" x2="696" y2="700"/>
+    <line x1="728" y1="152" x2="728" y2="700"/>
+    <line x1="760" y1="152" x2="760" y2="700"/>
+    <line x1="792" y1="152" x2="792" y2="700"/>
+    <line x1="0" y1="152" x2="800" y2="152"/>
+    <line x1="0" y1="184" x2="800" y2="184"/>
+    <line x1="0" y1="216" x2="800" y2="216"/>
+    <line x1="0" y1="248" x2="800" y2="248"/>
+    <line x1="0" y1="280" x2="800" y2="280"/>
+    <line x1="0" y1="312" x2="800" y2="312"/>
+    <line x1="0" y1="344" x2="800" y2="344"/>
+    <line x1="0" y1="376" x2="800" y2="376"/>
+    <line x1="0" y1="408" x2="800" y2="408"/>
+    <line x1="0" y1="440" x2="800" y2="440"/>
+    <line x1="0" y1="472" x2="800" y2="472"/>
+    <line x1="0" y1="504" x2="800" y2="504"/>
+    <line x1="0" y1="536" x2="800" y2="536"/>
+    <line x1="0" y1="568" x2="800" y2="568"/>
+    <line x1="0" y1="600" x2="800" y2="600"/>
+    <line x1="0" y1="632" x2="800" y2="632"/>
+    <line x1="0" y1="664" x2="800" y2="664"/>
+    <line x1="0" y1="696" x2="800" y2="696"/>
+  </g>
+  <!-- Card preview -->
+  <rect x="172" y="176" width="480" height="260" rx="16" fill="white" stroke="#713fff" stroke-width="2"/>
+  <rect x="204" y="208" width="416" height="24" fill="none"/>
+  <circle cx="208" cy="220" r="9" fill="#e4dff2"/>
+  <text x="230" y="225" font-family="system-ui" font-size="12" font-weight="500" fill="#5829d1">BUILT TO COMPOSE</text>
+  <text x="204" y="248" font-family="system-ui" font-size="24" font-weight="600" fill="#111129">Build something great.</text>
+  <text x="204" y="296" font-family="system-ui" font-size="16" fill="#625d7b" width="416">A flexible surface for your content. Start with a solid foundation and make it your own.</text>
+  <rect x="204" y="364" width="188" height="40" rx="12" fill="#713fff"/>
+  <text x="250" y="389" font-family="system-ui" font-size="14" font-weight="600" fill="white">Get started</text>
+  <rect x="406" y="364" width="188" height="40" rx="12" fill="white" stroke="#e4dff2"/>
+  <text x="450" y="389" font-family="system-ui" font-size="14" font-weight="600" fill="#5829d1">Documentation</text>
+  <!-- Measurements -->
+  <rect x="148" y="152" width="528" height="308" rx="16" stroke="#ff9345" stroke-width="2" stroke-dasharray="8,4" fill="none"/>
+  <rect x="172" y="176" width="480" height="32" rx="8" fill="#ff9345" fill-opacity="0.14"/>
+  <rect x="172" y="208" width="32" height="196" rx="8" fill="#ff9345" fill-opacity="0.14"/>
+  <rect x="620" y="208" width="32" height="196" rx="8" fill="#ff9345" fill-opacity="0.14"/>
+  <rect x="172" y="404" width="480" height="32" rx="8" fill="#ff9345" fill-opacity="0.14"/>
+  <text x="379" y="183" font-family="system-ui" font-size="12" font-weight="500" fill="#ff9345">padding 32</text>
+  <text x="572" y="127" font-family="system-ui" font-size="12" font-weight="500" fill="#ff9345">margin 24</text>
+  <rect x="392" y="364" width="14" height="40" rx="4" fill="#ffe8ef"/>
+  <text x="381" y="342" font-family="system-ui" font-size="12" font-weight="500" fill="#b43255">gap 14</text>
+  <!-- Selected label -->
+  <text x="172" y="105" font-family="JetBrains Mono" font-size="14" fill="#5829d1">Card / Default</text>
+  <!-- Issue badge on canvas -->
+  <rect x="572" y="104" width="80" height="24" rx="999" fill="#ffe8ef"/>
+  <text x="588" y="120" font-family="system-ui" font-size="12" font-weight="500" fill="#b43255">2 issues</text>
+  <!-- Issue card on canvas -->
+  <rect x="60" y="472" width="704" height="64" rx="12" fill="white" stroke="#b43255" stroke-width="2"/>
+  <text x="77" y="495" font-family="system-ui" font-size="14" font-weight="600" fill="#b43255">01  Hardcoded spacing on .card footer</text>
+  <text x="77" y="519" font-family="system-ui" font-size="12" fill="#625d7b">14 px → --space-4 (16 px) · card.module.css:16 · Affects 6 places</text>
+  <!-- Skeleton view -->
+  <rect x="24" y="560" width="776" height="120" rx="12" fill="white" stroke="#e4dff2" stroke-width="1"/>
+  <rect x="40" y="585" width="204" height="70" rx="8" fill="#f3efff"/>
+  <text x="56" y="605" font-family="system-ui" font-size="18" font-weight="600" fill="#111129">Skeleton</text>
+  <text x="56" y="630" font-family="system-ui" font-size="12" fill="#625d7b">Structure without styling.</text>
+  <text x="56" y="650" font-family="system-ui" font-size="12" fill="#625d7b">.card · 4 child elements</text>
+  <rect x="268" y="576" width="516" height="88" rx="8" fill="#f3efff"/>
+  <rect x="276" y="584" width="500" height="21" rx="4" fill="white"/>
+  <text x="284" y="598" font-family="system-ui" font-size="12" fill="#625d7b">header · label</text>
+  <rect x="276" y="609" width="500" height="21" rx="4" fill="white"/>
+  <text x="284" y="623" font-family="system-ui" font-size="12" fill="#625d7b">h3 · title  +  p · description</text>
+  <rect x="276" y="634" width="500" height="21" rx="4" fill="white"/>
+  <text x="284" y="648" font-family="system-ui" font-size="12" fill="#b43255">footer · 2 buttons · gap 14</text>
+</svg>
