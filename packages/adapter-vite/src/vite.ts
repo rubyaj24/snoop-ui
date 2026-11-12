@@ -1,0 +1,382 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Plugin, ViteDevServer } from 'vite';
+import { loadConfig } from '@snoop-ui/core/config.js';
+import { createSnoopMiddleware, normalizeBasePath } from '@snoop-ui/core/server/http.js';
+import { createScanService } from '@snoop-ui/core/server/service.js';
+import { createSnoopWebSocket } from '@snoop-ui/core/server/ws.js';
+import { shouldTagFile, tagSource } from '@snoop-ui/core/runtime/tagging.js';
+import { toPosixPath } from '@snoop-ui/core/utils/paths.js';
+
+export interface SnoopPluginOptions {
+  /**
+   * Where the dashboard is served. Defaults to the config value (`/ui`).
+   */
+  basePath?: string;
+  /**
+   * The app URL loaded inside the dashboard preview iframe. Defaults to `/`.
+   */
+  appUrl?: string;
+  /** Override content-hash caching. Enabled by default. */
+  cache?: boolean;
+  /**
+   * Inject the runtime agent into the app. Enabled by default.
+   */
+  runtime?: boolean;
+  /**
+   * Override the built dashboard directory. Used by tests and unusual installs.
+   * @internal
+   */
+  clientDir?: string;
+}
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+const VIRTUAL_AGENT_ID = 'virtual:snoop-agent';
+const RESOLVED_AGENT_ID = `\0${VIRTUAL_AGENT_ID}`;
+const MISSING_AGENT_MODULE = `console.warn('[snoop] The runtime agent bundle is missing. Run \`pnpm build\` in the Snoop package.');`;
+
+export function snoop(options: SnoopPluginOptions = {}): Plugin {
+  let dispose: (() => void) | undefined;
+  let root = process.cwd();
+
+  return {
+    name: 'snoop-ui',
+    apply: 'serve',
+    // The tagging transform has to see the original JSX, before the React
+    // plugin compiles it away.
+    enforce: 'pre',
+
+    configResolved(config) {
+      root = config.root;
+    },
+
+    resolveId(id) {
+      if (id === VIRTUAL_AGENT_ID || id === RESOLVED_AGENT_ID) {
+        return RESOLVED_AGENT_ID;
+      }
+
+      return undefined;
+    },
+
+    load(id) {
+      if (id === RESOLVED_AGENT_ID) {
+        return loadAgentModule();
+      }
+
+      return undefined;
+    },
+
+    transform: {
+      order: 'pre',
+      handler(code, id) {
+        return transformSource(code, id, root);
+      },
+    },
+
+    // The agent script has to be injected before Vite's own HTML transform
+    // runs. Only then does Vite rewrite the inline module into a proxied
+    // module request, which is what makes `virtual:snoop-agent` resolve.
+    transformIndexHtml: {
+      order: 'pre',
+      handler() {
+        if (options.runtime === false) {
+          return [];
+        }
+
+        return [
+          {
+            tag: 'script',
+            attrs: { type: 'module' },
+            children: `import '${VIRTUAL_AGENT_ID}';`,
+            injectTo: 'body' as const,
+          },
+        ];
+      },
+    },
+
+    async configureServer(server) {
+      const cwd = server.config.root;
+      const config = await loadConfig({ cwd });
+      const basePath = normalizeBasePath(options.basePath ?? config.basePath);
+      const appUrl = options.appUrl ?? config.appUrl;
+      const clientDir = options.clientDir ?? findClientDir();
+
+      const service = createScanService({
+        cwd,
+        include: config.include,
+        exclude: config.exclude,
+        tokens: config.tokens,
+        ...(options.cache !== undefined ? { cache: options.cache } : {}),
+        resolveCssModules: (files) => resolveCssModules(server, files),
+        onError(error) {
+          server.config.logger.error(
+            `[snoop] scan failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        },
+      });
+
+      const bridge = createSnoopWebSocket({ service });
+
+      server.middlewares.use(
+        createSnoopMiddleware({
+          service,
+          clientDir,
+          basePath,
+          appUrl,
+          ...(config.editor ? { editor: config.editor } : {}),
+          agents: bridge,
+        }),
+      );
+
+      const onUpgrade = (
+        req: Parameters<typeof bridge.handleUpgrade>[0],
+        socket: Parameters<typeof bridge.handleUpgrade>[1],
+        head: Buffer,
+      ) => {
+        bridge.handleUpgrade(req, socket, head);
+      };
+
+      server.httpServer?.on('upgrade', onUpgrade);
+
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const scheduleRefresh = () => {
+        if (timer) {
+          clearTimeout(timer);
+        }
+
+        timer = setTimeout(() => {
+          timer = undefined;
+          void service.refresh();
+        }, 120);
+      };
+
+      const onFileChange = (_event: string, file: string) => {
+        if (shouldRefresh(file, cwd)) {
+          scheduleRefresh();
+        }
+      };
+
+      server.watcher.on('all', onFileChange);
+
+      dispose = () => {
+        if (timer) {
+          clearTimeout(timer);
+          timer = undefined;
+        }
+
+        server.watcher.off('all', onFileChange);
+        server.httpServer?.off('upgrade', onUpgrade);
+        bridge.close();
+        service.dispose();
+      };
+
+      server.httpServer?.once('close', () => {
+        dispose?.();
+        dispose = undefined;
+      });
+
+      warnIfExposed(server);
+
+      // `transformRequest` (used for CSS Modules) needs the plugin container to
+      // be fully ready. Defer the first scan until the server is listening.
+      if (server.httpServer?.listening) {
+        void service.refresh();
+      } else if (server.httpServer) {
+        server.httpServer.once('listening', () => void service.refresh());
+      } else {
+        void service.refresh();
+      }
+    },
+
+    closeBundle() {
+      dispose?.();
+      dispose = undefined;
+    },
+  };
+}
+
+function transformSource(code: string, id: string, root: string) {
+  const [filePath] = id.split('?');
+
+  if (!filePath || !filePath.startsWith('/') || filePath.includes('/node_modules/')) {
+    return undefined;
+  }
+
+  if (!shouldTagFile(filePath)) {
+    return undefined;
+  }
+
+  const relativePath = relative(root, filePath);
+  if (!relativePath || relativePath.startsWith('..')) {
+    return undefined;
+  }
+
+  const file = toPosixPath(relativePath);
+  const result = tagSource(code, { file, extension: extname(filePath) });
+
+  if (result.tags.length === 0) {
+    return undefined;
+  }
+
+  return { code: result.code, map: null };
+}
+
+/**
+ * Ask Vite for each CSS Module's generated class mapping. The dev server's own
+ * transform owns the naming scheme, so Snoop never reimplements it.
+ */
+async function resolveCssModules(
+  server: ViteDevServer,
+  files: string[],
+): Promise<Record<string, Record<string, string>>> {
+  const maps: Record<string, Record<string, string>> = {};
+
+  await Promise.all(
+    files.map(async (file) => {
+      try {
+        const result = await server.transformRequest(`/${file}`);
+        const map = parseCssModuleExports(result?.code ?? '');
+
+        if (map) {
+          maps[file] = map;
+        }
+      } catch {
+        // A module that Vite cannot transform simply keeps its original
+        // selectors. The resolver labels those matches INFERRED.
+      }
+    }),
+  );
+
+  return maps;
+}
+
+/** Read original -> generated class names from Vite's CSS Modules JS output. */
+export function parseCssModuleExports(code: string): Record<string, string> | undefined {
+  const named = new Map<string, string>();
+  const namedPattern = /export const (\w+) = ("(?:[^"\\]|\\.)*");/g;
+
+  for (const match of code.matchAll(namedPattern)) {
+    const name = match[1];
+    const value = match[2];
+    if (name && value) {
+      named.set(name, decodeStringLiteral(value));
+    }
+  }
+
+  const defaultMatch = /export default\s*(\{[\s\S]*?\});?\s*(?:import\.meta|$)/.exec(code);
+
+  if (!defaultMatch?.[1]) {
+    return named.size > 0 ? Object.fromEntries(named) : undefined;
+  }
+
+  const body = defaultMatch[1];
+  const map: Record<string, string> = {};
+  const entryPattern =
+    /(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|(\w+))\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|(\w+))/g;
+
+  for (const match of body.matchAll(entryPattern)) {
+    const key = match[1] ?? match[2] ?? match[3];
+    const quotedValue = match[4] ?? match[5];
+    const reference = match[6];
+
+    if (!key) {
+      continue;
+    }
+
+    const value =
+      quotedValue !== undefined ? decodeStringLiteral(quotedValue) : named.get(reference ?? '');
+    if (value) {
+      map[key] = value;
+    }
+  }
+
+  return Object.keys(map).length > 0 ? map : named.size > 0 ? Object.fromEntries(named) : undefined;
+}
+
+function decodeStringLiteral(value: string): string {
+  const unquoted = /^(['"]).*\1$/s.test(value) ? value.slice(1, -1) : value;
+  return unquoted.replace(/\\(.)/g, '$1');
+}
+
+function loadAgentModule(): string {
+  const file = findAgentFile();
+
+  if (!file) {
+    return MISSING_AGENT_MODULE;
+  }
+
+  return readFileSync(file, 'utf8');
+}
+
+function findAgentFile(): string | undefined {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    // Bundled: dist/vite.js -> dist/runtime/agent.js.
+    resolve(here, 'runtime', 'agent.js'),
+    // Source layout: packages/adapter-vite/src/vite.ts -> packages/runtime/src/agent.ts
+    resolve(here, '..', '..', 'runtime', 'src', 'agent.ts'),
+    // Monorepo root: packages/runtime/dist/agent.js
+    resolve(here, '..', '..', '..', 'runtime', 'dist', 'agent.js'),
+  ];
+
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  return undefined;
+}
+
+function findClientDir(): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    // Bundled: dist/vite.js -> dist/client.
+    resolve(here, 'client'),
+    // Source layout: packages/adapter-vite/src/vite.ts -> packages/adapter-vite/src/client
+    resolve(here, '..', 'client'),
+  ];
+
+  for (const candidate of candidates) {
+    if (existsSync(join(candidate, 'index.html'))) {
+      return candidate;
+    }
+  }
+
+  return candidates[0] ?? resolve(here, 'client');
+}
+
+function shouldRefresh(file: string, cwd: string): boolean {
+  const relativePath = relative(cwd, file).split(sep).join('/');
+
+  if (!relativePath || relativePath.startsWith('../')) {
+    return false;
+  }
+
+  if (/(^|\/)(node_modules|dist|build|coverage|\.git|\.snoop)(\/|$)/.test(relativePath)) {
+    return false;
+  }
+
+  if (basename(relativePath).startsWith('snoop.config.')) {
+    return true;
+  }
+
+  if (basename(relativePath).startsWith('tailwind.config.')) {
+    return true;
+  }
+
+  return /\.(jsx?|tsx?|mjs|cjs|mts|cts|css)$/.test(relativePath);
+}
+
+function warnIfExposed(server: ViteDevServer): void {
+  const host = server.config.server.host;
+  const exposed =
+    host === true || (typeof host === 'string' && host.length > 0 && !LOCAL_HOSTS.has(host));
+
+  if (exposed) {
+    server.config.logger.warn(
+      '[snoop] The Vite dev server is exposed beyond localhost. The dashboard is read-only, but keep it on a trusted network.',
+    );
+  }
+}

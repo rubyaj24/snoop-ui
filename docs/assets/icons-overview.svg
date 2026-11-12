@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="736" height="344" viewBox="0 0 736 344" role="img" aria-label="Snoop UI icon set">
+  <rect width="736" height="344" rx="16" fill="#111129"/>
+  <rect x="16" y="16" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="78" y="30" width="40" height="40" viewBox="0 0 18 18" fill="none">
+<g id="plus icon">
+<path id="Vector" d="M9 3.75V14.25M3.75 9H14.25" stroke="#A9A3C2" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
+  <text x="98" y="88" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">plus</text>
+  <text x="98" y="102" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">18×18</text>
+  <rect x="192" y="16" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="254" y="30" width="40" height="40" viewBox="0 0 16 16" fill="none">
+<g id="search icon">
+<path id="Vector" d="M7.33333 12C9.91066 12 12 9.91066 12 7.33333C12 4.756 9.91066 2.66667 7.33333 2.66667C4.756 2.66667 2.66667 4.756 2.66667 7.33333C2.66667 9.91066 4.756 12 7.33333 12Z" stroke="#A9A3C2" stroke-width="1.06667" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Vector_2" d="M13.3333 13.3333L10.6667 10.6667" stroke="#A9A3C2" stroke-width="1.06667" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
+  <text x="274" y="88" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">search</text>
+  <text x="274" y="102" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">16×16</text>
+  <rect x="368" y="16" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="430" y="30" width="40" height="40" viewBox="0 0 14 14" fill="none">
+<g id="down icon">
+<path id="Vector" d="M3.5 5.25L7 8.75L10.5 5.25" stroke="#A9A3C2" stroke-width="0.933333" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
+  <text x="450" y="88" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">chevron-down</text>
+  <text x="450" y="102" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">14×14</text>
+  <rect x="544" y="16" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="606" y="30" width="40" height="40" viewBox="0 0 18 18" fill="none">
+<g id="layers icon">
+<path id="Vector" d="M1.5 9L9 12.75L16.5 9M1.5 12L9 15.75L16.5 12M9 2.25L16.5 6L9 9.75L1.5 6L9 2.25Z" stroke="#A9A3C2" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
+  <text x="626" y="88" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">layers</text>
+  <text x="626" y="102" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">18×18</text>
+  <rect x="16" y="120" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="78" y="134" width="40" height="40" viewBox="0 0 18 18" fill="none">
+<g id="box icon">
+<path id="Vector" d="M9 16.5L2.25 12.75V6L9 2.25L15.75 6V12.75L9 16.5ZM15.75 6L9 9.75M9 9.75L2.25 6M9 9.75V16.5" stroke="#A9A3C2" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
+  <text x="98" y="192" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">box</text>
+  <text x="98" y="206" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">18×18</text>
+  <rect x="192" y="120" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="254" y="134" width="40" height="40" viewBox="0 0 18 18" fill="none">
+<g id="grid icon">
+<path id="Vector" d="M6.75 2.25H3C2.58579 2.25 2.25 2.58579 2.25 3V6.75C2.25 7.16421 2.58579 7.5 3 7.5H6.75C7.16421 7.5 7.5 7.16421 7.5 6.75V3C7.5 2.58579 7.16421 2.25 6.75 2.25Z" stroke="#A9A3C2" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Vector_2" d="M15 2.25H11.25C10.8358 2.25 10.5 2.58579 10.5 3V6.75C10.5 7.16421 10.8358 7.5 11.25 7.5H15C15.4142 7.5 15.75 7.16421 15.75 6.75V3C15.75 2.58579 15.4142 2.25 15 2.25Z" stroke="#A9A3C2" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Vector_3" d="M6.75 10.5H3C2.58579 10.5 2.25 10.8358 2.25 11.25V15C2.25 15.4142 2.58579 15.75 3 15.75H6.75C7.16421 15.75 7.5 15.4142 7.5 15V11.25C7.5 10.8358 7.16421 10.5 6.75 10.5Z" stroke="#A9A3C2" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Vector_4" d="M15 10.5H11.25C10.8358 10.5 10.5 10.8358 10.5 11.25V15C10.5 15.4142 10.8358 15.75 11.25 15.75H15C15.4142 15.75 15.75 15.4142 15.75 15V11.25C15.75 10.8358 15.4142 10.5 15 10.5Z" stroke="#A9A3C2" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
+  <text x="274" y="192" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">grid</text>
+  <text x="274" y="206" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">18×18</text>
+  <rect x="368" y="120" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="430" y="134" width="40" height="40" viewBox="0 0 16 16" fill="none">
+<g id="monitor icon">
+<path id="Vector" d="M12.6667 2.66667H3.33333C2.59695 2.66667 2 3.26362 2 4V9.33333C2 10.0697 2.59695 10.6667 3.33333 10.6667H12.6667C13.403 10.6667 14 10.0697 14 9.33333V4C14 3.26362 13.403 2.66667 12.6667 2.66667Z" stroke="#625D7B" stroke-width="1.06667" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Vector_2" d="M5.33333 14H10.6667M8 10.6667V14" stroke="#625D7B" stroke-width="1.06667" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
+  <text x="450" y="192" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">monitor</text>
+  <text x="450" y="206" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">16×16</text>
+  <rect x="544" y="120" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="606" y="134" width="40" height="40" viewBox="0 0 5 5" fill="none">
+<circle id="No issues" cx="2.5" cy="2.5" r="2.5" fill="#DCF7EE"/>
+</svg>
+  <text x="626" y="192" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">no-issues</text>
+  <text x="626" y="206" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">5×5</text>
+  <rect x="16" y="224" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="78" y="238" width="40" height="40" viewBox="0 0 5 5" fill="none">
+<circle id="Issues detected" cx="2.5" cy="2.5" r="2.5" fill="#FF49B4"/>
+</svg>
+  <text x="98" y="296" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">issues-detected</text>
+  <text x="98" y="310" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">5×5</text>
+  <rect x="192" y="224" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="254" y="238" width="40" height="40" viewBox="0 0 4 4" fill="none">
+<circle id="Default marker" cx="2" cy="2" r="2" fill="#A98BFF"/>
+</svg>
+  <text x="274" y="296" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">default-marker</text>
+  <text x="274" y="310" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">4×4</text>
+  <rect x="368" y="224" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="430" y="238" width="40" height="40" viewBox="0 0 5 5" fill="none">
+<circle id="Enabled" cx="2.5" cy="2.5" r="2.5" fill="#713FFF"/>
+</svg>
+  <text x="450" y="296" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">enabled</text>
+  <text x="450" y="310" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">5×5</text>
+  <rect x="544" y="224" width="164" height="92" rx="12" fill="#1c193b" stroke="#302950"/>
+  <svg x="606" y="238" width="40" height="40" viewBox="0 0 6 6" fill="none">
+<circle id="Connected indicator" cx="3" cy="3" r="3" fill="#DCF7EE"/>
+</svg>
+  <text x="626" y="296" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#ffffff">connected</text>
+  <text x="626" y="310" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" fill="#a9a3c2">6×6</text>
+</svg>

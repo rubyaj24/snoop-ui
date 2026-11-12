@@ -1,0 +1,36 @@
+import { z } from 'zod';
+
+export const RuleSettingSchema = z.enum(['off', 'info', 'warning', 'error']);
+export type RuleSetting = z.infer<typeof RuleSettingSchema>;
+
+export const DEFAULT_INCLUDE = ['src/**/*.{jsx,tsx}'] as const;
+export const DEFAULT_EXCLUDE = [
+  '**/node_modules/**',
+  '**/dist/**',
+  '**/build/**',
+  '**/*.test.{js,jsx,ts,tsx}',
+  '**/*.spec.{js,jsx,ts,tsx}',
+  '**/*.stories.{js,jsx,ts,tsx}',
+] as const;
+
+export const ConfigSchema = z.object({
+  include: z.array(z.string()).default([...DEFAULT_INCLUDE]),
+  exclude: z.array(z.string()).default([...DEFAULT_EXCLUDE]),
+  tokens: z.array(z.string()).default([]),
+  /**
+   * Reserved for isolated previews. Not used by the zero-config MVP.
+   */
+  providers: z.string().optional(),
+  tolerance: z
+    .object({
+      px: z.number().nonnegative(),
+    })
+    .default({ px: 1 }),
+  baseline: z.string().default('.snoop/baseline.json'),
+  basePath: z.string().startsWith('/').default('/ui'),
+  appUrl: z.string().default('/'),
+  rules: z.record(z.string(), RuleSettingSchema).default({}),
+  editor: z.string().optional(),
+});
+export type SnoopConfig = z.input<typeof ConfigSchema>;
+export type ResolvedConfig = z.output<typeof ConfigSchema>;

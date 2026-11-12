@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "tokens": {
+    "--color-accent": "#2f6feb",
+    "--color-canvas": "#f8f7f4",
+    "--color-ink": "#1f2933",
+    "--color-muted": "#667085",
+    "--color-surface": "#ffffff"
+  },
+  "nodes": [
+    {
+      "id": "cmp:src/App.tsx#App",
+      "kind": "component",
+      "name": "App",
+      "file": "src/App.tsx",
+      "exportName": "default",
+      "loc": {
+        "start": {
+          "line": 7,
+          "col": 16
+        },
+        "end": {
+          "line": 26,
+          "col": 2
+        }
+      },
+      "props": []
+    },
+    {
+      "id": "cmp:src/components/Badge.tsx#Badge",
+      "kind": "component",
+      "name": "Badge",
+      "file": "src/components/Badge.tsx",
+      "exportName": "Badge",
+      "loc": {
+        "start": {
+          "line": 7,
+          "col": 14
+        },
+        "end": {
+          "line": 13,
+          "col": 3
+        }
+      },
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "cmp:src/components/Button.tsx#Button",
+      "kind": "component",
+      "name": "Button",
+      "file": "src/components/Button.tsx",
+      "exportName": "Button",
+      "loc": {
+        "start": {
+          "line": 10,
+          "col": 14
+        },
+        "end": {
+          "line": 26,
+          "col": 3
+        }
+      },
+      "props": [
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "required": true
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "required": false,
+          "defaultValue": "false"
+        },
+        {
+          "name": "onClick",
+          "type": "() => void",
+          "required": false
+        },
+        {
+          "name": "variant",
+          "type": "'primary' | 'ghost'",
+          "required": false,
+          "defaultValue": "'primary'"
+        }
+      ]
+    },
+    {
+      "id": "cmp:src/components/Card.tsx#Card",
+      "kind": "component",
+      "name": "Card",
+      "file": "src/components/Card.tsx",
+      "exportName": "Card",
+      "loc": {
+        "start": {
+          "line": 10,
+          "col": 8
+        },
+        "end": {
+          "line": 17,
+          "col": 2
+        }
+      },
+      "props": [
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "required": false
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "tone",
+          "type": "'neutral' | 'brand'",
+          "required": false,
+          "defaultValue": "'neutral'"
+        }
+      ]
+    },
+    {
+      "id": "cmp:src/components/Layout.tsx#Layout",
+      "kind": "component",
+      "name": "Layout",
+      "file": "src/components/Layout.tsx",
+      "exportName": "Layout",
+      "loc": {
+        "start": {
+          "line": 7,
+          "col": 8
+        },
+        "end": {
+          "line": 9,
+          "col": 2
+        }
+      },
+      "props": [
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "cmp:src/components/Stat.tsx#Stat",
+      "kind": "component",
+      "name": "Stat",
+      "file": "src/components/Stat.tsx",
+      "exportName": "Stat",
+      "loc": {
+        "start": {
+          "line": 7,
+          "col": 8
+        },
+        "end": {
+          "line": 15,
+          "col": 2
+        }
+      },
+      "props": [
+        {
+          "name": "hint",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/Badge.tsx#Badge",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/Button.tsx#Button",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/Card.tsx#Card",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/Layout.tsx#Layout",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/Stat.tsx#Stat",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    }
+  ],
+  "errors": []
+}

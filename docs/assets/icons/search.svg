@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="11" cy="11" r="8"></circle>
-  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="search icon">
+<path id="Vector" d="M7.33333 12C9.91066 12 12 9.91066 12 7.33333C12 4.756 9.91066 2.66667 7.33333 2.66667C4.756 2.66667 2.66667 4.756 2.66667 7.33333C2.66667 9.91066 4.756 12 7.33333 12Z" stroke="#A9A3C2" stroke-width="1.06667" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Vector_2" d="M13.3333 13.3333L10.6667 10.6667" stroke="#A9A3C2" stroke-width="1.06667" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
 </svg>

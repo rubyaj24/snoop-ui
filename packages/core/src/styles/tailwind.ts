@@ -1,0 +1,160 @@
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { createJiti } from 'jiti';
+import { sanitizeMessage } from '../utils/paths.js';
+import type { StyleError } from '../schema/styles.js';
+
+const CONFIG_FILES = [
+  'tailwind.config.js',
+  'tailwind.config.cjs',
+  'tailwind.config.mjs',
+  'tailwind.config.ts',
+  'tailwind.config.cts',
+  'tailwind.config.mts',
+] as const;
+
+/**
+ * Tailwind theme categories that map cleanly to CSS variables. Anything not
+ * listed here is skipped: inventing token names for every Tailwind default
+ * would drown the real project values.
+ */
+const CATEGORY_PREFIXES: Record<string, string> = {
+  colors: '--color',
+  spacing: '--spacing',
+  borderRadius: '--radius',
+  fontSize: '--text',
+  fontFamily: '--font',
+  fontWeight: '--font-weight',
+  boxShadow: '--shadow',
+  screens: '--breakpoint',
+  transitionDuration: '--duration',
+  transitionTimingFunction: '--ease',
+  letterSpacing: '--tracking',
+  lineHeight: '--leading',
+  maxWidth: '--container',
+};
+
+export interface TailwindThemeResult {
+  tokens: Record<string, string>;
+  found: boolean;
+  errors: StyleError[];
+}
+
+/**
+ * Read Tailwind v3 theme values through Tailwind's own `resolveConfig` and keep
+ * only values the project changed from the default theme. Tailwind v4 values
+ * arrive as CSS custom properties from `@theme` and are collected by the CSS
+ * parser instead.
+ */
+export async function extractTailwindTheme(cwd: string): Promise<TailwindThemeResult> {
+  const configFile = CONFIG_FILES.map((name) => resolve(cwd, name)).find((path) =>
+    existsSync(path),
+  );
+
+  if (!configFile) {
+    return { tokens: {}, found: false, errors: [] };
+  }
+
+  try {
+    const require = createRequire(resolve(cwd, 'package.json'));
+    const resolveConfig = require('tailwindcss/resolveConfig') as (config: unknown) => {
+      theme: Record<string, unknown>;
+    };
+    const defaultConfig = require('tailwindcss/defaultConfig') as unknown;
+
+    const jiti = createJiti(import.meta.url, { interopDefault: true });
+    const loaded = (await jiti.import(configFile)) as unknown;
+    const userConfig = isRecord(loaded) && 'default' in loaded ? loaded.default : loaded;
+
+    const resolved = resolveConfig(userConfig);
+    const defaults = resolveConfig(defaultConfig);
+    const tokens: Record<string, string> = {};
+
+    for (const [category, prefix] of Object.entries(CATEGORY_PREFIXES)) {
+      const projectValues = flattenCategory(resolved.theme[category]);
+      const defaultValues = flattenCategory(defaults.theme[category]);
+
+      for (const [path, value] of projectValues) {
+        if (defaultValues.get(path) === value) {
+          continue;
+        }
+
+        tokens[`${prefix}-${tokenName(path)}`] = value;
+      }
+    }
+
+    return { tokens, found: true, errors: [] };
+  } catch (error) {
+    return {
+      tokens: {},
+      found: true,
+      errors: [
+        {
+          code: 'style/tailwind',
+          file: toRelative(cwd, configFile),
+          message: sanitizeMessage(
+            error instanceof Error ? error.message : 'Could not resolve the Tailwind theme',
+            cwd,
+          ),
+        },
+      ],
+    };
+  }
+}
+
+function flattenCategory(value: unknown): Map<string, string> {
+  const result = new Map<string, string>();
+  flatten(value, [], result);
+  return result;
+}
+
+function flatten(value: unknown, path: string[], result: Map<string, string>): void {
+  if (value === null || value === undefined) {
+    return;
+  }
+
+  if (Array.isArray(value)) {
+    const strings = value.filter((entry): entry is string => typeof entry === 'string');
+    if (strings.length > 0) {
+      result.set(path.join('.'), strings.join(', '));
+    }
+    return;
+  }
+
+  if (typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) {
+      flatten(child, [...path, key], result);
+    }
+    return;
+  }
+
+  if (typeof value === 'string' || typeof value === 'number') {
+    result.set(path.join('.'), String(value));
+  }
+}
+
+function tokenName(path: string): string {
+  return path
+    .split('.')
+    .filter((part) => part !== 'DEFAULT')
+    .map((part) =>
+      part
+        .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+        .replace(/[^a-zA-Z0-9-]+/g, '-')
+        .toLowerCase(),
+    )
+    .filter((part) => part.length > 0)
+    .join('-');
+}
+
+function toRelative(cwd: string, file: string): string {
+  return file
+    .slice(cwd.length + 1)
+    .split('\\')
+    .join('/');
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
