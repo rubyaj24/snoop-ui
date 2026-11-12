@@ -187,9 +187,15 @@ function stylesheetSource(
   const selector = rule?.selector ?? 'style';
   const atRules = rule?.atRules ?? [];
   const matches = staticRules.get(normalizeSelector(selector)) ?? [];
-  const forProperty = matches.filter(
-    (match) => match.declaration.property === winner.declaration.property,
-  );
+  // The browser reports longhands (`padding-top`) while the source usually
+  // writes the shorthand (`padding`). Prefer an exact property, then shorthands.
+  const properties = [winner.declaration.property, ...shorthandsFor(winner.declaration.property)];
+  const forProperty = matches
+    .filter((match) => properties.includes(match.declaration.property))
+    .sort(
+      (a, b) =>
+        properties.indexOf(a.declaration.property) - properties.indexOf(b.declaration.property),
+    );
 
   if (forProperty.length > 0) {
     const exact = forProperty.find(
@@ -231,6 +237,51 @@ function stylesheetSource(
     ...(atRules.length > 0 ? { atRules } : {}),
     confidence: 'INFERRED',
   };
+}
+
+/** Shorthand properties that can set the given longhand, most specific first. */
+export function shorthandsFor(property: string): string[] {
+  const shorthands: string[] = [];
+
+  const box = /^(margin|padding)-(?:top|right|bottom|left)$/.exec(property);
+  if (box?.[1]) {
+    shorthands.push(box[1]);
+  }
+
+  const borderWidth = /^border-(top|right|bottom|left)-width$/.exec(property);
+  if (borderWidth?.[1]) {
+    shorthands.push(`border-${borderWidth[1]}`, 'border-width', 'border');
+  }
+
+  if (/^border-(?:top|bottom)-(?:left|right)-radius$/.test(property)) {
+    shorthands.push('border-radius');
+  }
+
+  if (property === 'background-color') {
+    shorthands.push('background');
+  }
+
+  if (property === 'flex-direction' || property === 'flex-wrap') {
+    shorthands.push('flex-flow');
+  }
+
+  if (/^(?:row|column)-gap$/.test(property)) {
+    shorthands.push('gap');
+  }
+
+  if (/^font-(?:size|weight|family)$|^line-height$/.test(property)) {
+    shorthands.push('font');
+  }
+
+  if (property.startsWith('grid-template-')) {
+    shorthands.push('grid-template', 'grid');
+  }
+
+  if (property.startsWith('overflow-')) {
+    shorthands.push('overflow');
+  }
+
+  return shorthands;
 }
 
 function normalizeValue(value: string): string {
