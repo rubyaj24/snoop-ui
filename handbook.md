@@ -1,6 +1,6 @@
 # Snoop: Docs, Strategy and Dependencies Handbook
 
-The working reference for building Snoop, a local, no-AI inspector that scans a React project, shows every component with its geometry and style sources, flags style problems with deterministic rules, and (from v1) edits the source safely. Research notes reflect what was found in November 2026; verify anything marked as unconfirmed before relying on it.
+The working reference for building Snoop, a local-first inspector that scans a React project, shows every component with its geometry and style sources, flags style problems with deterministic rules, and (from v1) edits the source safely. Research notes reflect what was found in November 2026; verify anything marked as unconfirmed before relying on it.
 
 ## 1. Positioning
 
@@ -19,16 +19,54 @@ The working reference for building Snoop, a local, no-AI inspector that scans a 
 | PropCreep Insight | Component tree and `components.json` with a static viewer | Manifest and viewer idea | Optional AI keys; read-only; low reach |
 | Storybook / Ladle | Component explorers driven by hand-written stories | Catalog | Stories required; no runtime style diagnosis |
 
-**What nobody combined (as far as the research found):** a `/ui` route from an npm install, labelled geometry skeletons, one resolver across inline, Tailwind, global CSS and CSS modules, a rule-based issues engine, a static JSON manifest, and no AI. The search was limited, so keep watching this space.
+**What nobody combined (as far as the research found):** a `/ui` route from an npm install, labelled geometry skeletons, one resolver across inline, Tailwind, global CSS and CSS modules, a rule-based issues engine, a static JSON manifest, and no required AI. The search was limited, so keep watching this space.
 
 **Unconfirmed:** whether Onlook's current release is Mac-only. Older releases had a Windows build. Do not base strategy on a platform gap; the lasting advantage is that Snoop lives inside the project and works on any OS, editor and CI.
+
+### Who uses it
+
+| Who | Situation | What Snoop does |
+| --- | --- | --- |
+| Developer joining a project | "What components exist here?" | Tree of every component, props, and where each is used |
+| Developer fixing a layout bug | "Why is this 13px and not 12px?" | Winning CSS rule, its file and line, and the cascade |
+| Designer reviewing the build | "Does this match the design?" | Labelled geometry, token names, and issues in plain words |
+| Tech lead on a growing app | "Our styles are getting messy." | Repeated hardcoded values, duplicate tokens, and a shared-library hint |
+| Team doing review | "Did this PR break any UI?" | `snoop check` in CI, plus a shareable report |
+| Solo builder or student | "I want to tweak a spacing without hunting through files." | Edit a value in `/ui` and the source file updates |
+| Legacy app cleanup | "Nobody knows what's dead." | Components never rendered or never imported |
+
+### Scope by release
+
+Summarised from the Use Cases and Features doc.
+
+**MVP**
+
+- Auto-scan with no setup; component tree with search; props table.
+- Skeleton and box-model geometry, with measured sizes that match browser DevTools.
+- One style view across inline, Tailwind, global CSS and CSS Modules, with source file and line on every value.
+- First three token rules (match, near-match, undefined variable) with severity, confidence, and mute or baseline.
+- Static `components.json` manifest. Plus a read-only static viewer: the same client in read-only mode, with no live measurement or editing.
+- Dev-only, localhost-only, no AI in the core install, plain-language errors.
+
+**v1**
+
+- Usage map and dead-component detection; states and variants view; providers option.
+- Cascade view, "affects N places" warnings, responsive width slider, light and dark preview.
+- Remaining issue rules and the shared-library hint.
+- Write-back for inline, global CSS, CSS Modules and Tailwind, with preview, diff, undo, snap-to-token and extract-to-class.
+- `snoop check` for CI and an exportable report, built on zero-config health checks and geometry baselines; webpack and Next through `unplugin`.
+
+**Later**
+
+- Figma comparison and token sync (separate opt-in package), CSS-in-JS, annotated screenshots and comments, new-component builder.
+- Storybook-style features: reading existing stories, a controls panel, an actions log, generated docs pages, interaction tests, local visual snapshots, module and API mocking, an add-on API, and a hosted static component site (see section 5.11).
 
 ## 2. Product principles
 
 1. **Accuracy before breadth.** Measured numbers must match browser DevTools. One wrong number costs more trust than ten missing features earn.
 2. **Calm by default.** Few alerts, each actionable, each labelled with confidence. A baseline feature hides existing issues so the first scan is not 800 warnings.
 3. **Safe edits.** Preview, diff, undo, git-dirty warning, project-folder writes only.
-4. **Local-first, no AI in core.** No network calls, no telemetry, no keys. AI, if ever, is a separate opt-in package.
+4. **Local-first by default.** The core makes no network calls, sends no telemetry and needs no keys. AI, if added, is a separate opt-in package.
 5. **Zero-config, with escape hatches.** It works on an existing repo with one install; config exists for providers, tokens and ignores.
 6. **One schema everywhere.** The UI, CLI, CI and any future editor extension read the same manifest and diagnostic formats.
 
@@ -150,9 +188,19 @@ Versions are intentionally omitted here: pin exact versions in the lockfile, tes
 
 - `typescript`, `tsup` (build), `vitest` (tests), `changesets` (releases), `eslint`, `prettier`, `playwright` for end-to-end tests.
 
+### Later-stage dependencies (to evaluate)
+
+These support the Storybook-style features in section 5.11. None belongs in the core install.
+
+- The existing Babel parser, reused to read `*.stories.tsx` files as plain data. No Storybook runtime package is needed.
+- `playwright` (already optional) for interaction replay and visual snapshots, with pinned browsers.
+- An image-diff library such as `pixelmatch` for visual snapshots, to be evaluated before adoption.
+- Testing Library style DOM queries for interaction tests, to be evaluated before adoption.
+- Rule: do not depend on Storybook packages; read stories as files so Snoop works whether or not Storybook is installed.
+
 ### Deliberately avoided
 
-- Any AI SDK, analytics SDK or crash-reporting SDK.
+- Any AI SDK in the core install (AI, if added, lives in a separate package), and any analytics or crash-reporting SDK.
 - Anything that makes outbound network calls at install or run time.
 - Large UI kits in the dashboard bundle; use a small renderer and plain CSS so the tool itself stays easy to inspect.
 
@@ -243,15 +291,57 @@ Maintain a **real-repo corpus** of 5 to 10 open-source React projects across Vit
 2. **Lead with `snoop check` in CI** for tech leads, and the `/ui` view for designers; they are different buyers of the same tool.
 3. **Show, do not tell:** a 60-second demo that installs Snoop on a real repo and fixes one conflict.
 4. **Interoperate:** export a manifest others can read, and a report that pastes into tickets.
-5. **Be honest in comparisons** with Onlook, react-rewrite and Storybook; position on diagnosis, no-AI local operation and package-inside-the-project.
+5. **Be honest in comparisons** with Onlook, react-rewrite and Storybook; position on diagnosis, local-first operation and package-inside-the-project.
 6. **Open source** with clear contribution guides and good-first-issues built from the rule list; rules are an easy way for others to contribute.
 
 ### 5.10 AI strategy
 
-- Not in the MVP or v1, and never in core.
+- Not in the MVP or v1. Whether AI ever joins core is undecided; the default is a separate opt-in package.
 - Consider a separate opt-in `@snoop-ui/ai` package only when users repeatedly ask for explanations or fixes that rules cannot provide, many issues remain unfixable automatically, and a real case corpus exists to evaluate suggestions.
-- If built: off by default, bring-your-own key or local model, limited to explaining issues and proposing fixes for ambiguous cases; every suggestion passes through the same diff preview, undo and deterministic validation.
+- If built: off by default, bring-your-own key or a local model, limited to explaining issues and proposing fixes for ambiguous cases; every suggestion passes through the same diff preview, undo and deterministic validation.
 - A cheap earlier step: keep the JSON output clean so a user's own assistant can read it, with no AI inside Snoop.
+
+**AI features under consideration (later, opt-in)**
+
+| AI feature | Seen in | Difficulty | Fit |
+| --- | --- | --- | --- |
+| MCP server exposing `components.json` and diagnostics to the user's own assistant | Storybook 10.1 (experimental component manifest for Storybook MCP) | Easy | Cheapest first step; needs no AI inside Snoop |
+| Plain-language explanations of issues, for designers | Rare in competitors | Easy | Strong fit with the plain-language goal |
+| Proposed fixes for cases rules cannot handle (dynamic `clsx` classes, ambiguous rules) | Onlook | Medium | Fits if every proposal goes through diff, undo and rule validation |
+| Generated sample props and variants for components that cannot render yet | Rare | Medium | Directly addresses the sample-props problem |
+| Natural-language style edits mapped to token-aware changes | Onlook | Medium | Possible once write-back is solid |
+| Retry or repair when an edit fails to apply | Onlook (self-healing tool call) | Medium | Later |
+| Generated component tests | None found | Medium to hard | Fits the testing track in 5.12 |
+| Code coverage | Medium to hard | Reuse the test runner's coverage rather than building one | Later |
+
+Conditions whenever AI ships: a separate package, off by default, the user's own key or a local model, no code leaves the machine without an explicit opt-in, every output passes through the diff preview, undo and deterministic checks, and scanning and measuring stay deterministic.
+
+### 5.11 Storybook-style features strategy
+
+- **Complement, not replacement.** Storybook documents the components you chose to showcase; Snoop audits the components you actually shipped. Add only what strengthens the diagnosis workflow, and do not try to rebuild Storybook's testing and docs ecosystem.
+- **Order by cost and demand.** Cheapest first: reading existing stories as variants and sample props (it turns Storybook users into Snoop users), then a controls panel (preview only, never writes to source, building on the prop-override preview), then the actions log and generated docs pages, then module and API mocking, the hosted static site and the add-on API. Most expensive last: interaction tests and local visual snapshots.
+- **Separate opt-in packages.** For example `@snoop-ui/stories` and `@snoop-ui/snapshots`, so the core stays small, local and AI-free.
+- **Gate.** Start only after the v1 exit criteria are met and beta users ask for it. Revisit the earlier decision to leave pixel-perfect visual regression out before building snapshots.
+- **Interop rules.** Read story files as data through the AST and never execute story code in the scanner. Skip unreadable stories with a warning. In the first version, never write to story files. Ship a short Storybook interop guide with the stories reader.
+
+### 5.12 Component testing features strategy
+
+Snoop can test components without stories, because it already scans and measures every component. These are features for users' components, separate from Snoop's own test suite in 5.7.
+
+| Feature | Difficulty | Notes | Stage |
+| --- | --- | --- | --- |
+| Health checks per component: renders without error, no console errors, no accessibility violations (`axe-core`), no zero-size or overflowing elements | Easy to medium | Zero-config checks generated from the scan; run by `snoop check` in CI; needs a headless browser in CI (Playwright, optional) | v1 |
+| Run checks button in `/ui` with pass or fail per component | Easy | Comparable to Storybook's test widget, applied to health checks | v1 |
+| Geometry and style baselines: store measured sizes, spacing and resolved tokens per component and fail CI when they change beyond a tolerance | Medium | Compares numbers, not pixels, which avoids most flakiness from fonts and animation | v1 |
+| Pixel visual snapshots | Medium | Playwright plus an image diff, opt-in; flaky without pinned browsers and fonts | Later |
+| Run existing Storybook `play` functions and Testing Library tests | Medium | Reuses tests teams already have | Later |
+| Record and replay interactions | Hard | Needs a robust element-selection strategy | Later |
+| Test matchers for Vitest or Playwright, for example `expectNoSnoopIssues(Component)` | Medium | Lets existing suites assert on Snoop diagnostics | Later |
+| Code coverage | Medium to hard | Reuse the test runner's coverage rather than building one | Later |
+
+- Prefer numeric baselines over pixel diffs; they are cheaper and less flaky.
+- Store baselines in the repo (for example `.snoop/baselines.json`) so changes show up in code review.
+- Keep the headless browser optional: `snoop check` can run on static data alone, with browser-based checks as an upgrade.
 
 ## 6. Documentation plan
 
@@ -305,6 +395,19 @@ Maintain a **real-repo corpus** of 5 to 10 open-source React projects across Vit
 | Name conflict or trademark issue with Snoop | Low | Medium | Check domain, GitHub org, npm scope and trademarks before publishing |
 | Single-maintainer burnout | Medium | High | Keep scope tight, document decisions, recruit contributors via rules |
 
+**Added risks from the Storybook-style scope**
+
+- **Scope creep dilutes the diagnosis focus** (medium likelihood, high impact): gate these features behind the v1 exit criteria and real demand, and ship them as separate packages.
+- **Half-built Storybook features invite unfavourable comparison** (medium, medium): ship the cheap ones first and label them as previews.
+- **Story files vary** (CSF versions, decorators, loaders), so the reader may misparse them (medium, medium): skip what cannot be read with a warning, and test against real story files.
+- **Visual snapshots and interaction tests are costly to maintain** (high, medium): keep them optional with pinned browsers, and build them last.
+
+**Added risks for AI and testing**
+
+- **Flaky checks erode trust** (high likelihood, high impact): prefer numeric baselines to pixel diffs, pin browsers, and allow tolerances and mutes.
+- **AI suggestions are wrong or expose code** (medium, high): keep AI in a separate opt-in package, validate every proposal deterministically, and require explicit consent before any code leaves the machine.
+- **CI needs a headless browser** (medium, medium): keep browser-based checks optional and let `snoop check` run on static data alone.
+
 ## 8. Success metrics
 
 **MVP**
@@ -317,7 +420,7 @@ Maintain a **real-repo corpus** of 5 to 10 open-source React projects across Vit
 **v1**
 
 - Edits change only the intended lines in every round-trip test; undo is byte-identical
-- Works on at least one Vite, one Next and one webpack project in the wild
+- Works at least one Vite, one Next and one webpack project in the wild
 - A handful of external teams running `snoop check` in CI
 
 **Ongoing**
@@ -336,3 +439,15 @@ Maintain a **real-repo corpus** of 5 to 10 open-source React projects across Vit
 6. **Figma add-on:** offline-only (pasted or exported design data) or token-based live fetch, kept in a separate package either way.
 7. **First beta cohort:** who the 5 to 10 teams are and how they are recruited.
 8. **When to revisit AI:** agree the trigger conditions in section 5.10 now so the decision is not made under hype.
+
+**Added decisions for the Storybook-style features**
+
+- Which feature ships first. Recommendation: reading existing stories, then the controls panel.
+- Whether these are separate opt-in packages or entries inside `snoop-ui`. Recommendation: separate packages.
+- Whether basic local visual snapshots are in scope at all, given the earlier decision to leave pixel-perfect visual regression out.
+
+**Added decisions for AI and testing**
+
+- Whether and when AI ships, and which step comes first: an MCP server over the manifest, or plain-language explanations.
+- Where geometry baselines are stored and how tolerances are configured.
+- Whether `snoop check` needs a headless browser in CI or can run on static data only, with browser checks optional.
