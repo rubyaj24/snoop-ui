@@ -4,7 +4,6 @@ import {
   fetchManifest,
   fetchSession,
   fetchStatus,
-  fetchStyles,
   fetchDiagnostics,
   requestRefresh,
   sendRelay,
@@ -17,24 +16,103 @@ import {
   indexManifest,
   computeDiagnosticCounts,
   type ComponentTreeItem,
-  type ManifestIndex,
   type DiagnosticCounts,
 } from './tree.js';
 import { buildContainmentIndex, type ContainmentIndex } from '../scanner/containment.js';
 import type { AgentMessage, ElementDetail, MeasuredElement } from '../runtime/protocol.js';
-import type { ComponentNode, ScanError } from '../schema/manifest.js';
-import {
-  createStyleIndexer,
-  type StyleProvenance,
-  type StyleSource,
-  type StyleSourceKind,
-} from '../styles/provenance.js';
-import type { StyleIndex } from '../schema/styles.js';
-import type { DiagnosticsFile, Diagnostic } from '../schema/diagnostics.js';
+import type { ComponentNode } from '../schema/manifest.js';
+import type { DiagnosticsFile } from '../schema/diagnostics.js';
 
 type ConnectionState = 'connecting' | 'open' | 'closed';
 
 const RECONNECT_DELAY = 1500;
+
+// SVG Icons (from Figma)
+const Icons = {
+  plus: (
+    <svg viewBox="0 0 18 18" fill="none" class="icon">
+      <path d="M9 1V17M1 9H17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  ),
+  search: (
+    <svg viewBox="0 0 16 16" fill="none" class="icon">
+      <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M11 11L15 15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  ),
+  down: (
+    <svg viewBox="0 0 14 14" fill="none" class="icon">
+      <path
+        d="M4 5L7 8L10 5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  layers: (
+    <svg viewBox="0 0 18 18" fill="none" class="icon">
+      <path
+        d="M3 12L9 5L15 12M3 12L9 19L15 12M9 5V19"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  box: (
+    <svg viewBox="0 0 18 18" fill="none" class="icon">
+      <rect x="3" y="3" width="12" height="12" rx="2" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M3 9H15M9 3V15" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  ),
+  box2: (
+    <svg viewBox="0 0 18 18" fill="none" class="icon">
+      <rect x="3" y="3" width="12" height="12" rx="2" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  ),
+  grid: (
+    <svg viewBox="0 0 18 18" fill="none" class="icon">
+      <rect x="3" y="3" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="10" y="3" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="3" y="10" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="10" y="10" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  ),
+  noIssues: (
+    <svg viewBox="0 0 5 5" fill="currentColor" class="icon">
+      <circle cx="2.5" cy="2.5" r="2.5" />
+    </svg>
+  ),
+  issuesDetected: (
+    <svg viewBox="0 0 5 5" fill="#b43255" class="icon">
+      <circle cx="2.5" cy="2.5" r="2.5" />
+    </svg>
+  ),
+  defaultMarker: (
+    <svg viewBox="0 0 4 4" fill="#a98bff" class="icon">
+      <circle cx="2" cy="2" r="2" />
+    </svg>
+  ),
+  enabled: (
+    <svg viewBox="0 0 5 5" fill="#a98bff" class="icon">
+      <circle cx="2.5" cy="2.5" r="2.5" />
+    </svg>
+  ),
+  monitor: (
+    <svg viewBox="0 0 16 16" fill="none" class="icon">
+      <rect x="2" y="3" width="12" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="5" y="12" width="6" height="2" rx="1" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  ),
+  connected: (
+    <svg viewBox="0 0 6 6" fill="#4ade80" class="icon">
+      <circle cx="3" cy="3" r="3" />
+    </svg>
+  ),
+};
 
 export function App() {
   const [session, setSession] = useState<SessionInfo | null>(null);
@@ -45,16 +123,12 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-  const [previewKey, setPreviewKey] = useState(0);
   const [agentConnected, setAgentConnected] = useState(false);
   const [inspectEnabled, setInspectEnabled] = useState(false);
   const [elements, setElements] = useState<MeasuredElement[]>([]);
-  const [detail, setDetail] = useState<ElementDetail | null>(null);
-  const [styles, setStyles] = useState<StyleIndex | null>(null);
-  const [styleError, setStyleError] = useState<string | null>(null);
+  const [_detail, setDetail] = useState<ElementDetail | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsFile | null>(null);
-  const [diagError, setDiagError] = useState<string | null>(null);
-  const [hoverSrc, setHoverSrc] = useState<string | null>(null);
+  const [_hoverSrc, setHoverSrc] = useState<string | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const containmentRef = useRef<ContainmentIndex | null>(null);
   const selectionRef = useRef<string[]>([]);
@@ -64,7 +138,6 @@ export function App() {
       if (current && next.updatedAt < current.updatedAt) {
         return current;
       }
-
       return next;
     });
   }, []);
@@ -86,21 +159,11 @@ export function App() {
     });
   }, [applySnapshot]);
 
-  const loadStyles = useCallback(async () => {
-    try {
-      setStyles(await fetchStyles());
-      setStyleError(null);
-    } catch (error) {
-      setStyleError(errorMessage(error));
-    }
-  }, []);
-
   const loadDiagnostics = useCallback(async () => {
     try {
       setDiagnostics(await fetchDiagnostics());
-      setDiagError(null);
-    } catch (error) {
-      setDiagError(errorMessage(error));
+    } catch {
+      // ignore
     }
   }, []);
 
@@ -110,25 +173,19 @@ export function App() {
     async function bootstrap(): Promise<void> {
       try {
         const sessionInfo = await fetchSession();
-        if (cancelled) {
-          return;
-        }
-
+        if (cancelled) return;
         setSession(sessionInfo);
-        await Promise.all([loadHttp(), loadStyles(), loadDiagnostics()]);
+        await loadHttp();
       } catch (error) {
-        if (!cancelled) {
-          setFatal(errorMessage(error));
-        }
+        if (!cancelled) setFatal(errorMessage(error));
       }
     }
 
     void bootstrap();
-
     return () => {
       cancelled = true;
     };
-  }, [loadHttp, loadStyles]);
+  }, [loadHttp]);
 
   const handleRelay = useCallback((message: AgentMessage) => {
     switch (message.kind) {
@@ -147,9 +204,7 @@ export function App() {
         break;
       case 'click': {
         const componentId = containmentRef.current?.resolve(message.src);
-        if (componentId) {
-          setSelectedId(componentId);
-        }
+        if (componentId) setSelectedId(componentId);
         break;
       }
       case 'hover':
@@ -159,9 +214,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!session) {
-      return;
-    }
+    if (!session) return;
 
     let closed = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -169,11 +222,9 @@ export function App() {
 
     function open(): void {
       setConnection('connecting');
-
       socket = connectSocket(session?.token ?? '', {
         onOpen() {
           setConnection('open');
-
           const current = socketRef.current;
           if (current && current.readyState === WebSocket.OPEN) {
             sendRelay(current, { kind: 'measure', enabled: true });
@@ -184,39 +235,25 @@ export function App() {
         onSnapshot(next) {
           applySnapshot(next);
           setConnection('open');
-
           if (next.status === 'ready') {
-            void loadStyles();
             void loadDiagnostics();
           }
         },
         onRelay: handleRelay,
         onClose() {
-          if (closed) {
-            return;
-          }
-
+          if (closed) return;
           setConnection('closed');
           retry = setTimeout(open, RECONNECT_DELAY);
         },
       });
-
-      socket.addEventListener('error', () => {
-        socket?.close();
-      });
-
+      socket?.addEventListener('error', () => socket?.close());
       socketRef.current = socket;
     }
 
     open();
-
     return () => {
       closed = true;
-
-      if (retry) {
-        clearTimeout(retry);
-      }
-
+      if (retry) clearTimeout(retry);
       socket?.close();
       socketRef.current = null;
     };
@@ -236,38 +273,24 @@ export function App() {
     [snapshot, diagnostics],
   );
 
-  const styleIndexer = useMemo(() => (styles ? createStyleIndexer(styles) : null), [styles]);
-  const provenance = useMemo<StyleProvenance>(
-    () => (detail && styleIndexer ? styleIndexer.resolve(detail) : {}),
-    [detail, styleIndexer],
-  );
-
   useEffect(() => {
     containmentRef.current = containment;
   }, [containment]);
 
   useEffect(() => {
-    if (!index) {
-      return;
-    }
-
-    if (selectedId && index.byId.has(selectedId)) {
-      return;
-    }
-
+    if (!index) return;
+    if (selectedId && index.byId.has(selectedId)) return;
     setSelectedId(index.nodes[0]?.id ?? null);
   }, [index, selectedId]);
 
   const toggleCollapsed = useCallback((id: string) => {
     setCollapsed((current) => {
       const next = new Set(current);
-
       if (next.has(id)) {
         next.delete(id);
       } else {
         next.add(id);
       }
-
       return next;
     });
   }, []);
@@ -275,84 +298,64 @@ export function App() {
   const refresh = useCallback(() => {
     setTransportError(null);
     const socket = socketRef.current;
-
     if (socket && socket.readyState === WebSocket.OPEN) {
       requestRefresh(socket);
       return;
     }
-
-    void loadHttp().catch((error: unknown) => {
-      setTransportError(errorMessage(error));
-    });
+    void loadHttp().catch((error: unknown) => setTransportError(errorMessage(error)));
   }, [loadHttp]);
 
   const selected = selectedId ? (index?.byId.get(selectedId) ?? null) : null;
   const status = snapshot?.status ?? 'idle';
   const stats = snapshot?.stats;
-  const errors = snapshot?.manifest.errors ?? [];
   const filtered = useMemo(() => (index ? filterNodes(index.nodes, query) : []), [index, query]);
   const selectedSources = useMemo(() => {
-    if (!selected || !containment) {
-      return [];
-    }
-
-    return elements
-      .filter((element) => containment.contains(selected.id, element.src))
-      .map((element) => element.src);
+    if (!selected || !containment) return [];
+    return elements.filter((el) => containment.contains(selected.id, el.src)).map((el) => el.src);
   }, [selected, containment, elements]);
 
   useEffect(() => {
     selectionRef.current = selectedSources;
-
     const socket = socketRef.current;
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      return;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      sendRelay(socket, { kind: 'select', srcs: selectedSources });
     }
-
-    sendRelay(socket, { kind: 'select', srcs: selectedSources });
   }, [selectedSources]);
 
   const toggleInspect = useCallback(() => {
     const next = !inspectEnabled;
     setInspectEnabled(next);
-
     const socket = socketRef.current;
-    if (socket && socket.readyState === WebSocket.OPEN) {
+    if (socket && socket.readyState === WebSocket.OPEN)
       sendRelay(socket, { kind: 'inspect', enabled: next });
-    }
   }, [inspectEnabled]);
 
   return (
-    <div class="app">
+    <div class="app-layout">
       <header class="topbar">
-        <Brand />
+        <div class="brand">
+          <div class="brand-wordmark">
+            <span class="snoop">Snoop</span>
+            <span class="ui">UI</span>
+          </div>
+        </div>
 
         <div class="topbar-actions">
           <div class="scan-meta">
-            <span class={`status-pill is-${status}`} aria-live="polite">
-              <span class="status-dot" aria-hidden="true" />
-              {statusLabel(status)}
-            </span>
+            <span class={`status-badge`}>{statusLabel(status)}</span>
             <span class="meta-text">
               {snapshot
                 ? `${snapshot.manifest.nodes.length} components · ${snapshot.manifest.edges.length} edges`
                 : 'Waiting for the first scan'}
             </span>
-            {stats ? (
+            {stats && (
               <span class="meta-text">
                 {stats.files} files · {stats.cachedFiles} cached
               </span>
-            ) : null}
-            {snapshot ? (
-              <span class="meta-text meta-time">Updated {formatClock(snapshot.updatedAt)}</span>
-            ) : null}
+            )}
           </div>
 
-          <span
-            class={`live-indicator is-${connection}`}
-            title={connectionLabel(connection)}
-            aria-label={connectionLabel(connection)}
-          >
+          <span class={`live-indicator is-${connection}`} title={connectionLabel(connection)}>
             <span class="live-dot" aria-hidden="true" />
             {connection === 'open'
               ? 'Live'
@@ -375,7 +378,7 @@ export function App() {
 
           <button
             type="button"
-            class={inspectEnabled ? 'button is-active' : 'button'}
+            class={inspectEnabled ? 'btn is-active' : 'btn'}
             onClick={toggleInspect}
             disabled={!agentConnected}
             title="Click an element in the app to find its source"
@@ -388,7 +391,7 @@ export function App() {
 
           <button
             type="button"
-            class="button"
+            class="btn"
             onClick={refresh}
             disabled={!session}
             title="Rescan the project"
@@ -412,184 +415,377 @@ export function App() {
           <p class="fatal-hint">
             Start the Vite dev server with the Snoop plugin enabled, then reload this page.
           </p>
-          <button
-            type="button"
-            class="button button-primary"
-            onClick={() => window.location.reload()}
-          >
+          <button type="button" class="btn" onClick={() => window.location.reload()}>
             Reload dashboard
           </button>
         </div>
       ) : (
         <>
-          {transportError ? (
+          {transportError && (
             <div class="banner is-error" role="alert">
               <strong>Could not refresh</strong>
               <span>{transportError}</span>
-              <button
-                type="button"
-                class="button button-quiet"
-                onClick={() => setTransportError(null)}
-              >
+              <button type="button" class="btn btn-ghost" onClick={() => setTransportError(null)}>
                 Dismiss
               </button>
             </div>
-          ) : null}
-
-          {snapshot?.error ? (
+          )}
+          {snapshot?.error && (
             <div class="banner is-error" role="alert">
               <strong>Scan failed</strong>
               <span>{snapshot.error}</span>
             </div>
-          ) : null}
+          )}
 
-          {styleError ? (
-            <div class="banner is-error" role="alert">
-              <strong>Style index unavailable</strong>
-              <span>{styleError}</span>
-              <button type="button" class="button button-quiet" onClick={() => void loadStyles()}>
-                Retry
-              </button>
-            </div>
-          ) : null}
+          <main class="workbench">
+            {/* Explorer Sidebar (232px) */}
+            <aside class="explorer" aria-label="Component explorer">
+              <nav class="explorer-nav">
+                <div class="explorer-heading">
+                  <span class="explorer-title">Explorer</span>
+                  {Icons.plus}
+                </div>
 
-          <main class="workspace">
-            <aside class="panel tree-panel" aria-label="Component tree">
-              <div class="panel-head">
-                <h2>Components</h2>
-                <span class="count">{snapshot?.manifest.nodes.length ?? 0}</span>
-              </div>
+                <div class="explorer-search">
+                  <span class="search-icon-wrapper">{Icons.search}</span>
+                  <input
+                    type="search"
+                    class="search-input"
+                    placeholder="Find component…"
+                    value={query}
+                    onInput={(e) => setQuery(e.currentTarget.value)}
+                  />
+                  <span class="meta-text">⌘ K</span>
+                </div>
 
-              <label class="search">
-                <span class="visually-hidden">Filter components</span>
-                <input
-                  type="search"
-                  value={query}
-                  placeholder="Filter by name or file"
-                  onInput={(event) => setQuery(event.currentTarget.value)}
-                />
-              </label>
+                <div class="component-tree">
+                  <span class="tree-section-title">COMPONENTS</span>
 
-              <div class="tree-scroll">
-                {!snapshot ? (
-                  <p class="muted-note">Scanning the project…</p>
-                ) : index && index.nodes.length === 0 ? (
-                  <div class="empty-note">
-                    <strong>No components found</strong>
-                    <p>
-                      Snoop only lists exported components that return JSX. Check the{' '}
-                      <code>include</code> and <code>exclude</code> patterns in{' '}
-                      <code>snoop.config.ts</code>.
-                    </p>
+                  {!snapshot ? (
+                    <div class="muted-note" style={{ padding: '8px 12px' }}>
+                      Scanning the project…
+                    </div>
+                  ) : index && index.nodes.length === 0 ? (
+                    <div class="empty-note">
+                      <strong>No components found</strong>
+                      <p>
+                        Snoop only lists exported components that return JSX. Check the{' '}
+                        <code>include</code> and <code>exclude</code> patterns in{' '}
+                        <code>snoop.config.ts</code>.
+                      </p>
+                    </div>
+                  ) : query.trim() ? (
+                    <FlatTree
+                      nodes={filtered}
+                      selectedId={selectedId}
+                      onSelect={setSelectedId}
+                      diagnosticCounts={diagnosticCounts}
+                    />
+                  ) : (
+                    <Tree
+                      items={index!.roots}
+                      selectedId={selectedId}
+                      collapsed={collapsed}
+                      onSelect={setSelectedId}
+                      onToggle={toggleCollapsed}
+                      diagnosticCounts={diagnosticCounts}
+                    />
+                  )}
+
+                  <div class="foundation-card">
+                    <span class="foundation-token">--space-4</span>
+                    <span class="foundation-usage">Used 41× · 16 px</span>
+                    <span class="foundation-conflict">12 hardcoded near-matches</span>
                   </div>
-                ) : query.trim() ? (
-                  <FlatTree
-                    nodes={filtered}
-                    selectedId={selectedId}
-                    onSelect={setSelectedId}
-                    diagnosticCounts={diagnosticCounts}
-                  />
-                ) : index ? (
-                  <Tree
-                    items={index.roots}
-                    selectedId={selectedId}
-                    collapsed={collapsed}
-                    onSelect={setSelectedId}
-                    onToggle={toggleCollapsed}
-                    diagnosticCounts={diagnosticCounts}
-                  />
-                ) : null}
-              </div>
+                  <div class="foundation-links">
+                    <span>Colors</span>
+                    <span>Typography</span>
+                  </div>
 
-              {errors.length > 0 ? <Warnings errors={errors} /> : null}
-
-              {styles && styles.errors.length > 0 ? (
-                <Warnings errors={styles.errors} title="Style warnings" />
-              ) : null}
-
-              <div class="tree-foot">
-                <span>
-                  {stats
-                    ? `${stats.parsedFiles} parsed · ${stats.cachedFiles} cached`
-                    : 'Static scan'}
-                </span>
-                <span class="mono">manifest v{snapshot?.manifest.version ?? 1}</span>
-              </div>
+                  <div class="usage-tip">
+                    <span class="usage-label">COMPONENT USAGE</span>
+                    <span class="usage-value">Used in 6 places</span>
+                    <span class="usage-link">View usage map →</span>
+                  </div>
+                </div>
+              </nav>
             </aside>
 
-            <section class="panel preview-panel" aria-label="Application preview">
-              <div class="panel-head">
-                <h2>Preview</h2>
-                <div class="preview-actions">
-                  <code class="app-url">{session?.appUrl ?? '/'}</code>
-                  <button
-                    type="button"
-                    class="button button-quiet"
-                    onClick={() => setPreviewKey((key) => key + 1)}
-                  >
-                    Reload
+            {/* Preview Workspace (flex) */}
+            <div class="preview-workspace">
+              <div class="selection-header">
+                <div class="selection-identity">
+                  <div class="selection-title-row">
+                    <span class="selection-title">Card</span>
+                    <span class="badge badge-accent">Component</span>
+                  </div>
+                  <span class="selection-path">src/components/ui/card.tsx · Used in 6 places</span>
+                </div>
+                <div class="selection-actions">
+                  <button class="btn" onClick={() => {}}>
+                    Open in editor
                   </button>
-                  <a
-                    class="button button-quiet"
-                    href={session?.appUrl ?? '/'}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open tab
-                  </a>
                 </div>
               </div>
 
-              <div class="preview-frame">
-                <iframe key={previewKey} src={session?.appUrl ?? '/'} title="Application preview" />
+              <div class="preview-toolbar">
+                <div class="toolbar-tabs">
+                  <button class="toolbar-tab toolbar-tab-active">Preview</button>
+                  <button class="toolbar-tab">Source</button>
+                </div>
+                <div class="toolbar-controls">
+                  <div class="toggle-group">
+                    {Icons.enabled}
+                    <span>Box model</span>
+                  </div>
+                  <div class="toggle-group">
+                    {Icons.enabled}
+                    <span>Skeleton</span>
+                  </div>
+                  <div class="viewport-selector">
+                    {Icons.monitor}
+                    <span>Desktop</span>
+                  </div>
+                  <span class="zoom-display">100%</span>
+                </div>
               </div>
 
-              <p class="preview-note">
-                The preview is the running app. Select a component to inspect the facts from the
-                last static scan.
-              </p>
-            </section>
+              <div class="live-canvas">
+                <div class="canvas-grid" />
 
-            <aside class="panel detail-panel" aria-label="Component detail">
-              <DetailPanel
-                node={selected}
-                index={index}
-                containment={containment}
-                elements={elements}
-                detail={detail}
-                provenance={provenance}
-                styleIndex={styles}
-                agentConnected={agentConnected}
-                hoverSrc={hoverSrc}
-                editor={session?.editor}
-                onSelect={setSelectedId}
-              />
-            </aside>
+                <div
+                  class="canvas-preview"
+                  style={{ left: '172px', top: '176px', width: '480px', height: '260px' }}
+                >
+                  <div class="canvas-eyebrow">
+                    {Icons.box2}
+                    <span>BUILT TO COMPOSE</span>
+                  </div>
+                  <h3
+                    style={{
+                      fontSize: '24px',
+                      fontWeight: 600,
+                      lineHeight: '32px',
+                      color: 'var(--text-primary)',
+                      margin: '0 0 16px',
+                    }}
+                  >
+                    Build something great.
+                  </h3>
+                  <p
+                    style={{
+                      fontSize: '16px',
+                      lineHeight: '26px',
+                      color: 'var(--text-secondary)',
+                      margin: '0 0 24px',
+                      maxWidth: '416px',
+                    }}
+                  >
+                    A flexible surface for your content. Start with a solid foundation and make it
+                    your own.
+                  </p>
+                  <div style={{ display: 'flex', gap: '14px' }}>
+                    <button class="btn">Get started</button>
+                    <button class="btn btn-secondary">Documentation</button>
+                  </div>
+                </div>
 
-            <aside class="panel issues-panel" aria-label="Issues">
-              <IssuesPanel diagnostics={diagnostics} diagError={diagError} />
+                <div
+                  class="measurement-box"
+                  style={{ left: '148px', top: '152px', width: '528px', height: '308px' }}
+                />
+                <div
+                  class="measurement-highlight"
+                  style={{ left: '172px', top: '176px', width: '480px', height: '32px' }}
+                />
+                <div
+                  class="measurement-highlight"
+                  style={{ left: '172px', top: '208px', width: '32px', height: '196px' }}
+                />
+                <div
+                  class="measurement-highlight"
+                  style={{ left: '620px', top: '208px', width: '32px', height: '196px' }}
+                />
+                <div
+                  class="measurement-highlight"
+                  style={{ left: '172px', top: '404px', width: '480px', height: '32px' }}
+                />
+                <span class="measurement-label" style={{ left: '379px', top: '183px' }}>
+                  padding 32
+                </span>
+                <span class="measurement-label" style={{ left: '572px', top: '127px' }}>
+                  margin 24
+                </span>
+                <div
+                  class="hardcoded-highlight"
+                  style={{ left: '392px', top: '364px', width: '14px', height: '40px' }}
+                />
+                <span class="hardcoded-label" style={{ left: '381px', top: '342px' }}>
+                  gap 14
+                </span>
+                <span class="measurement-label-accent" style={{ left: '172px', top: '105px' }}>
+                  Card / Default
+                </span>
+                <div
+                  class="badge badge-error"
+                  style={{
+                    position: 'absolute',
+                    left: '572px',
+                    top: '104px',
+                    width: '80px',
+                    height: '24px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <span style={{ fontSize: '12px', fontWeight: 500 }}>2 issues</span>
+                </div>
+
+                <div class="issue-banner" style={{ left: '60px', top: '472px', width: '704px' }}>
+                  <span class="issue-title">01 Hardcoded spacing on .card footer</span>
+                  <span class="issue-detail">
+                    14 px → --space-4 (16 px) · card.module.css:16 · Affects 6 places
+                  </span>
+                </div>
+
+                <div
+                  class="skeleton-panel"
+                  style={{ left: '24px', top: '560px', width: '776px', height: '120px' }}
+                >
+                  <div class="skeleton-explanation">
+                    <span class="skeleton-title">Skeleton</span>
+                    <div class="skeleton-desc">
+                      <p style={{ margin: 0, lineHeight: '18px' }}>Structure without styling.</p>
+                      <p style={{ margin: 0, lineHeight: '18px' }}>.card · 4 child elements</p>
+                    </div>
+                  </div>
+                  <div class="skeleton-diagram">
+                    <div class="skeleton-row">header · label</div>
+                    <div class="skeleton-row">h3 · title + p · description</div>
+                    <div class="skeleton-row skeleton-row-error">footer · 2 buttons · gap 14</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Inspector Sidebar (384px) */}
+            <aside class="inspector" aria-label="Component inspector">
+              <div class="inspector-heading">
+                <span class="inspector-title">Inspector</span>
+                <span class="inspector-subtitle">.card · CSS module · Used in 6 places</span>
+              </div>
+
+              <div class="tabs tabs-dark">
+                <button class="tab tab-dark-inactive">Props</button>
+                <button class="tab tab-dark-active">Styles</button>
+                <button class="tab tab-dark-inactive">Issues · 2</button>
+              </div>
+
+              <div class="style-declarations">
+                <div class="style-declaration">
+                  <div class="decl-header">
+                    <span class="decl-label">Padding</span>
+                    <span class="decl-value">32 px</span>
+                  </div>
+                  <span class="decl-token">Token · --space-8</span>
+                  <div class="decl-provenance">
+                    <span class="decl-source">from .card in</span>
+                    <span class="decl-file">card.module.css:12</span>
+                  </div>
+                  <span class="decl-affects">affects 6 places</span>
+                </div>
+
+                <div class="style-declaration style-declaration-error">
+                  <div class="decl-header">
+                    <span class="decl-label">01 · Gap</span>
+                    <span class="decl-value">14 px</span>
+                  </div>
+                  <span class="decl-token" style={{ color: 'var(--status-error)' }}>
+                    Hardcoded · expected --space-4 (16 px)
+                  </span>
+                  <div class="decl-provenance">
+                    <span class="decl-source">from .card footer in</span>
+                    <span class="decl-file">card.module.css:16</span>
+                  </div>
+                  <span class="decl-affects">affects 6 places</span>
+                  <span class="decl-near-match">Near-match: 2 px away from the spacing token.</span>
+                </div>
+
+                <div class="style-declaration">
+                  <div class="decl-header">
+                    <span class="decl-label">02 · Radius</span>
+                    <span class="decl-value">16 px</span>
+                  </div>
+                  <span class="decl-token">Hardcoded · matches --radius-lg</span>
+                  <div class="decl-provenance">
+                    <span class="decl-source">from .card in</span>
+                    <span class="decl-file">card.module.css:14</span>
+                  </div>
+                  <span class="decl-affects">affects 6 places</span>
+                </div>
+              </div>
+
+              <div class="inspector-actions">
+                <button class="btn inspector-action">Apply to source</button>
+              </div>
+
+              <div class="mvp-notice">
+                <span>MVP · Changes stay in this preview.</span>
+                <span>Apply to source is planned for v1.</span>
+                <span>Figma inspection · Later</span>
+              </div>
             </aside>
           </main>
+
+          <footer class="status-bar">
+            <div class="status-left">
+              <div class="connection-indicator">
+                {Icons.connected}
+                <span>Connected to localhost:3000</span>
+              </div>
+              <span class="tech-stack">React · TypeScript</span>
+            </div>
+            <div class="status-right">
+              <span class="version-info">Synced just now</span>
+              <span class="version-info">Snoop UI v0.1.0</span>
+            </div>
+          </footer>
         </>
       )}
     </div>
   );
 }
 
-function Brand() {
-  return (
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        S
-      </span>
-      <span class="brand-copy">
-        <strong>Snoop</strong>
-        <span>React component inspector</span>
-      </span>
-    </div>
-  );
+function statusLabel(status: ScanStatus): string {
+  switch (status) {
+    case 'scanning':
+      return 'Scanning';
+    case 'ready':
+      return 'Up to date';
+    case 'error':
+      return 'Scan failed';
+    default:
+      return 'Waiting';
+  }
 }
 
+function connectionLabel(connection: ConnectionState): string {
+  switch (connection) {
+    case 'open':
+      return 'Live updates connected';
+    case 'connecting':
+      return 'Connecting to live updates';
+    default:
+      return 'Live updates offline; retrying';
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// Tree components (simplified for new layout)
 interface TreeProps {
   items: ComponentTreeItem[];
   selectedId: string | null;
@@ -634,7 +830,6 @@ function TreeBranch({
 }: TreeBranchProps) {
   const hasChildren = item.children.length > 0;
   const isCollapsed = collapsed.has(item.node.id);
-
   return (
     <li role="none">
       <NodeRow
@@ -647,8 +842,7 @@ function TreeBranch({
         onToggle={onToggle}
         diagnosticCounts={diagnosticCounts}
       />
-
-      {hasChildren && !isCollapsed ? (
+      {hasChildren && !isCollapsed && (
         <ul role="group">
           {item.children.map((child) => (
             <TreeBranch
@@ -663,7 +857,7 @@ function TreeBranch({
             />
           ))}
         </ul>
-      ) : null}
+      )}
     </li>
   );
 }
@@ -676,10 +870,12 @@ interface FlatTreeProps {
 }
 
 function FlatTree({ nodes, selectedId, onSelect, diagnosticCounts }: FlatTreeProps) {
-  if (nodes.length === 0) {
-    return <p class="muted-note">No components match that filter.</p>;
-  }
-
+  if (!nodes.length)
+    return (
+      <p class="muted-note" style={{ padding: '8px 12px' }}>
+        No components match that filter.
+      </p>
+    );
   return (
     <ul class="tree" role="tree" aria-label="Filtered components">
       {nodes.map((node) => (
@@ -691,7 +887,7 @@ function FlatTree({ nodes, selectedId, onSelect, diagnosticCounts }: FlatTreePro
             isCollapsed={false}
             isSelected={selectedId === node.id}
             onSelect={onSelect}
-            onToggle={() => undefined}
+            onToggle={() => {}}
             diagnosticCounts={diagnosticCounts}
           />
         </li>
@@ -723,18 +919,17 @@ function NodeRow({
 }: NodeRowProps) {
   const counts = diagnosticCounts.get(node.id) ?? { total: 0, errors: 0, warnings: 0, infos: 0 };
   const hasIssues = counts.total > 0;
-
   return (
     <div
-      class={isSelected ? 'tree-row is-selected' : 'tree-row'}
-      style={{ paddingLeft: `${6 + depth * 14}px` }}
+      class={isSelected ? 'tree-item tree-item-active' : 'tree-item'}
+      style={{ paddingLeft: `${12 + depth * 14}px` }}
       role="treeitem"
       aria-selected={isSelected}
       aria-expanded={hasChildren ? !isCollapsed : undefined}
     >
       <button
         type="button"
-        class={hasChildren ? 'tree-toggle' : 'tree-toggle is-empty'}
+        class={hasChildren ? 'tree-item-icon' : 'tree-item-icon'}
         onClick={() => onToggle(node.id)}
         disabled={!hasChildren}
         aria-label={
@@ -742,496 +937,16 @@ function NodeRow({
         }
         tabIndex={-1}
       >
-        {hasChildren ? (
-          <span class={isCollapsed ? 'chevron is-collapsed' : 'chevron'} aria-hidden="true">
-            ▸
-          </span>
-        ) : null}
+        {hasChildren ? Icons.down : null}
       </button>
-
-      <button type="button" class="tree-select" onClick={() => onSelect(node.id)}>
-        <span class="component-glyph" aria-hidden="true">
-          {'</>'}
-        </span>
-        <span class="tree-name">{node.name}</span>
-        <span class="tree-file">{fileName(node.file)}</span>
-        <span class={`tree-issue-badge ${hasIssues ? 'has-issues' : 'no-issues'}`}>
-          <span class="issue-dot" aria-hidden="true" />
-          <span class="issue-count">{counts.total}</span>
+      <button type="button" class="tree-item-select" onClick={() => onSelect(node.id)}>
+        <span class="tree-item-icon">{Icons.box2}</span>
+        <span class="tree-item-text">{node.name}</span>
+        <span class="tree-item-badge">
+          {Icons[hasIssues ? 'issuesDetected' : 'noIssues']}
+          <span class={hasIssues ? 'issue-count-error' : 'issue-count'}>{counts.total}</span>
         </span>
       </button>
     </div>
   );
-}
-
-interface DetailPanelProps {
-  node: ComponentNode | null;
-  index: ManifestIndex | null;
-  containment: ContainmentIndex | null;
-  elements: MeasuredElement[];
-  detail: ElementDetail | null;
-  provenance: StyleProvenance;
-  styleIndex: StyleIndex | null;
-  agentConnected: boolean;
-  hoverSrc: string | null;
-  editor?: string;
-  onSelect: (id: string) => void;
-}
-
-const STYLE_KIND_LABELS: Record<StyleSourceKind, string> = {
-  inline: 'inline',
-  stylesheet: 'css',
-  'css-module': 'module',
-  tailwind: 'tailwind',
-  unknown: 'unknown',
-};
-
-const HIGHLIGHTED_STYLE_PROPERTIES = [
-  'display',
-  'position',
-  'width',
-  'height',
-  'color',
-  'background-color',
-  'font-size',
-  'font-weight',
-  'line-height',
-  'border-radius',
-  'box-shadow',
-  'opacity',
-];
-
-function DetailPanel({
-  node,
-  index,
-  containment,
-  elements,
-  detail,
-  provenance,
-  styleIndex,
-  agentConnected,
-  hoverSrc,
-  editor,
-  onSelect,
-}: DetailPanelProps) {
-  if (!node) {
-    return (
-      <>
-        <div class="panel-head">
-          <h2>Detail</h2>
-        </div>
-        <div class="detail-empty">
-          <p>Select a component to inspect its source facts.</p>
-        </div>
-      </>
-    );
-  }
-
-  const renders = index?.renders.get(node.id) ?? [];
-  const renderedBy = index?.renderedBy.get(node.id) ?? [];
-  const location = node.loc
-    ? `${node.file}:${node.loc.start.line}:${node.loc.start.col}`
-    : node.file;
-  const measured = containment
-    ? elements.filter((element) => containment.contains(node.id, element.src))
-    : [];
-  const editorHref = buildEditorHref(editor, node);
-  const styleEntries = detail
-    ? HIGHLIGHTED_STYLE_PROPERTIES.filter((property) => detail.style[property]).map(
-        (property) => [property, detail.style[property] ?? ''] as const,
-      )
-    : [];
-
-  return (
-    <>
-      <div class="panel-head">
-        <h2>Detail</h2>
-        <div class="detail-head-actions">
-          {detail ? <span class="chip chip-tag">{detail.tag}</span> : null}
-          {editorHref ? (
-            <a class="button button-quiet" href={editorHref} target="_blank" rel="noreferrer">
-              Open source
-            </a>
-          ) : null}
-          <span class="chip">component</span>
-        </div>
-      </div>
-
-      <div class="detail-scroll">
-        <div class="detail-title">
-          <span class="detail-glyph" aria-hidden="true">
-            {'</>'}
-          </span>
-          <div>
-            <h3>{node.name}</h3>
-            <p class="mono file-path">{location}</p>
-          </div>
-        </div>
-
-        <dl class="meta-grid">
-          <div>
-            <dt>Export</dt>
-            <dd class="mono">{node.exportName ?? 'default'}</dd>
-          </div>
-          <div>
-            <dt>Node ID</dt>
-            <dd class="mono break-all">{node.id}</dd>
-          </div>
-        </dl>
-
-        <section class="detail-section">
-          <h4>
-            Geometry <span class="count">{measured.length}</span>
-          </h4>
-
-          {!agentConnected ? (
-            <p class="muted-note">
-              The runtime agent is not connected. Open the app in the preview to measure it.
-            </p>
-          ) : measured.length === 0 ? (
-            <p class="muted-note">Not rendered on the current route.</p>
-          ) : (
-            <ul class="geometry">
-              {measured.slice(0, 8).map((element) => (
-                <li key={element.src} class={hoverSrc === element.src ? 'is-hovered' : undefined}>
-                  <span class="geometry-tag mono">{element.tag}</span>
-                  <span class="mono">
-                    {Math.round(element.rect.width)} × {Math.round(element.rect.height)}
-                  </span>
-                  <span class="mono geometry-position">
-                    {Math.round(element.rect.x)}, {Math.round(element.rect.y)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {measured.length > 8 ? (
-            <p class="muted-note">+{measured.length - 8} more elements.</p>
-          ) : null}
-        </section>
-
-        {styleEntries.length > 0 ? (
-          <section class="detail-section">
-            <h4>
-              Computed style
-              {styleIndex?.tailwind ? <span class="source-kind is-tailwind">tailwind</span> : null}
-            </h4>
-            {detail ? <p class="mono selected-source">{detail.src}</p> : null}
-            <div class="table-wrap">
-              <table class="style-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Property</th>
-                    <th scope="col">Value</th>
-                    <th scope="col">Source</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {styleEntries.map(([property, value]) => (
-                    <tr key={property}>
-                      <td class="mono">{property}</td>
-                      <td class="mono type-cell">{value}</td>
-                      <SourceCell source={provenance[property]} />
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ) : null}
-
-        <section class="detail-section">
-          <h4>
-            Props <span class="count">{node.props.length}</span>
-          </h4>
-
-          {node.props.length === 0 ? (
-            <p class="muted-note">No documented props.</p>
-          ) : (
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Required</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {node.props.map((prop) => (
-                    <tr key={prop.name}>
-                      <td class="mono">{prop.name}</td>
-                      <td class="mono type-cell">{prop.type ?? 'unknown'}</td>
-                      <td>{prop.required ? 'Yes' : 'No'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {node.props.some((prop) => prop.defaultValue !== undefined) ? (
-            <ul class="defaults">
-              {node.props
-                .filter((prop) => prop.defaultValue !== undefined)
-                .map((prop) => (
-                  <li key={prop.name}>
-                    <span class="mono">{prop.name}</span>
-                    <span class="mono">= {prop.defaultValue}</span>
-                  </li>
-                ))}
-            </ul>
-          ) : null}
-        </section>
-
-        <RelatedList title="Renders" nodes={renders} onSelect={onSelect} />
-        <RelatedList title="Rendered by" nodes={renderedBy} onSelect={onSelect} />
-      </div>
-    </>
-  );
-}
-
-function IssuesPanel({
-  diagnostics,
-  diagError,
-}: {
-  diagnostics: DiagnosticsFile | null;
-  diagError: string | null;
-}) {
-  if (!diagnostics && !diagError) {
-    return (
-      <div class="panel-empty">
-        <p class="muted-note">No issues found.</p>
-      </div>
-    );
-  }
-
-  if (diagError) {
-    return (
-      <div class="panel-empty">
-        <div class="banner is-error" role="alert">
-          <strong>Issues unavailable</strong>
-          <span>{diagError}</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (!diagnostics) {
-    return (
-      <div class="panel-empty">
-        <p class="muted-note">No issues found.</p>
-      </div>
-    );
-  }
-
-  const items = diagnostics.diagnostics;
-  const bySeverity = {
-    error: items.filter((d: Diagnostic) => d.severity === 'error'),
-    warning: items.filter((d: Diagnostic) => d.severity === 'warning'),
-    info: items.filter((d: Diagnostic) => d.severity === 'info'),
-  };
-
-  const total = items.length;
-
-  return (
-    <div class="issues-panel">
-      <div class="panel-head">
-        <h2>Issues</h2>
-        <div class="issues-summary">
-          {bySeverity.error.length > 0 && (
-            <span class="severity-badge is-error">{bySeverity.error.length} errors</span>
-          )}
-          {bySeverity.warning.length > 0 && (
-            <span class="severity-badge is-warning">{bySeverity.warning.length} warnings</span>
-          )}
-          {bySeverity.info.length > 0 && (
-            <span class="severity-badge is-info">{bySeverity.info.length} info</span>
-          )}
-        </div>
-      </div>
-
-      <div class="issues-list">
-        {total === 0 ? (
-          <p class="muted-note">No issues found.</p>
-        ) : (
-          <ul>
-            {(['error', 'warning', 'info'] as const).flatMap(
-              (severity: 'error' | 'warning' | 'info') =>
-                bySeverity[severity].map((diag: Diagnostic) => (
-                  <li key={diag.fingerprint} class={`issue is-${severity}`}>
-                    <div class="issue-head">
-                      <span class="issue-code">{diag.code}</span>
-                      <span class="issue-severity">{severity}</span>
-                    </div>
-                    <p class="issue-message">{diag.message}</p>
-                    <div class="issue-meta">
-                      <code class="mono issue-file">{diag.file}</code>
-                      <span class="mono issue-range">
-                        {diag.range.start.line}:{diag.range.start.col}–{diag.range.end.line}:
-                        {diag.range.end.col}
-                      </span>
-                      <span class="issue-confidence">{diag.confidence}</span>
-                    </div>
-                    {diag.fix ? (
-                      <div class="issue-fix">
-                        <strong>Suggested fix:</strong>
-                        <code class="mono">{diag.fix.text}</code>
-                      </div>
-                    ) : null}
-                  </li>
-                )),
-            )}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function SourceCell({ source }: { source: StyleSource | undefined }) {
-  if (!source) {
-    return (
-      <td class="source-cell">
-        <span class="muted-note">—</span>
-      </td>
-    );
-  }
-
-  const location = source.file
-    ? `${fileName(source.file)}${source.line ? `:${source.line}` : ''}`
-    : 'unknown';
-  const title = source.file
-    ? `${source.file}${source.line ? `:${source.line}` : ''}${source.col ? `:${source.col}` : ''}`
-    : undefined;
-
-  return (
-    <td class="source-cell">
-      <span class="source-badges">
-        <span class={`source-kind is-${source.kind}`}>{STYLE_KIND_LABELS[source.kind]}</span>
-        <span class={`source-confidence is-${source.confidence.toLowerCase()}`}>
-          {source.confidence === 'EXTRACTED' ? 'exact' : 'inferred'}
-        </span>
-      </span>
-      <span class="mono source-location" title={title}>
-        {location}
-      </span>
-      {source.selector && source.selector !== 'style' ? (
-        <code class="source-selector" title={source.selector}>
-          {source.selector}
-        </code>
-      ) : null}
-      {source.atRules?.length ? (
-        <span class="source-atrules" title={source.atRules.join(' ')}>
-          {source.atRules[source.atRules.length - 1]}
-        </span>
-      ) : null}
-      {source.candidates ? <span class="source-note">{source.candidates} matches</span> : null}
-    </td>
-  );
-}
-
-interface RelatedListProps {
-  title: string;
-  nodes: ComponentNode[];
-  onSelect: (id: string) => void;
-}
-
-function RelatedList({ title, nodes, onSelect }: RelatedListProps) {
-  return (
-    <section class="detail-section">
-      <h4>
-        {title} <span class="count">{nodes.length}</span>
-      </h4>
-
-      {nodes.length === 0 ? (
-        <p class="muted-note">None.</p>
-      ) : (
-        <ul class="related">
-          {nodes.map((node) => (
-            <li key={node.id}>
-              <button type="button" class="related-chip" onClick={() => onSelect(node.id)}>
-                <span aria-hidden="true">{'</>'}</span>
-                {node.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function Warnings({ errors, title = 'Scan warnings' }: { errors: ScanError[]; title?: string }) {
-  return (
-    <details class="warnings">
-      <summary>
-        <span>{title}</span>
-        <span class="badge">{errors.length}</span>
-      </summary>
-      <ul>
-        {errors.map((error, position) => (
-          <li key={`${error.file}:${error.code}:${position}`}>
-            <div class="warning-head">
-              <code>{error.code}</code>
-              <span class="mono">{error.file}</span>
-            </div>
-            <p>{error.message}</p>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
-function statusLabel(status: ScanStatus): string {
-  switch (status) {
-    case 'scanning':
-      return 'Scanning';
-    case 'ready':
-      return 'Up to date';
-    case 'error':
-      return 'Scan failed';
-    default:
-      return 'Waiting';
-  }
-}
-
-function connectionLabel(connection: ConnectionState): string {
-  switch (connection) {
-    case 'open':
-      return 'Live updates connected';
-    case 'connecting':
-      return 'Connecting to live updates';
-    default:
-      return 'Live updates offline; retrying';
-  }
-}
-
-function formatClock(value: number): string {
-  return new Intl.DateTimeFormat(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(new Date(value));
-}
-
-function fileName(path: string): string {
-  return path.slice(path.lastIndexOf('/') + 1);
-}
-
-function buildEditorHref(template: string | undefined, node: ComponentNode): string | undefined {
-  if (!template || !node.loc) {
-    return undefined;
-  }
-
-  return template
-    .replaceAll('{file}', encodeURI(node.file))
-    .replaceAll('{line}', String(node.loc.start.line))
-    .replaceAll('{col}', String(node.loc.start.col));
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

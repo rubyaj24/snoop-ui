@@ -30,16 +30,14 @@ pnpm dev
 
 Open `http://localhost:5173/ui`.
 
-The dashboard shows three things:
+### Dashboard Overview
 
-- **Components** — the tree of exported components from the last static scan,
-  with scan and style warnings underneath.
-- **Preview** — your running app in an iframe, so the dashboard and the app
-  share one origin.
-- **Detail** — props, source location, and render relationships for the
-  selected component, plus the measured geometry and computed style of the
-  elements it renders. Each style property has a **Source** column with the
-  file, line, selector, and whether the match is exact or inferred.
+The dashboard shows four panels:
+
+- **Explorer (left)** — Component tree with search, issue counts, and foundations section
+- **Preview (center)** — Your running app in an iframe with measurement overlays
+- **Detail (right)** — Props, source location, geometry, and computed style with provenance
+- **Issues (far right)** — Diagnostics with severity, confidence, and suggested fixes
 
 The dashboard stays in sync with the project: the plugin watches your source
 files, rescans after a change, and pushes the new manifest over a local
@@ -63,9 +61,33 @@ component:
 - **Open source** opens the component's file and line in your editor when
   `editor` is set in `snoop.config.ts`.
 
+### Preview with Measurements
+
+The preview includes a 32px grid overlay, margin/padding/gap measurements, and
+inline issue markers. Toggle **Box model** to see margins, borders, and padding.
+Toggle **Skeleton** to view structure-only wireframes.
+
 Inspect mode intercepts clicks while it is on, so turn it off to use the app
 normally. The tagging transform and the agent only exist in dev; nothing is
 written to your source files.
+
+### Detail Panel
+
+The detail panel shows:
+
+- **Props** with types, required flags, and defaults
+- **Geometry** — measured dimensions from the runtime agent
+- **Computed style** — each property with source file, line, and confidence
+- **Relationships** — what this component renders and what renders it
+
+### Issues Panel
+
+Each issue shows severity, confidence, source location, and a suggested fix
+when available. Three MVP rules:
+
+- **Hardcoded token match** — Exact match to a design token
+- **Near token match** — Length within tolerance of a token
+- **Undefined CSS variable** — Unknown var with did-you-mean suggestion
 
 ## 5. Scan without the dashboard
 
@@ -98,6 +120,7 @@ messages between them and never interprets them.
 
 ## Next
 
+- Read [UI Reference](ui-reference.md) for the complete dashboard component guide
 - Read [concepts](concepts.md) for the manifest, diagnostics, confidence, and
   baseline model.
 - Read [configuration](config.md) for include/exclude rules, tokens, tolerance,

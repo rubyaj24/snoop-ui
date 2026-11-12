@@ -8,12 +8,25 @@ Start with the [quickstart](quickstart.md) once the package is installable.
 ## Guides
 
 - [Quickstart](quickstart.md)
+- [UI Reference](ui-reference.md)
 - [Concepts](concepts.md)
 - [CLI reference](cli.md)
 - [Configuration](config.md)
 - [Schema reference](schema.md)
 - [Troubleshooting](troubleshooting.md)
 - [Security and privacy](security.md)
+
+## Screenshots
+
+### Dashboard Overview
+
+### Explorer Panel
+
+### Preview with Measurements
+
+### Detail Panel with Style Provenance
+
+### Issues Panel
 
 ## Styling
 
