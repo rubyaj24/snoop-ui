@@ -6,6 +6,7 @@ import {
   createSnoopWebSocket,
   emptyManifest,
   emptyStyleIndex,
+  emptyDiagnostics,
   type ScanService,
   type ScanSnapshot,
   type SnoopWebSocketBridge,
@@ -24,6 +25,7 @@ function createFakeService(): FakeService {
   let snapshot: ScanSnapshot = {
     status: 'ready',
     manifest: emptyManifest(),
+    diagnostics: emptyDiagnostics(),
     updatedAt: 1,
   };
   const listeners = new Set<(value: ScanSnapshot) => void>();
@@ -32,6 +34,7 @@ function createFakeService(): FakeService {
     token: 'bridge-token',
     getSnapshot: () => snapshot,
     getStyles: () => emptyStyleIndex(),
+    getDiagnostics: () => emptyDiagnostics(),
     refresh: async () => snapshot,
     subscribe(listener) {
       listeners.add(listener);
@@ -178,6 +181,7 @@ describe('createSnoopWebSocket', () => {
           },
         ],
       },
+      diagnostics: emptyDiagnostics(),
       updatedAt: 42,
     });
     const { base, url } = await startBridge(service);
@@ -205,6 +209,7 @@ describe('createSnoopWebSocket', () => {
     service.push({
       status: 'scanning',
       manifest: emptyManifest(),
+      diagnostics: emptyDiagnostics(),
       updatedAt: 99,
     });
 

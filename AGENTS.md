@@ -18,11 +18,11 @@ conflict, stop and raise the conflict instead of silently choosing one.
 ## 2. Current status
 
 The repository is greenfield. `handbook.md` and this file are the starting point.
-The current milestone is **M5: rules, diagnostics, baseline** — M0 foundations,
+The current milestone is **M6: docs, hardening, release dry run** — M0 foundations,
 M1 scanner/CLI/demo fixtures, M2 Vite plugin, `/ui` shell, manifest API, and
 WebSocket bridge, M3 tagging, runtime measurement, overlay, and click-to-source,
-and M4 style resolver and provenance are complete. Rules and diagnostics start
-now; do not begin M6 hardening early.
+M4 style resolver and provenance, and M5 rules, diagnostics, and baseline are
+complete. M6 is the final MVP milestone; keep changes minimal and reviewable.
 
 Current milestone plan:
 
@@ -34,7 +34,7 @@ Current milestone plan:
 - M5: rules, diagnostics, baseline
 - M6: docs, hardening, release dry run
 
-M0–M4 is the usable alpha checkpoint. M0–M6 is the MVP.
+M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP.
 
 ## 3. Non-negotiable principles
 
@@ -357,6 +357,10 @@ Every release must keep these green:
 | 2026-11-13 | CSS Modules class maps come from Vite `transformRequest` | Uses the exact transform the app runs instead of reimplementing Vite's class naming |
 | 2026-11-13 | Scanner cache bumped to `.snoop/cache/scanner.v2.json` | File analysis now records inline `style` prop ranges; v1 entries lack them |
 | 2026-11-13 | Initial style scan deferred until the Vite `listening` event | CSS Module `transformRequest` needs a listening dev server; avoids racing plugin setup |
+| 2026-11-14 | Three MVP rules: hardcoded match, near match (lengths), undefined var | Small, deterministic rule set with severity, confidence, and optional fixes; no rule depends on another |
+| 2026-11-14 | Diagnostics schema with severity, confidence, fingerprint | Mirrors LSP diagnostics; baseline excludes line numbers for stability |
+| 2026-11-14 | Issues panel in dashboard with severity badges and fix preview | Read-only MVP; write-back is v1 |
+| 2026-11-14 | Rules configurable in `snoop.config.ts` with `off`/`info`/`warning`/`error` | Per-rule severity control without a full rule API |
 
 ## 15. How to use this file
 
