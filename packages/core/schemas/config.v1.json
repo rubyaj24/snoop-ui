@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "include": {
+      "default": ["src/**/*.{jsx,tsx}"],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "exclude": {
+      "default": [
+        "**/node_modules/**",
+        "**/dist/**",
+        "**/build/**",
+        "**/*.test.{js,jsx,ts,tsx}",
+        "**/*.spec.{js,jsx,ts,tsx}",
+        "**/*.stories.{js,jsx,ts,tsx}"
+      ],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tokens": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "providers": {
+      "type": "string"
+    },
+    "tolerance": {
+      "default": {
+        "px": 1
+      },
+      "type": "object",
+      "properties": {
+        "px": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": ["px"],
+      "additionalProperties": false
+    },
+    "baseline": {
+      "default": ".snoop/baseline.json",
+      "type": "string"
+    },
+    "basePath": {
+      "default": "/ui",
+      "type": "string",
+      "format": "starts_with",
+      "pattern": "^\\/.*"
+    },
+    "appUrl": {
+      "default": "/",
+      "type": "string"
+    },
+    "rules": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["off", "info", "warning", "error"]
+      }
+    },
+    "editor": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "include",
+    "exclude",
+    "tokens",
+    "tolerance",
+    "baseline",
+    "basePath",
+    "appUrl",
+    "rules"
+  ],
+  "additionalProperties": false
+}

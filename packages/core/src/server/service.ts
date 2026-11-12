@@ -1,0 +1,193 @@
+import { randomBytes } from 'node:crypto';
+import type { Manifest } from '../schema/manifest.js';
+import { MANIFEST_VERSION, STYLE_INDEX_VERSION } from '../schema/version.js';
+import type { StyleIndex } from '../schema/styles.js';
+import type { DiagnosticsFile } from '../schema/diagnostics.js';
+import { scanProject, type ScanStats } from '../scanner/index.js';
+import { sanitizeMessage } from '../utils/paths.js';
+
+export type ScanStatus = 'idle' | 'scanning' | 'ready' | 'error';
+
+/**
+ * Runtime state shared by the HTTP API and the WebSocket bridge. The manifest
+ * itself stays deterministic; timestamps and status are transport-only.
+ */
+export interface ScanSnapshot {
+  status: ScanStatus;
+  manifest: Manifest;
+  diagnostics: DiagnosticsFile;
+  stats?: ScanStats;
+  error?: string;
+  updatedAt: number;
+}
+
+export interface ScanServiceOptions {
+  cwd: string;
+  include?: string[];
+  exclude?: string[];
+  tokens?: string[];
+  cache?: boolean;
+  resolveCssModules?: (files: string[]) => Promise<Record<string, Record<string, string>>>;
+  onError?: (error: unknown) => void;
+}
+
+export interface ScanService {
+  /** Per-session token used by the WebSocket bridge. */
+  readonly token: string;
+  getSnapshot(): ScanSnapshot;
+  getStyles(): StyleIndex;
+  getDiagnostics(): DiagnosticsFile;
+  refresh(): Promise<ScanSnapshot>;
+  subscribe(listener: (snapshot: ScanSnapshot) => void): () => void;
+  dispose(): void;
+}
+
+export function emptyManifest(): Manifest {
+  return {
+    version: MANIFEST_VERSION,
+    tokens: {},
+    nodes: [],
+    edges: [],
+    errors: [],
+  };
+}
+
+export function emptyStyleIndex(): StyleIndex {
+  return {
+    version: STYLE_INDEX_VERSION,
+    tokens: {},
+    rules: [],
+    inlineStyles: [],
+    tailwind: false,
+    errors: [],
+  };
+}
+
+export function emptyDiagnostics(): DiagnosticsFile {
+  return {
+    version: 1,
+    diagnostics: [],
+  };
+}
+
+export function createScanService(options: ScanServiceOptions): ScanService {
+  const token = randomBytes(24).toString('hex');
+  const listeners = new Set<(snapshot: ScanSnapshot) => void>();
+
+  let snapshot: ScanSnapshot = {
+    status: 'idle',
+    manifest: emptyManifest(),
+    diagnostics: emptyDiagnostics(),
+    updatedAt: Date.now(),
+  };
+  let styles = emptyStyleIndex();
+  let diagnostics = emptyDiagnostics();
+  let running: Promise<ScanSnapshot> | undefined;
+  let queued = false;
+  let disposed = false;
+
+  function emit(): void {
+    for (const listener of listeners) {
+      try {
+        listener(snapshot);
+      } catch {
+        // A broken transport must not stop the scanner or other subscribers.
+      }
+    }
+  }
+
+  function update(next: ScanSnapshot): void {
+    snapshot = next;
+    emit();
+  }
+
+  async function run(): Promise<ScanSnapshot> {
+    if (disposed) {
+      return snapshot;
+    }
+
+    if (running) {
+      queued = true;
+      return running;
+    }
+
+    update({
+      status: 'scanning',
+      manifest: snapshot.manifest,
+      diagnostics: snapshot.diagnostics,
+      ...(snapshot.stats ? { stats: snapshot.stats } : {}),
+      updatedAt: Date.now(),
+    });
+
+    running = (async () => {
+      try {
+        const {
+          manifest,
+          stats,
+          styles: nextStyles,
+          diagnostics: nextDiagnostics,
+        } = await scanProject({
+          cwd: options.cwd,
+          ...(options.include ? { include: options.include } : {}),
+          ...(options.exclude ? { exclude: options.exclude } : {}),
+          ...(options.tokens ? { tokens: options.tokens } : {}),
+          ...(options.resolveCssModules ? { resolveCssModules: options.resolveCssModules } : {}),
+          ...(options.cache !== undefined ? { cache: options.cache } : {}),
+        });
+
+        styles = nextStyles;
+        diagnostics = nextDiagnostics;
+
+        update({
+          status: 'ready',
+          manifest,
+          diagnostics,
+          stats,
+          updatedAt: Date.now(),
+        });
+      } catch (error) {
+        const message = sanitizeMessage(
+          error instanceof Error ? error.message : 'Scan failed',
+          options.cwd,
+        );
+
+        update({
+          status: 'error',
+          manifest: snapshot.manifest,
+          diagnostics: snapshot.diagnostics,
+          ...(snapshot.stats ? { stats: snapshot.stats } : {}),
+          error: message,
+          updatedAt: Date.now(),
+        });
+        options.onError?.(error);
+      } finally {
+        running = undefined;
+
+        if (queued && !disposed) {
+          queued = false;
+          void run();
+        }
+      }
+
+      return snapshot;
+    })();
+
+    return running;
+  }
+
+  return {
+    token,
+    getSnapshot: () => snapshot,
+    getStyles: () => styles,
+    getDiagnostics: () => diagnostics,
+    refresh: run,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    dispose() {
+      disposed = true;
+      listeners.clear();
+    },
+  };
+}
