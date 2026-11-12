@@ -55,6 +55,7 @@ async function run(options: AgentOptions): Promise<void> {
     measureTimer: undefined,
     observer: undefined,
     listening: false,
+    isolateEnabled: false,
   };
 
   function send(message: AgentMessage): void {
@@ -99,13 +100,16 @@ async function run(options: AgentOptions): Promise<void> {
   function showSelected(srcs: string[]): void {
     const items: OverlayItem[] = [];
 
+    // A component rendered several times produces several elements with the
+    // same source, so mark every instance, not just the first.
     for (const src of srcs) {
-      const element = findElementBySource(src);
-      if (!element) {
-        continue;
-      }
+      for (const element of findElementsBySource(src)) {
+        const rect = toOverlayRect(element);
 
-      items.push({ rect: toOverlayRect(element), label: src });
+        if (rect.width > 0 && rect.height > 0) {
+          items.push({ rect, label: src });
+        }
+      }
     }
 
     ensureOverlay().showSelected(items);
@@ -127,6 +131,37 @@ async function run(options: AgentOptions): Promise<void> {
 
     overlay.showHover({ rect: toOverlayRect(element), label: src });
   }
+
+  function reveal(src: string): void {
+    const element = findElementBySource(src);
+    if (!element) {
+      return;
+    }
+
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    element.scrollIntoView({
+      block: 'center',
+      inline: 'center',
+      behavior: reduceMotion ? 'auto' : 'smooth',
+    });
+  }
+
+  // The overlay is drawn in viewport coordinates, so it has to follow the page
+  // when it scrolls or resizes.
+  let refreshFrame = 0;
+  function refreshSelected(): void {
+    if (refreshFrame !== 0 || state.selectedSrcs.length === 0) {
+      return;
+    }
+
+    refreshFrame = window.requestAnimationFrame(() => {
+      refreshFrame = 0;
+      showSelected(state.selectedSrcs);
+    });
+  }
+
+  window.addEventListener('scroll', refreshSelected, true);
+  window.addEventListener('resize', refreshSelected);
 
   function scheduleMeasure(): void {
     if (state.measureTimer !== undefined) {
@@ -244,8 +279,27 @@ async function run(options: AgentOptions): Promise<void> {
         if (first) {
           showSelected(message.srcs);
           sendDetail(first);
+
+          if (message.reveal) {
+            reveal(first);
+          }
         } else {
           ensureOverlay().showSelected([]);
+        }
+
+        break;
+      }
+
+      case 'isolate': {
+        state.isolateEnabled = message.enabled;
+        ensureOverlay().setIsolated(message.enabled);
+
+        // Re-measure the selection, then bring it into view.
+        showSelected(state.selectedSrcs);
+
+        const first = state.selectedSrcs[0];
+        if (message.enabled && first) {
+          reveal(first);
         }
 
         break;
@@ -319,6 +373,7 @@ interface State {
   measureTimer: number | undefined;
   observer: MutationObserver | undefined;
   listening: boolean;
+  isolateEnabled: boolean;
 }
 
 async function fetchToken(endpoint: string): Promise<string | undefined> {
@@ -349,6 +404,12 @@ function findElementBySource(src: string): Element | undefined {
   }
 
   return undefined;
+}
+
+function findElementsBySource(src: string): Element[] {
+  return Array.from(document.querySelectorAll('[data-snoop-src]')).filter(
+    (element) => element.getAttribute('data-snoop-src') === src,
+  );
 }
 
 function toOverlayRect(element: Element): OverlayItem['rect'] {
