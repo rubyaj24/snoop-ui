@@ -1,4 +1,5 @@
 import type { ComponentNode, Manifest } from '../schema/manifest.js';
+import type { DiagnosticsFile } from '../schema/diagnostics.js';
 
 export interface ComponentTreeItem {
   node: ComponentNode;
@@ -11,6 +12,13 @@ export interface ManifestIndex {
   byId: ReadonlyMap<string, ComponentNode>;
   renders: ReadonlyMap<string, ComponentNode[]>;
   renderedBy: ReadonlyMap<string, ComponentNode[]>;
+}
+
+export interface DiagnosticCounts {
+  total: number;
+  errors: number;
+  warnings: number;
+  infos: number;
 }
 
 const MAX_DEPTH = 100;
@@ -117,6 +125,50 @@ export function filterNodes(nodes: ComponentNode[], query: string): ComponentNod
   return nodes.filter((node) =>
     `${node.name} ${node.file} ${node.exportName ?? ''}`.toLowerCase().includes(needle),
   );
+}
+
+/**
+ * Compute diagnostic counts per component by matching diagnostics to component files.
+ * Returns a map of component ID -> DiagnosticCounts.
+ */
+export function computeDiagnosticCounts(
+  nodes: ComponentNode[],
+  diagnostics: DiagnosticsFile | null,
+): Map<string, DiagnosticCounts> {
+  const counts = new Map<string, DiagnosticCounts>();
+
+  if (!diagnostics || !diagnostics.diagnostics.length) {
+    // Initialize all with zero counts
+    for (const node of nodes) {
+      counts.set(node.id, { total: 0, errors: 0, warnings: 0, infos: 0 });
+    }
+    return counts;
+  }
+
+  // Build a map of file -> diagnostics for quick lookup
+  const diagnosticsByFile = new Map<string, typeof diagnostics.diagnostics>();
+  for (const diag of diagnostics.diagnostics) {
+    const list = diagnosticsByFile.get(diag.file) ?? [];
+    list.push(diag);
+    diagnosticsByFile.set(diag.file, list);
+  }
+
+  for (const node of nodes) {
+    const fileDiagnostics = diagnosticsByFile.get(node.file) ?? [];
+    const totals = fileDiagnostics.reduce(
+      (acc, diag) => {
+        acc.total++;
+        if (diag.severity === 'error') acc.errors++;
+        else if (diag.severity === 'warning') acc.warnings++;
+        else acc.infos++;
+        return acc;
+      },
+      { total: 0, errors: 0, warnings: 0, infos: 0 },
+    );
+    counts.set(node.id, totals);
+  }
+
+  return counts;
 }
 
 function childrenOf(

@@ -1,0 +1,218 @@
+/**
+ * Snoop UI Design Tokens
+ * Synced from Figma: https://www.figma.com/design/Dd46TjaIGMiMRuDHQWChhY/Snoop
+ * Do not edit manually — update via design sync or modify this file directly.
+ */
+
+:root {
+  /* ═══════════════════════════════════════════
+     BRAND PRIMITIVES
+     ═══════════════════════════════════════════ */
+  --ink-950: #111129;
+  --purple-600: #713fff;
+  --pink-500: #ff49b4;
+  --orange-500: #ff9345;
+  --cyan-500: #36cde8;
+  --neutral-100: #f3efff;
+  --neutral-0: #ffffff;
+
+  /* ═══════════════════════════════════════════
+     SEMANTIC COLOR ROLES (Light Theme)
+     ═══════════════════════════════════════════ */
+  --canvas: var(--neutral-0);
+  --surface: var(--neutral-0);
+  --surface-subtle: var(--neutral-100);
+  --surface-card: var(--neutral-0);
+
+  --action-primary: var(--purple-600);
+  --action-primary-hover: #5d2ee8;
+  --action-secondary: var(--neutral-100);
+  --action-secondary-hover: #e8e0fa;
+  --action-ghost: transparent;
+
+  --text-primary: var(--ink-950);
+  --text-secondary: #625d7b;
+  --text-tertiary: #8b8b95;
+  --text-on-action: var(--neutral-0);
+  --text-on-primary: var(--purple-600);
+  --text-accent: var(--purple-600);
+
+  --border-default: #e4dff2;
+  --border-strong: #d4d0e0;
+  --border-focus: var(--purple-600);
+
+  --status-success: #11755d;
+  --status-success-surface: #dcf7ee;
+  --status-error: #b91c1c;
+  --status-error-surface: #fee2e2;
+  --status-warning: #b45309;
+  --status-warning-surface: #fef3c7;
+  --status-info: var(--purple-600);
+  --status-info-surface: var(--neutral-100);
+
+  /* ═══════════════════════════════════════════
+     SPACING SCALE (4px base)
+     ═══════════════════════════════════════════ */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+
+  /* ═══════════════════════════════════════════
+     RADIUS SCALE
+     ═══════════════════════════════════════════ */
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-16: 16px;
+  --radius-24: 24px;
+  --radius-999: 999px;
+
+  /* ═══════════════════════════════════════════
+     CONTROL SIZES
+     ═══════════════════════════════════════════ */
+  --control-sm: 32px;
+  --control-md: 40px;
+  --control-lg: 48px;
+
+  /* ═══════════════════════════════════════════
+     TYPOGRAPHY SCALE
+     ═══════════════════════════════════════════ */
+  /* Font families */
+  --font-ui:
+    'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono:
+    'JetBrains Mono', ui-monospace, sfmono-regular, menlo, monaco, consolas, 'Liberation Mono',
+    monospace;
+
+  /* Font sizes + line heights (size / line-height) */
+  --text-display: 36px / 44px;
+  --text-h1: 24px / 32px;
+  --text-h2: 18px / 26px;
+  --text-h3: 16px / 24px;
+  --text-body: 16px / 26px;
+  --text-label: 14px / 20px;
+  --text-caption: 12px / 18px;
+  --text-code: 14px / 22px;
+
+  /* Font weights */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semi-bold: 600;
+  --weight-bold: 700;
+
+  /* ═══════════════════════════════════════════
+     SHADOWS
+     ═══════════════════════════════════════════ */
+  --shadow-sm: 0 1px 2px rgba(17, 17, 41, 0.04);
+  --shadow-md: 0 4px 12px rgba(17, 17, 41, 0.08);
+  --shadow-lg: 0 8px 24px rgba(17, 17, 41, 0.12);
+  --shadow-focus: 0 0 0 2px var(--border-focus);
+}
+
+/* ═══════════════════════════════════════════
+   DARK THEME OVERRIDES
+   ═══════════════════════════════════════════ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0e0e11;
+    --surface: #16161a;
+    --surface-subtle: #1b1b20;
+    --surface-card: #1d1d22;
+
+    --action-primary: #8b8bf0;
+    --action-primary-hover: #a5a5f5;
+    --action-secondary: #292930;
+    --action-secondary-hover: #383841;
+    --action-ghost: transparent;
+
+    --text-primary: #f4f4f5;
+    --text-secondary: #b6b6bf;
+    --text-tertiary: #7f7f8a;
+    --text-on-action: #0e0e11;
+    --text-on-primary: #8b8bf0;
+    --text-accent: #8b8bf0;
+
+    --border-default: #292930;
+    --border-strong: #383841;
+    --border-focus: #8b8bf0;
+
+    --status-success: #4ade80;
+    --status-success-surface: rgba(74, 222, 128, 0.12);
+    --status-error: #f87171;
+    --status-error-surface: rgba(248, 113, 113, 0.1);
+    --status-warning: #fbbf24;
+    --status-warning-surface: rgba(251, 191, 36, 0.12);
+    --status-info: #8b8bf0;
+    --status-info-surface: rgba(139, 139, 240, 0.14);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.25);
+    --shadow-focus: 0 0 0 2px var(--border-focus);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   TYPOGRAPHY UTILITY CLASSES
+   ═══════════════════════════════════════════ */
+.text-display {
+  font-family: var(--font-ui);
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.text-h1 {
+  font-family: var(--font-ui);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: var(--weight-semi-bold);
+  letter-spacing: -0.01em;
+}
+
+.text-h2 {
+  font-family: var(--font-ui);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: var(--weight-semi-bold);
+}
+
+.text-h3 {
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: var(--weight-semi-bold);
+}
+
+.text-body {
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 26px;
+  font-weight: var(--weight-regular);
+}
+
+.text-label {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: var(--weight-semi-bold);
+}
+
+.text-caption {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: var(--weight-medium);
+}
+
+.text-code {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: var(--weight-regular);
+}

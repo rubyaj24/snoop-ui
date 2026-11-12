@@ -1,56 +1,74 @@
-# Contributing
+# Contributing to Snoop UI
 
-Snoop is a local-first developer tool. Read [AGENTS.md](AGENTS.md) before making
-architectural changes, and use [handbook.md](handbook.md) as the product source
-of truth.
+Thank you for contributing! Snoop is a local-first, no-AI inspector for React apps.
 
-## Setup
+## Developer Certificate of Origin (DCO)
 
-Requires Node 22.18 or newer and pnpm 11.
+We use the **Developer Certificate of Origin (DCO)** for all contributions. By submitting a pull request, you certify that you have the right to submit the work under the MIT License.
+
+### DCO Sign-off
+
+Add a `Signed-off-by` line to every commit:
+
+```bash
+git commit -s -m "your commit message"
+```
+
+This adds:
+
+```
+Signed-off-by: Your Name <your.email@example.com>
+```
+
+### What the DCO Means
+
+By signing off, you certify that:
+
+1. **You created the contribution** and have the right to submit it under the MIT License; OR
+2. **The contribution is based on previous work** covered under an appropriate open source license and you have the right to submit it under the MIT License; OR
+3. **The contribution was provided to you** by someone who certified (1) or (2) and you have not modified it.
+
+The full DCO text: https://developercertificate.org/
+
+## Code Standards
+
+- **TypeScript strict** — no `any` without explanation
+- **Prettier** — `pnpm format` before committing
+- **ESLint** — `pnpm lint` must pass
+- **Tests** — add tests for new behavior; `pnpm test` must pass
+- **Bundle budgets** — runtime agent ≤40 KB, dashboard JS ≤150 KB, CSS ≤60 KB
+
+## Pull Request Process
+
+1. Fork the repo and create a branch from `main`
+2. Make your changes with signed commits (`git commit -s`)
+3. Run `pnpm check` locally — all gates must pass
+4. Open a PR with a clear description of the change
+5. Address review feedback; maintainers will merge when ready
+
+## Commit Message Convention
+
+```
+feat:     new feature
+fix:      bug fix
+docs:     documentation only
+style:    formatting, missing semicolons, etc.
+refactor: code change that neither fixes a bug nor adds a feature
+test:     adding missing tests
+chore:    maintenance, build, deps
+```
+
+Example: `feat: add CSS Modules provenance to style index`
+
+## Development Setup
 
 ```bash
 pnpm install
-pnpm check
+pnpm dev          # watch mode for core
+pnpm test         # run tests
+pnpm check        # full CI gate (run before PR)
 ```
 
-`pnpm check` is the local gate: formatting, linting, type checking, tests,
-build, schema generation, package linting, type-export checks, docs links, and
-license checks. CI runs the same checks.
+## License
 
-## Current milestone
-
-M0: foundations. Do not implement scanner, dashboard, runtime, style resolver,
-or rules before their milestone. The milestone order and scope are in
-[AGENTS.md](AGENTS.md).
-
-## Workflow
-
-1. Read [AGENTS.md](AGENTS.md) and the relevant docs.
-2. Keep the change inside the current milestone.
-3. Add tests next to the behavior.
-4. Update docs in the same change.
-5. Run `pnpm check` and the relevant package smoke test.
-
-## Pull requests
-
-- Keep one milestone slice per PR.
-- Use `feat:`, `fix:`, `chore:`, `docs:`, `test:`, or `refactor:` commit
-  prefixes.
-- Explain any new dependency, including its license, maintenance status, and
-  bundle cost.
-- Do not commit `dist/`, `.snoop/`, coverage output, or local configuration.
-- Do not weaken a CI gate; fix the cause or raise the issue.
-
-## Documentation
-
-Docs live in [docs/](docs/README.md) as plain Markdown so they can be consumed
-by a site later. Relative links are checked in CI. Keep code samples inside
-fenced blocks so the link checker ignores example URLs.
-
-## Scope reminders
-
-- No AI, analytics, telemetry, or outbound network calls.
-- No write-back before v1.
-- No Next.js, webpack, Rspack, or esbuild support before v1.
-- No root `components.json`; the manifest lives at `.snoop/manifest.json`.
-- No React fiber internals for source mapping.
+By contributing, you agree that your contributions will be licensed under the **MIT License** (see [LICENSE](LICENSE)).
