@@ -10,12 +10,15 @@ Snoop is a local, no-AI inspector for React apps. It scans a project, lists ever
 component with its real geometry and style sources, flags style problems with
 deterministic rules, and serves the result from a Vite dev plugin.
 
-> **Status: pre-release, M3 runtime measurement.** The package is not
+> **Status: pre-release, M4 style provenance.** The package is not
 > installable yet. The scanner discovers exported components and writes a
 > deterministic manifest, `snoop init` / `snoop scan` work from the repository,
 > and the Vite plugin serves the read-only dashboard at `/ui` with a live
 > manifest API and WebSocket bridge. The runtime agent measures the running app,
 > draws the overlay, and maps a click back to the component that rendered it.
+> The detail panel now labels each computed style with its source file, line,
+> selector, and exact-or-inferred confidence for inline, global CSS, CSS
+> Modules, and Tailwind.
 
 ## What the MVP will do
 

@@ -33,12 +33,13 @@ Open `http://localhost:5173/ui`.
 The dashboard shows three things:
 
 - **Components** — the tree of exported components from the last static scan,
-  with scan warnings underneath.
+  with scan and style warnings underneath.
 - **Preview** — your running app in an iframe, so the dashboard and the app
   share one origin.
 - **Detail** — props, source location, and render relationships for the
   selected component, plus the measured geometry and computed style of the
-  elements it renders.
+  elements it renders. Each style property has a **Source** column with the
+  file, line, selector, and whether the match is exact or inferred.
 
 The dashboard stays in sync with the project: the plugin watches your source
 files, rescans after a change, and pushes the new manifest over a local
@@ -85,6 +86,7 @@ debugging and for other tools:
 | `/ui`               | The dashboard shell                                             |
 | `/__snoop/session`  | Session token, dashboard path, preview URL, and editor template |
 | `/__snoop/manifest` | The current manifest, same shape as the CLI output              |
+| `/__snoop/styles`   | Static style index: tokens, CSS rules, inline styles, warnings  |
 | `/__snoop/status`   | Scan status, counts, connected agents, and the last scan time   |
 | `/__snoop/health`   | Liveness probe                                                  |
 | `/__snoop/ws`       | WebSocket bridge: manifest snapshots plus dashboard/agent relay |

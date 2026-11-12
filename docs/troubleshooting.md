@@ -63,6 +63,27 @@ The element may come from a dependency, a dynamic class name, or code that the
 tagging transform skipped. Snoop labels unknown provenance rather than guessing.
 Check that the file is inside `include` and not matched by `exclude`.
 
+## A style source says “unknown” or “inferred”
+
+The value is still measured; only the source label is uncertain. `unknown` means
+no static rule explained the winning declaration, which is normal for CSS-in-JS,
+cross-origin stylesheets, or classes assembled at runtime. `inferred` means
+several source rules could produce the same runtime selector, or a Tailwind
+utility was matched to the element that uses it because the generated rule has
+no stable source line. Duplicate selectors in different files are the most
+common cause; the label is intentionally conservative.
+
+Check `/__snoop/styles` to see what the static index parsed. If a stylesheet is
+missing from that payload, confirm it is inside `include` and not matched by
+`exclude`.
+
+## The tree shows style warnings
+
+Style warnings are parse failures or Tailwind config problems from the static
+style scan. They never fail the app or the whole scan: the affected rule is
+skipped and every other rule still resolves. Open the warning for the file and
+message, fix the stylesheet or config, and the plugin rescans on save.
+
 ## `/ui` conflicts with an app route
 
 Set `basePath` in `snoop.config.ts` to a path your app does not use. See

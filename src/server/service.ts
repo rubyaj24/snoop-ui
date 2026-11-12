@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Manifest } from '../schema/manifest.js';
-import { MANIFEST_VERSION } from '../schema/version.js';
+import { MANIFEST_VERSION, STYLE_INDEX_VERSION } from '../schema/version.js';
+import type { StyleIndex } from '../schema/styles.js';
 import { scanProject, type ScanStats } from '../scanner/index.js';
 import { sanitizeMessage } from '../utils/paths.js';
 
@@ -22,7 +23,9 @@ export interface ScanServiceOptions {
   cwd: string;
   include?: string[];
   exclude?: string[];
+  tokens?: string[];
   cache?: boolean;
+  resolveCssModules?: (files: string[]) => Promise<Record<string, Record<string, string>>>;
   onError?: (error: unknown) => void;
 }
 
@@ -30,6 +33,7 @@ export interface ScanService {
   /** Per-session token used by the WebSocket bridge. */
   readonly token: string;
   getSnapshot(): ScanSnapshot;
+  getStyles(): StyleIndex;
   refresh(): Promise<ScanSnapshot>;
   subscribe(listener: (snapshot: ScanSnapshot) => void): () => void;
   dispose(): void;
@@ -45,6 +49,17 @@ export function emptyManifest(): Manifest {
   };
 }
 
+export function emptyStyleIndex(): StyleIndex {
+  return {
+    version: STYLE_INDEX_VERSION,
+    tokens: {},
+    rules: [],
+    inlineStyles: [],
+    tailwind: false,
+    errors: [],
+  };
+}
+
 export function createScanService(options: ScanServiceOptions): ScanService {
   const token = randomBytes(24).toString('hex');
   const listeners = new Set<(snapshot: ScanSnapshot) => void>();
@@ -54,6 +69,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     manifest: emptyManifest(),
     updatedAt: Date.now(),
   };
+  let styles = emptyStyleIndex();
   let running: Promise<ScanSnapshot> | undefined;
   let queued = false;
   let disposed = false;
@@ -92,12 +108,20 @@ export function createScanService(options: ScanServiceOptions): ScanService {
 
     running = (async () => {
       try {
-        const { manifest, stats } = await scanProject({
+        const {
+          manifest,
+          stats,
+          styles: nextStyles,
+        } = await scanProject({
           cwd: options.cwd,
           ...(options.include ? { include: options.include } : {}),
           ...(options.exclude ? { exclude: options.exclude } : {}),
+          ...(options.tokens ? { tokens: options.tokens } : {}),
+          ...(options.resolveCssModules ? { resolveCssModules: options.resolveCssModules } : {}),
           ...(options.cache !== undefined ? { cache: options.cache } : {}),
         });
+
+        styles = nextStyles;
 
         update({
           status: 'ready',
@@ -137,6 +161,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   return {
     token,
     getSnapshot: () => snapshot,
+    getStyles: () => styles,
     refresh: run,
     subscribe(listener) {
       listeners.add(listener);

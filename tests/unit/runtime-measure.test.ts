@@ -21,7 +21,9 @@ interface FakeRect {
 class FakeElement {
   readonly attributes = new Map<string, string>();
   parentElement: FakeElement | null = null;
-  style: Record<string, string> = {};
+  ownerDocument?: Document;
+  readonly matchSelectors = new Set<string>();
+  style: Record<string, string | ((property: string) => string) | undefined> = {};
 
   constructor(
     readonly tagName: string,
@@ -38,6 +40,10 @@ class FakeElement {
 
   hasAttribute(name: string): boolean {
     return this.attributes.has(name);
+  }
+
+  matches(selector: string): boolean {
+    return this.matchSelectors.has(selector);
   }
 
   getBoundingClientRect(): FakeRect {
@@ -78,10 +84,26 @@ function createWindow(): Window {
   return {
     getComputedStyle(element: FakeElement) {
       return {
-        getPropertyValue: (property: string) => element.style[property] ?? '',
+        getPropertyValue: (property: string) => {
+          const value = element.style[property];
+          return typeof value === 'string' ? value : '';
+        },
       };
     },
   } as unknown as Window;
+}
+
+function cssStyle(
+  declarations: Record<string, { value: string; important?: boolean }>,
+): CSSStyleDeclaration {
+  return {
+    getPropertyValue(property: string) {
+      return declarations[property]?.value ?? '';
+    },
+    getPropertyPriority(property: string) {
+      return declarations[property]?.important ? 'important' : '';
+    },
+  } as unknown as CSSStyleDeclaration;
 }
 describe('collectMeasuredElements', () => {
   it('measures visible tagged elements only', () => {
@@ -172,6 +194,81 @@ describe('describeElement', () => {
   it('returns nothing for an untagged element', () => {
     const element = new FakeElement('div', rect(0, 0, 10, 10));
     expect(describeElement(asElement(element), createWindow())).toBeUndefined();
+  });
+
+  it('collects classes, inline declarations, and matched CSSOM rules', () => {
+    const element = new FakeElement('div', rect(0, 0, 100, 40));
+    element.setAttribute('data-snoop-src', 'src/Card.tsx:12:7');
+    element.setAttribute('class', 'card brand');
+    element.style.padding = '8px';
+    element.style['padding-top'] = '8px';
+    element.style.getPropertyValue = (property: string) => {
+      const value = element.style[property];
+      return typeof value === 'string' ? value : '';
+    };
+    element.matchSelectors.add('.card');
+    element.matchSelectors.add('.brand');
+    element.ownerDocument = {
+      styleSheets: [
+        {
+          disabled: false,
+          cssRules: [
+            {
+              selectorText: '.card',
+              style: cssStyle({
+                color: { value: 'red', important: true },
+                'background-color': { value: 'white' },
+              }),
+            },
+            {
+              selectorText: '.brand',
+              style: cssStyle({ 'border-radius': { value: '8px' } }),
+            },
+            {
+              selectorText: '.other',
+              style: cssStyle({ margin: { value: '0' } }),
+            },
+          ],
+        },
+        {
+          disabled: false,
+          cssRules: [
+            {
+              media: { mediaText: '(min-width: 40rem)' },
+              cssRules: [{ selectorText: '.card', style: cssStyle({ color: { value: 'blue' } }) }],
+            },
+          ],
+        },
+      ],
+    } as unknown as Document;
+
+    const detail = describeElement(asElement(element), createWindow());
+
+    expect(detail?.classes).toEqual(['card', 'brand']);
+    expect(detail?.inlineStyle).toEqual({ 'padding-top': '8px' });
+    expect(detail?.matchedRules).toEqual([
+      {
+        selector: '.card',
+        declarations: [
+          { property: 'color', value: 'red', important: true },
+          { property: 'background-color', value: 'white', important: false },
+        ],
+        order: 0,
+        atRules: [],
+      },
+      {
+        selector: '.brand',
+        declarations: [{ property: 'border-radius', value: '8px', important: false }],
+        order: 1,
+        atRules: [],
+      },
+      {
+        selector: '.card',
+        declarations: [{ property: 'color', value: 'blue', important: false }],
+        order: 3,
+        atRules: ['@media (min-width: 40rem)'],
+      },
+    ]);
   });
 });
 

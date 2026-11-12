@@ -7,11 +7,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   createSnoopMiddleware,
   emptyManifest,
+  emptyStyleIndex,
   type ScanService,
   type ScanSnapshot,
 } from '../../src/server/index.js';
 
-type MiddlewareService = Pick<ScanService, 'getSnapshot' | 'token'>;
+type MiddlewareService = Pick<ScanService, 'getSnapshot' | 'getStyles' | 'token'>;
 
 let server: Server | undefined;
 let clientDir: string | undefined;
@@ -57,6 +58,21 @@ function createService(): MiddlewareService {
   return {
     token: 'session-token',
     getSnapshot: () => snapshot,
+    getStyles: () => ({
+      ...emptyStyleIndex(),
+      tokens: { '--space-1': '4px' },
+      rules: [
+        {
+          file: 'src/app.css',
+          selector: '.card',
+          declarations: [{ property: 'padding', value: '16px', important: false, line: 2, col: 3 }],
+          atRules: [],
+          module: false,
+          line: 1,
+          col: 1,
+        },
+      ],
+    }),
   };
 }
 
@@ -149,6 +165,14 @@ describe('createSnoopMiddleware', () => {
       status: 'ready',
       stats: { components: 1 },
       updatedAt: 1234,
+    });
+
+    const styles = await fetch(`${url}/__snoop/styles`);
+    expect(styles.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(await styles.json()).toMatchObject({
+      version: 1,
+      tokens: { '--space-1': '4px' },
+      rules: [{ file: 'src/app.css', selector: '.card' }],
     });
 
     const health = await fetch(`${url}/__snoop/health`);

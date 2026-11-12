@@ -24,7 +24,7 @@ The graph has two edge kinds:
 JSX edges are `EXTRACTED` because the source proves the relationship. A broken
 file becomes an entry in `manifest.errors`; it never aborts the scan. Parsed
 files are cached by SHA-256 content hash in
-`.snoop/cache/scanner.v1.json`, so a rescan only re-parses changed files. The
+`.snoop/cache/scanner.v2.json`, so a rescan only re-parses changed files. The
 cache is an optimization: corrupt or unreadable cache data is ignored.
 
 ## Diagnostics
@@ -66,6 +66,9 @@ a small API under `/__snoop`:
 - `/__snoop/status` returns the scan state (`idle`, `scanning`, `ready`,
   `error`), file and component counts, the number of connected runtime agents,
   and the time of the last scan.
+- `/__snoop/styles` returns the static style index: tokens, parsed CSS rules,
+  inline-style locations, and style parse warnings. It is separate from the
+  manifest and described in the [schema reference](schema.md).
 - `/__snoop/health` is a liveness probe.
 - `/__snoop/ws` is the WebSocket bridge. It sends the current snapshot on
   connect and pushes a new snapshot after every scan.
@@ -83,9 +86,10 @@ content-hash cache. A failed file becomes a warning in the dashboard, never a
 failed server.
 
 The dashboard renders the component tree, the detail of the selected
-component, the preview iframe, and any scan warnings. The detail panel also
-shows measured geometry and computed style for components that are rendered in
-the running app.
+component, the preview iframe, and any scan or style warnings. The detail panel
+also shows measured geometry and computed style for components that are rendered
+in the running app, with a **Source** column that points each property at its
+origin.
 
 ## Source tagging
 
@@ -121,11 +125,23 @@ within 1px. If they disagree, that is a bug, not a rounding preference.
 
 ## Style provenance
 
-The browser's CSSOM is the source of truth for the winning declaration and
-resolved value. Static parsing supplies file and line labels. When a source line
-is ambiguous, the label is `INFERRED`. Tailwind v3 theme values come from
-Tailwind's own config resolution; Tailwind v4 values come from CSS `@theme`
-variables and the generated stylesheet.
+Style data travels in two parts. The runtime agent sends the matched CSSOM rules
+and inline declarations for the selected element; the static style index sends
+parsed rules with `file:line` and tokens. The resolver joins them per property:
+the browser decides which declaration won, and the index says where that
+declaration was written.
+
+A match is `EXTRACTED` when exactly one source rule explains the winning
+declaration. It is `INFERRED` when several source rules share the runtime
+selector, or when a Tailwind utility has no stable source line. A property that
+cannot be mapped at all is labelled `unknown`; the value is still shown rather
+than hidden.
+
+CSS Modules are matched through the generated class map from Vite's own
+`transformRequest`, so the runtime selector maps back to the original module and
+line. Tailwind v3 theme values come from Tailwind's own `resolveConfig`, keeping
+only values that differ from the default theme; Tailwind v4 values come from CSS
+`@theme` variables. Dynamic class names are read-only and labelled.
 
 ## Scope
 

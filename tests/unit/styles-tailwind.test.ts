@@ -1,0 +1,58 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { extractTailwindTheme } from '../../src/styles/tailwind.js';
+
+const legacyDemo = resolve(import.meta.dirname, '../../examples/demo-legacy');
+const temporaryDirectories: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    temporaryDirectories
+      .splice(0)
+      .map((directory) => rm(directory, { recursive: true, force: true })),
+  );
+});
+
+describe('extractTailwindTheme', () => {
+  it('reads project theme values through resolveConfig', async () => {
+    const result = await extractTailwindTheme(legacyDemo);
+
+    expect(result.found).toBe(true);
+    expect(result.errors).toEqual([]);
+    expect(result.tokens).toMatchObject({
+      '--color-accent': '#2f6feb',
+      '--color-canvas': '#f8f7f4',
+      '--color-ink': '#1f2933',
+      '--color-muted': '#667085',
+      '--color-surface': '#ffffff',
+    });
+  });
+
+  it('reports no Tailwind config without throwing', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'snoop-tailwind-'));
+    temporaryDirectories.push(directory);
+
+    const result = await extractTailwindTheme(directory);
+
+    expect(result).toEqual({ tokens: {}, found: false, errors: [] });
+  });
+
+  it('keeps scanning when the config cannot be resolved', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'snoop-tailwind-broken-'));
+    temporaryDirectories.push(directory);
+
+    // A config file without a resolvable tailwindcss dependency is enough to
+    // exercise the failure path: the style scan must still succeed.
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(join(directory, 'tailwind.config.cjs'), 'module.exports = {};\n', 'utf8');
+
+    const result = await extractTailwindTheme(directory);
+
+    expect(result.found).toBe(true);
+    expect(result.tokens).toEqual({});
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]?.code).toBe('style/tailwind');
+  });
+});

@@ -5,6 +5,7 @@ import { WebSocket } from 'ws';
 import {
   createSnoopWebSocket,
   emptyManifest,
+  emptyStyleIndex,
   type ScanService,
   type ScanSnapshot,
   type SnoopWebSocketBridge,
@@ -30,6 +31,7 @@ function createFakeService(): FakeService {
   return {
     token: 'bridge-token',
     getSnapshot: () => snapshot,
+    getStyles: () => emptyStyleIndex(),
     refresh: async () => snapshot,
     subscribe(listener) {
       listeners.add(listener);

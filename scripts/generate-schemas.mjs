@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 const root = resolve(import.meta.dirname, '..');
 const jiti = createJiti(import.meta.url);
-const { ManifestSchema, DiagnosticsFileSchema, ConfigSchema } = await jiti.import(
+const { ManifestSchema, DiagnosticsFileSchema, ConfigSchema, StyleIndexSchema } = await jiti.import(
   resolve(root, 'src/schema/index.ts'),
 );
 
@@ -16,6 +16,7 @@ const entries = [
   ['manifest.v1.json', ManifestSchema],
   ['diagnostics.v1.json', DiagnosticsFileSchema],
   ['config.v1.json', ConfigSchema],
+  ['styles.v1.json', StyleIndexSchema],
 ];
 
 for (const [fileName, schema] of entries) {
