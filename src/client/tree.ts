@@ -1,5 +1,5 @@
 import type { ComponentNode, Manifest } from '../schema/manifest.js';
-import type { DiagnosticsFile } from '../schema/diagnostics.js';
+import type { Diagnostic, DiagnosticsFile } from '../schema/diagnostics.js';
 
 export interface ComponentTreeItem {
   node: ComponentNode;
@@ -145,16 +145,10 @@ export function computeDiagnosticCounts(
     return counts;
   }
 
-  // Build a map of file -> diagnostics for quick lookup
-  const diagnosticsByFile = new Map<string, typeof diagnostics.diagnostics>();
-  for (const diag of diagnostics.diagnostics) {
-    const list = diagnosticsByFile.get(diag.file) ?? [];
-    list.push(diag);
-    diagnosticsByFile.set(diag.file, list);
-  }
-
   for (const node of nodes) {
-    const fileDiagnostics = diagnosticsByFile.get(node.file) ?? [];
+    const fileDiagnostics = diagnostics.diagnostics.filter((diag) =>
+      diagnosticBelongsTo(node, diag),
+    );
     const totals = fileDiagnostics.reduce(
       (acc, diag) => {
         acc.total++;
@@ -169,6 +163,28 @@ export function computeDiagnosticCounts(
   }
 
   return counts;
+}
+
+const STYLE_FILE = /(?:\.module)?\.(?:css|scss|sass|less)$/;
+const SOURCE_FILE = /\.(?:tsx|jsx|ts|js|mjs|cjs)$/;
+
+/**
+ * A diagnostic belongs to a component when it is reported in the component's
+ * own file, or in the stylesheet that sits next to it (`Card.module.css` for
+ * `Card.tsx`).
+ */
+export function diagnosticBelongsTo(
+  node: Pick<ComponentNode, 'file'>,
+  diagnostic: Pick<Diagnostic, 'file'>,
+): boolean {
+  if (diagnostic.file === node.file) {
+    return true;
+  }
+
+  return (
+    STYLE_FILE.test(diagnostic.file) &&
+    diagnostic.file.replace(STYLE_FILE, '') === node.file.replace(SOURCE_FILE, '')
+  );
 }
 
 function childrenOf(

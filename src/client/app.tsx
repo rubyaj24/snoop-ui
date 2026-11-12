@@ -5,6 +5,7 @@ import {
   fetchSession,
   fetchStatus,
   fetchDiagnostics,
+  fetchStyles,
   requestRefresh,
   sendRelay,
   type ScanSnapshot,
@@ -15,35 +16,52 @@ import {
   filterNodes,
   indexManifest,
   computeDiagnosticCounts,
+  diagnosticBelongsTo,
   type ComponentTreeItem,
   type DiagnosticCounts,
 } from './tree.js';
+import {
+  buildStyleCards,
+  diagnosticTitle,
+  formatLocation,
+  skeletonRows,
+  sourceLabel,
+  tokenCategory,
+  tokenStats,
+  type StyleCard,
+  type TokenCategory,
+} from './insights.js';
 import { buildContainmentIndex, type ContainmentIndex } from '../scanner/containment.js';
+import { createStyleIndexer } from '../styles/provenance.js';
 import type { AgentMessage, ElementDetail, MeasuredElement } from '../runtime/protocol.js';
 import type { ComponentNode } from '../schema/manifest.js';
-import type { DiagnosticsFile } from '../schema/diagnostics.js';
+import type { Diagnostic, DiagnosticsFile } from '../schema/diagnostics.js';
+import type { StyleIndex } from '../schema/styles.js';
 
 type ConnectionState = 'connecting' | 'open' | 'closed';
+type InspectorTab = 'props' | 'styles' | 'issues';
+
+const EMPTY_DIAGNOSTICS: readonly Diagnostic[] = [];
+const MAX_STYLE_CARDS = 12;
 
 const RECONNECT_DELAY = 1500;
 
-// SVG Icons (from Figma)
 const Icons = {
   plus: (
-    <svg viewBox="0 0 18 18" fill="none" class="icon">
-      <path d="M9 1V17M1 9H17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <svg viewBox="0 0 18 18" fill="none" class="icon" aria-hidden="true">
+      <path d="M9 3V15M3 9H15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   ),
   search: (
-    <svg viewBox="0 0 16 16" fill="none" class="icon">
-      <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M11 11L15 15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
+      <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   ),
   down: (
-    <svg viewBox="0 0 14 14" fill="none" class="icon">
+    <svg viewBox="0 0 14 14" fill="none" class="icon" aria-hidden="true">
       <path
-        d="M4 5L7 8L10 5"
+        d="M3.5 5.5L7 9L10.5 5.5"
         stroke="currentColor"
         strokeWidth="1.5"
         strokeLinecap="round"
@@ -52,9 +70,15 @@ const Icons = {
     </svg>
   ),
   layers: (
-    <svg viewBox="0 0 18 18" fill="none" class="icon">
+    <svg viewBox="0 0 18 18" fill="none" class="icon" aria-hidden="true">
       <path
-        d="M3 12L9 5L15 12M3 12L9 19L15 12M9 5V19"
+        d="M9 2.5L15.5 6L9 9.5L2.5 6L9 2.5Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M2.5 9L9 12.5L15.5 9M2.5 12L9 15.5L15.5 12"
         stroke="currentColor"
         strokeWidth="1.5"
         strokeLinecap="round"
@@ -63,53 +87,20 @@ const Icons = {
     </svg>
   ),
   box: (
-    <svg viewBox="0 0 18 18" fill="none" class="icon">
-      <rect x="3" y="3" width="12" height="12" rx="2" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M3 9H15M9 3V15" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  ),
-  box2: (
-    <svg viewBox="0 0 18 18" fill="none" class="icon">
-      <rect x="3" y="3" width="12" height="12" rx="2" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  ),
-  grid: (
-    <svg viewBox="0 0 18 18" fill="none" class="icon">
-      <rect x="3" y="3" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="10" y="3" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="3" y="10" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="10" y="10" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  ),
-  noIssues: (
-    <svg viewBox="0 0 5 5" fill="currentColor" class="icon">
-      <circle cx="2.5" cy="2.5" r="2.5" />
-    </svg>
-  ),
-  issuesDetected: (
-    <svg viewBox="0 0 5 5" fill="#b43255" class="icon">
-      <circle cx="2.5" cy="2.5" r="2.5" />
-    </svg>
-  ),
-  defaultMarker: (
-    <svg viewBox="0 0 4 4" fill="#a98bff" class="icon">
-      <circle cx="2" cy="2" r="2" />
-    </svg>
-  ),
-  enabled: (
-    <svg viewBox="0 0 5 5" fill="#a98bff" class="icon">
-      <circle cx="2.5" cy="2.5" r="2.5" />
+    <svg viewBox="0 0 18 18" fill="none" class="icon" aria-hidden="true">
+      <path
+        d="M9 2L15 5.25V12.75L9 16L3 12.75V5.25L9 2Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path d="M3 5.25L9 8.5L15 5.25M9 8.5V16" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   ),
   monitor: (
-    <svg viewBox="0 0 16 16" fill="none" class="icon">
+    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
       <rect x="2" y="3" width="12" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="5" y="12" width="6" height="2" rx="1" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  ),
-  connected: (
-    <svg viewBox="0 0 6 6" fill="#4ade80" class="icon">
-      <circle cx="3" cy="3" r="3" />
+      <path d="M6 13.5H10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   ),
 };
@@ -125,13 +116,24 @@ export function App() {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const [agentConnected, setAgentConnected] = useState(false);
   const [inspectEnabled, setInspectEnabled] = useState(false);
+  const [isolated, setIsolated] = useState(false);
   const [elements, setElements] = useState<MeasuredElement[]>([]);
-  const [_detail, setDetail] = useState<ElementDetail | null>(null);
+  const [detail, setDetail] = useState<ElementDetail | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsFile | null>(null);
-  const [_hoverSrc, setHoverSrc] = useState<string | null>(null);
+  const [styles, setStyles] = useState<StyleIndex | null>(null);
+  const [focusSrc, setFocusSrc] = useState<string | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('styles');
+  const [showBoxModel, setShowBoxModel] = useState(true);
+  const [showSkeleton, setShowSkeleton] = useState(true);
+  const [tokenFilter, setTokenFilter] = useState<TokenCategory | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const containmentRef = useRef<ContainmentIndex | null>(null);
   const selectionRef = useRef<string[]>([]);
+  const inspectRef = useRef(false);
+  const lastSelectKey = useRef<string | null>(null);
+  const isolateRef = useRef(false);
+  // Set by a tree click so the next `select` also recentres the preview.
+  const pendingReveal = useRef(false);
 
   const applySnapshot = useCallback((next: ScanSnapshot) => {
     setSnapshot((current) => {
@@ -192,9 +194,20 @@ export function App() {
       case 'presence':
         setAgentConnected(message.connected);
         break;
-      case 'ready':
+      case 'ready': {
+        // An agent just connected (or reloaded). It starts with measuring and
+        // inspecting off, so bring it up to date. Do not send `sync` here: the
+        // agent answers `sync` with `ready`, which would loop.
         setAgentConnected(true);
+        const socket = socketRef.current;
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          sendRelay(socket, { kind: 'measure', enabled: true });
+          sendRelay(socket, { kind: 'inspect', enabled: inspectRef.current });
+          sendRelay(socket, { kind: 'isolate', enabled: isolateRef.current });
+          sendRelay(socket, { kind: 'select', srcs: selectionRef.current });
+        }
         break;
+      }
       case 'elements':
         setAgentConnected(true);
         setElements(message.elements);
@@ -204,11 +217,13 @@ export function App() {
         break;
       case 'click': {
         const componentId = containmentRef.current?.resolve(message.src);
-        if (componentId) setSelectedId(componentId);
+        if (componentId) {
+          setSelectedId(componentId);
+          setFocusSrc(message.src);
+        }
         break;
       }
       case 'hover':
-        setHoverSrc(message.src);
         break;
     }
   }, []);
@@ -309,26 +324,141 @@ export function App() {
   const status = snapshot?.status ?? 'idle';
   const stats = snapshot?.stats;
   const filtered = useMemo(() => (index ? filterNodes(index.nodes, query) : []), [index, query]);
+
+  const selectComponent = useCallback(
+    (id: string) => {
+      const hadFocus = focusSrc !== null;
+      setFocusSrc(null);
+
+      if (id === selectedId && !hadFocus) {
+        // Nothing in the selection changes, so ask the agent to recentre directly.
+        const socket = socketRef.current;
+        if (socket && socket.readyState === WebSocket.OPEN && selectionRef.current.length > 0) {
+          sendRelay(socket, { kind: 'select', srcs: selectionRef.current, reveal: true });
+        }
+        return;
+      }
+
+      pendingReveal.current = true;
+      setSelectedId(id);
+    },
+    [selectedId, focusSrc],
+  );
+
+  // The style index is not part of the socket snapshot, so refetch it after
+  // every scan.
+  const scanStamp = snapshot?.updatedAt;
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    fetchStyles()
+      .then((next) => {
+        if (!cancelled) setStyles(next);
+      })
+      .catch(() => {
+        // The dashboard still works without provenance.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, scanStamp]);
+
   const selectedSources = useMemo(() => {
     if (!selected || !containment) return [];
     return elements.filter((el) => containment.contains(selected.id, el.src)).map((el) => el.src);
   }, [selected, containment, elements]);
 
+  // The agent describes the first source it is given, so put the element the
+  // user clicked first.
+  const selectionSrcs = useMemo(() => {
+    // Instances of one component share a source, so send each source once.
+    const unique = [...new Set(selectedSources)];
+    return focusSrc && unique.includes(focusSrc)
+      ? [focusSrc, ...unique.filter((src) => src !== focusSrc)]
+      : unique;
+  }, [focusSrc, selectedSources]);
+
   useEffect(() => {
-    selectionRef.current = selectedSources;
+    selectionRef.current = selectionSrcs;
+    const reveal = pendingReveal.current;
+    pendingReveal.current = false;
+    // The overlay mutates the page, which triggers a re-measure and a new
+    // `elements` message. Only talk to the agent when the selection changed.
+    const key = selectionSrcs.join('\n');
+    if (key === lastSelectKey.current) return;
+    lastSelectKey.current = key;
     const socket = socketRef.current;
     if (socket && socket.readyState === WebSocket.OPEN) {
-      sendRelay(socket, { kind: 'select', srcs: selectedSources });
+      sendRelay(socket, {
+        kind: 'select',
+        srcs: selectionSrcs,
+        ...(reveal ? { reveal: true } : {}),
+      });
     }
-  }, [selectedSources]);
+  }, [selectionSrcs]);
 
   const toggleInspect = useCallback(() => {
     const next = !inspectEnabled;
+    inspectRef.current = next;
     setInspectEnabled(next);
     const socket = socketRef.current;
     if (socket && socket.readyState === WebSocket.OPEN)
       sendRelay(socket, { kind: 'inspect', enabled: next });
   }, [inspectEnabled]);
+
+  const toggleIsolated = useCallback(() => {
+    const next = !isolated;
+    isolateRef.current = next;
+    setIsolated(next);
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN)
+      sendRelay(socket, { kind: 'isolate', enabled: next });
+  }, [isolated]);
+
+  const allDiagnostics =
+    diagnostics?.diagnostics ?? snapshot?.diagnostics.diagnostics ?? EMPTY_DIAGNOSTICS;
+  const selectedDiagnostics = useMemo(
+    () => (selected ? allDiagnostics.filter((d) => diagnosticBelongsTo(selected, d)) : []),
+    [selected, allDiagnostics],
+  );
+  const indexer = useMemo(() => (styles ? createStyleIndexer(styles) : null), [styles]);
+  // Ignore element details that belong to a component that is no longer selected.
+  const activeDetail =
+    detail && selected && containment?.contains(selected.id, detail.src) ? detail : null;
+  const styleCards = useMemo(
+    () =>
+      activeDetail && indexer
+        ? buildStyleCards(activeDetail, indexer.resolve(activeDetail), styles, allDiagnostics)
+        : [],
+    [activeDetail, indexer, styles, allDiagnostics],
+  );
+  const tokens = styles?.tokens ?? snapshot?.manifest.tokens ?? {};
+  const tokenList = useMemo(
+    () => tokenStats(tokens, styles, allDiagnostics),
+    [tokens, styles, allDiagnostics],
+  );
+  const foundationToken = tokenList.find((t) => !tokenFilter || tokenCategory(t) === tokenFilter);
+  const skeleton = useMemo(
+    () => skeletonRows(selectedSources, elements),
+    [selectedSources, elements],
+  );
+
+  const parents = selected ? (index?.renderedBy.get(selected.id) ?? []) : [];
+  const usageCount = parents.length;
+  const usageLabel = `Used in ${usageCount} ${usageCount === 1 ? 'place' : 'places'}`;
+  const issueTotal = allDiagnostics.length;
+  const selectedIssues = selectedDiagnostics.length;
+  const primaryIssue = selectedDiagnostics[0];
+  const selectedLine = selected?.loc?.start.line;
+  const editorHref =
+    selected && session?.editor
+      ? session.editor
+          .replace('{file}', selected.file)
+          .replace('{line}', String(selectedLine ?? 1))
+          .replace('{col}', String(selected.loc?.start.col ?? 1))
+      : null;
+  const sourceKinds = [...new Set(styleCards.map((card) => sourceLabel(card.source)))];
+  const host = window.location.host;
 
   return (
     <div class="app-layout">
@@ -338,72 +468,29 @@ export function App() {
             <span class="snoop">Snoop</span>
             <span class="ui">UI</span>
           </div>
+          <span class="brand-divider" aria-hidden="true" />
+          <div class="brand-path">
+            <span class="brand-project">{host}</span>
+            <span class="brand-separator">/</span>
+            <span class="brand-route">{session?.basePath ?? '/ui'}</span>
+          </div>
         </div>
 
         <div class="topbar-actions">
-          <div class="scan-meta">
-            <span class={`status-badge`}>{statusLabel(status)}</span>
-            <span class="meta-text">
-              {snapshot
-                ? `${snapshot.manifest.nodes.length} components · ${snapshot.manifest.edges.length} edges`
-                : 'Waiting for the first scan'}
-            </span>
-            {stats && (
-              <span class="meta-text">
-                {stats.files} files · {stats.cachedFiles} cached
-              </span>
-            )}
-          </div>
-
-          <span class={`live-indicator is-${connection}`} title={connectionLabel(connection)}>
-            <span class="live-dot" aria-hidden="true" />
-            {connection === 'open'
-              ? 'Live'
-              : connection === 'connecting'
-                ? 'Connecting'
-                : 'Offline'}
+          <span class="mvp-tag">MVP · Preview only</span>
+          <span class="workspace-summary">
+            {snapshot
+              ? `${snapshot.manifest.nodes.length} components · ${issueTotal} ${issueTotal === 1 ? 'issue' : 'issues'}`
+              : 'Waiting for the first scan'}
           </span>
-
-          <span
-            class={`live-indicator ${agentConnected ? 'is-open' : 'is-offline'}`}
-            title={
-              agentConnected
-                ? 'The runtime agent is connected to the app'
-                : 'The runtime agent is not connected to the app yet'
-            }
+          <a
+            class="btn btn-secondary"
+            href={session?.appUrl ?? '/'}
+            target="_blank"
+            rel="noreferrer"
           >
-            <span class="live-dot" aria-hidden="true" />
-            {agentConnected ? 'App connected' : 'No app'}
-          </span>
-
-          <button
-            type="button"
-            class={inspectEnabled ? 'btn is-active' : 'btn'}
-            onClick={toggleInspect}
-            disabled={!agentConnected}
-            title="Click an element in the app to find its source"
-          >
-            <span class="inspect-icon" aria-hidden="true">
-              ⌖
-            </span>
-            Inspect
-          </button>
-
-          <button
-            type="button"
-            class="btn"
-            onClick={refresh}
-            disabled={!session}
-            title="Rescan the project"
-          >
-            <span
-              class={status === 'scanning' ? 'refresh-icon is-spinning' : 'refresh-icon'}
-              aria-hidden="true"
-            >
-              ↻
-            </span>
-            Refresh
-          </button>
+            Open app
+          </a>
         </div>
       </header>
 
@@ -412,9 +499,7 @@ export function App() {
           <p class="eyebrow">Dashboard unavailable</p>
           <h1>Cannot reach the Snoop server</h1>
           <p>{fatal}</p>
-          <p class="fatal-hint">
-            Start the Vite dev server with the Snoop plugin enabled, then reload this page.
-          </p>
+          <p>Start the Vite dev server with the Snoop plugin enabled, then reload this page.</p>
           <button type="button" class="btn" onClick={() => window.location.reload()}>
             Reload dashboard
           </button>
@@ -438,317 +523,440 @@ export function App() {
           )}
 
           <main class="workbench">
-            {/* Explorer Sidebar (232px) */}
             <aside class="explorer" aria-label="Component explorer">
-              <nav class="explorer-nav">
-                <div class="explorer-heading">
-                  <span class="explorer-title">Explorer</span>
+              <div class="explorer-heading">
+                <span class="explorer-title">Explorer</span>
+                <button
+                  type="button"
+                  class="btn-ghost-icon"
+                  onClick={refresh}
+                  disabled={!session}
+                  title="Rescan the project"
+                  aria-label="Rescan the project"
+                >
                   {Icons.plus}
-                </div>
+                </button>
+              </div>
 
-                <div class="explorer-search">
-                  <span class="search-icon-wrapper">{Icons.search}</span>
-                  <input
-                    type="search"
-                    class="search-input"
-                    placeholder="Find component…"
-                    value={query}
-                    onInput={(e) => setQuery(e.currentTarget.value)}
+              <label class="explorer-search">
+                {Icons.search}
+                <input
+                  type="search"
+                  class="search-input"
+                  placeholder="Find component…"
+                  aria-label="Find component"
+                  value={query}
+                  onInput={(e) => setQuery(e.currentTarget.value)}
+                />
+                <span class="kbd" aria-hidden="true">
+                  ⌘ K
+                </span>
+              </label>
+
+              <section class="explorer-section" aria-label="Components">
+                <span class="section-title">Components</span>
+                {!snapshot ? (
+                  <div class="muted-note">Scanning the project…</div>
+                ) : index && index.nodes.length === 0 ? (
+                  <div class="empty-note">
+                    <strong>No components found</strong>
+                    <p>
+                      Snoop only lists exported components that return JSX. Check the{' '}
+                      <code>include</code> and <code>exclude</code> patterns in{' '}
+                      <code>snoop.config.ts</code>.
+                    </p>
+                  </div>
+                ) : query.trim() ? (
+                  <FlatTree
+                    nodes={filtered}
+                    selectedId={selectedId}
+                    onSelect={selectComponent}
+                    diagnosticCounts={diagnosticCounts}
                   />
-                  <span class="meta-text">⌘ K</span>
-                </div>
+                ) : (
+                  <Tree
+                    items={index!.roots}
+                    selectedId={selectedId}
+                    collapsed={collapsed}
+                    onSelect={selectComponent}
+                    onToggle={toggleCollapsed}
+                    diagnosticCounts={diagnosticCounts}
+                  />
+                )}
+              </section>
 
-                <div class="component-tree">
-                  <span class="tree-section-title">COMPONENTS</span>
-
-                  {!snapshot ? (
-                    <div class="muted-note" style={{ padding: '8px 12px' }}>
-                      Scanning the project…
-                    </div>
-                  ) : index && index.nodes.length === 0 ? (
-                    <div class="empty-note">
-                      <strong>No components found</strong>
-                      <p>
-                        Snoop only lists exported components that return JSX. Check the{' '}
-                        <code>include</code> and <code>exclude</code> patterns in{' '}
-                        <code>snoop.config.ts</code>.
-                      </p>
-                    </div>
-                  ) : query.trim() ? (
-                    <FlatTree
-                      nodes={filtered}
-                      selectedId={selectedId}
-                      onSelect={setSelectedId}
-                      diagnosticCounts={diagnosticCounts}
-                    />
-                  ) : (
-                    <Tree
-                      items={index!.roots}
-                      selectedId={selectedId}
-                      collapsed={collapsed}
-                      onSelect={setSelectedId}
-                      onToggle={toggleCollapsed}
-                      diagnosticCounts={diagnosticCounts}
-                    />
-                  )}
-
+              <section class="explorer-section" aria-label="Foundations">
+                <span class="section-title">Foundations</span>
+                {foundationToken ? (
                   <div class="foundation-card">
-                    <span class="foundation-token">--space-4</span>
-                    <span class="foundation-usage">Used 41× · 16 px</span>
-                    <span class="foundation-conflict">12 hardcoded near-matches</span>
+                    <span class="foundation-token">{foundationToken.name}</span>
+                    <span class="foundation-usage">
+                      {foundationToken.value}
+                      {foundationToken.references > 0 &&
+                        ` · ${foundationToken.references} CSS ${foundationToken.references === 1 ? 'reference' : 'references'}`}
+                    </span>
+                    {foundationToken.hardcoded > 0 && (
+                      <span class="foundation-conflict">
+                        {foundationToken.hardcoded} hardcoded{' '}
+                        {foundationToken.hardcoded === 1 ? 'match' : 'matches'}
+                      </span>
+                    )}
                   </div>
-                  <div class="foundation-links">
-                    <span>Colors</span>
-                    <span>Typography</span>
+                ) : (
+                  <div class="muted-note">
+                    {tokenList.length === 0
+                      ? 'No design tokens found.'
+                      : 'No tokens in this group.'}
                   </div>
-
-                  <div class="usage-tip">
-                    <span class="usage-label">COMPONENT USAGE</span>
-                    <span class="usage-value">Used in 6 places</span>
-                    <span class="usage-link">View usage map →</span>
-                  </div>
+                )}
+                <div class="foundation-links">
+                  {(['colors', 'typography'] as const).map((category) => (
+                    <button
+                      key={category}
+                      type="button"
+                      class={tokenFilter === category ? 'link-button is-active' : 'link-button'}
+                      aria-pressed={tokenFilter === category}
+                      onClick={() => setTokenFilter(tokenFilter === category ? null : category)}
+                    >
+                      {category === 'colors' ? 'Colors' : 'Typography'}
+                    </button>
+                  ))}
                 </div>
-              </nav>
+              </section>
+
+              <div class="usage-tip">
+                <span class="usage-label">Component usage</span>
+                <span class="usage-value">{selected ? usageLabel : 'No component selected'}</span>
+                <span class="usage-link">
+                  {parents.length > 0
+                    ? `Rendered by ${parents.map((parent) => parent.name).join(', ')}`
+                    : selected
+                      ? 'Not rendered by another component'
+                      : ''}
+                </span>
+              </div>
             </aside>
 
-            {/* Preview Workspace (flex) */}
-            <div class="preview-workspace">
+            <div class="preview-workspace surface-light">
               <div class="selection-header">
                 <div class="selection-identity">
                   <div class="selection-title-row">
-                    <span class="selection-title">Card</span>
-                    <span class="badge badge-accent">Component</span>
+                    <h1 class="selection-title">{selected?.name ?? 'No selection'}</h1>
+                    {selected && <span class="badge badge-accent">Component</span>}
                   </div>
-                  <span class="selection-path">src/components/ui/card.tsx · Used in 6 places</span>
+                  <span class="selection-path">
+                    {selected
+                      ? `${selected.file}${selectedLine ? `:${selectedLine}` : ''}  ·  ${usageLabel}`
+                      : 'Select a component'}
+                  </span>
                 </div>
-                <div class="selection-actions">
-                  <button class="btn" onClick={() => {}}>
+                {editorHref ? (
+                  <a class="btn" href={editorHref}>
+                    Open in editor
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    class="btn"
+                    disabled
+                    title="Set the `editor` option in snoop.config.ts to enable this"
+                  >
                     Open in editor
                   </button>
-                </div>
+                )}
               </div>
 
               <div class="preview-toolbar">
-                <div class="toolbar-tabs">
-                  <button class="toolbar-tab toolbar-tab-active">Preview</button>
-                  <button class="toolbar-tab">Source</button>
+                <div class="toolbar-tabs" role="tablist" aria-label="Preview mode">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    class="toolbar-tab is-active"
+                  >
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    class="toolbar-tab"
+                    disabled
+                    title="Source view is planned for a later release"
+                  >
+                    Source
+                  </button>
                 </div>
                 <div class="toolbar-controls">
-                  <div class="toggle-group">
-                    {Icons.enabled}
-                    <span>Box model</span>
-                  </div>
-                  <div class="toggle-group">
-                    {Icons.enabled}
-                    <span>Skeleton</span>
-                  </div>
-                  <div class="viewport-selector">
+                  <button
+                    type="button"
+                    class={showBoxModel ? 'chip' : 'chip is-off'}
+                    aria-pressed={showBoxModel}
+                    onClick={() => setShowBoxModel(!showBoxModel)}
+                  >
+                    <span class="chip-dot" aria-hidden="true" />
+                    Box model
+                  </button>
+                  <button
+                    type="button"
+                    class={showSkeleton ? 'chip' : 'chip is-off'}
+                    aria-pressed={showSkeleton}
+                    onClick={() => setShowSkeleton(!showSkeleton)}
+                  >
+                    <span class="chip-dot" aria-hidden="true" />
+                    Skeleton
+                  </button>
+                  <button
+                    type="button"
+                    class={isolated ? 'chip' : 'chip is-off'}
+                    onClick={toggleIsolated}
+                    disabled={!agentConnected}
+                    aria-pressed={isolated}
+                    title={
+                      agentConnected
+                        ? 'Hide everything except the selected component'
+                        : 'The runtime agent is not connected to the app yet'
+                    }
+                  >
+                    <span class="chip-dot" aria-hidden="true" />
+                    Isolate
+                  </button>
+                  <button
+                    type="button"
+                    class={inspectEnabled ? 'chip' : 'chip is-off'}
+                    onClick={toggleInspect}
+                    disabled={!agentConnected}
+                    aria-pressed={inspectEnabled}
+                    title={
+                      agentConnected
+                        ? 'Click an element in the app to find its source'
+                        : 'The runtime agent is not connected to the app yet'
+                    }
+                  >
+                    <span class="chip-dot" aria-hidden="true" />
+                    Inspect
+                  </button>
+                  <span class="viewport-selector">
                     {Icons.monitor}
                     <span>Desktop</span>
-                  </div>
+                  </span>
                   <span class="zoom-display">100%</span>
                 </div>
               </div>
 
               <div class="live-canvas">
-                <div class="canvas-grid" />
+                {session ? (
+                  <iframe class="preview-frame" title="Live app preview" src={session.appUrl} />
+                ) : (
+                  <div class="canvas-empty">Loading preview…</div>
+                )}
+              </div>
 
-                <div
-                  class="canvas-preview"
-                  style={{ left: '172px', top: '176px', width: '480px', height: '260px' }}
-                >
-                  <div class="canvas-eyebrow">
-                    {Icons.box2}
-                    <span>BUILT TO COMPOSE</span>
-                  </div>
-                  <h3
-                    style={{
-                      fontSize: '24px',
-                      fontWeight: 600,
-                      lineHeight: '32px',
-                      color: 'var(--text-primary)',
-                      margin: '0 0 16px',
-                    }}
-                  >
-                    Build something great.
-                  </h3>
-                  <p
-                    style={{
-                      fontSize: '16px',
-                      lineHeight: '26px',
-                      color: 'var(--text-secondary)',
-                      margin: '0 0 24px',
-                      maxWidth: '416px',
-                    }}
-                  >
-                    A flexible surface for your content. Start with a solid foundation and make it
-                    your own.
-                  </p>
-                  <div style={{ display: 'flex', gap: '14px' }}>
-                    <button class="btn">Get started</button>
-                    <button class="btn btn-secondary">Documentation</button>
-                  </div>
-                </div>
-
-                <div
-                  class="measurement-box"
-                  style={{ left: '148px', top: '152px', width: '528px', height: '308px' }}
-                />
-                <div
-                  class="measurement-highlight"
-                  style={{ left: '172px', top: '176px', width: '480px', height: '32px' }}
-                />
-                <div
-                  class="measurement-highlight"
-                  style={{ left: '172px', top: '208px', width: '32px', height: '196px' }}
-                />
-                <div
-                  class="measurement-highlight"
-                  style={{ left: '620px', top: '208px', width: '32px', height: '196px' }}
-                />
-                <div
-                  class="measurement-highlight"
-                  style={{ left: '172px', top: '404px', width: '480px', height: '32px' }}
-                />
-                <span class="measurement-label" style={{ left: '379px', top: '183px' }}>
-                  padding 32
-                </span>
-                <span class="measurement-label" style={{ left: '572px', top: '127px' }}>
-                  margin 24
-                </span>
-                <div
-                  class="hardcoded-highlight"
-                  style={{ left: '392px', top: '364px', width: '14px', height: '40px' }}
-                />
-                <span class="hardcoded-label" style={{ left: '381px', top: '342px' }}>
-                  gap 14
-                </span>
-                <span class="measurement-label-accent" style={{ left: '172px', top: '105px' }}>
-                  Card / Default
-                </span>
-                <div
-                  class="badge badge-error"
-                  style={{
-                    position: 'absolute',
-                    left: '572px',
-                    top: '104px',
-                    width: '80px',
-                    height: '24px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <span style={{ fontSize: '12px', fontWeight: 500 }}>2 issues</span>
-                </div>
-
-                <div class="issue-banner" style={{ left: '60px', top: '472px', width: '704px' }}>
-                  <span class="issue-title">01 Hardcoded spacing on .card footer</span>
+              {primaryIssue && (
+                <div class="issue-banner" role="status">
+                  <span class="issue-title">
+                    {selectedIssues > 1 ? `01 ` : ''}
+                    {diagnosticTitle(primaryIssue)}
+                  </span>
                   <span class="issue-detail">
-                    14 px → --space-4 (16 px) · card.module.css:16 · Affects 6 places
+                    {primaryIssue.message} ·{' '}
+                    {formatLocation({
+                      file: primaryIssue.file,
+                      line: primaryIssue.range.start.line,
+                    })}
+                    {selectedIssues > 1 ? ` · +${selectedIssues - 1} more` : ''}
                   </span>
                 </div>
+              )}
 
-                <div
-                  class="skeleton-panel"
-                  style={{ left: '24px', top: '560px', width: '776px', height: '120px' }}
-                >
+              {showSkeleton && (
+                <div class="skeleton-panel">
                   <div class="skeleton-explanation">
                     <span class="skeleton-title">Skeleton</span>
                     <div class="skeleton-desc">
-                      <p style={{ margin: 0, lineHeight: '18px' }}>Structure without styling.</p>
-                      <p style={{ margin: 0, lineHeight: '18px' }}>.card · 4 child elements</p>
+                      <div>Structure without styling.</div>
+                      <div>
+                        {selected?.name ?? 'Component'} · {skeleton.length} tagged{' '}
+                        {skeleton.length === 1 ? 'element' : 'elements'}
+                      </div>
                     </div>
                   </div>
                   <div class="skeleton-diagram">
-                    <div class="skeleton-row">header · label</div>
-                    <div class="skeleton-row">h3 · title + p · description</div>
-                    <div class="skeleton-row skeleton-row-error">footer · 2 buttons · gap 14</div>
+                    {skeleton.length === 0 ? (
+                      <div class="skeleton-row">
+                        {agentConnected
+                          ? 'This component is not rendered on the current page.'
+                          : 'Waiting for the app to connect.'}
+                      </div>
+                    ) : (
+                      skeleton.slice(0, 5).map((row) => (
+                        <div
+                          key={row.src}
+                          class={
+                            row.src === selectionSrcs[0] ? 'skeleton-row is-focus' : 'skeleton-row'
+                          }
+                        >
+                          {`<${row.tag}> · line ${row.line}`}
+                        </div>
+                      ))
+                    )}
+                    {skeleton.length > 5 && (
+                      <div class="skeleton-row">+{skeleton.length - 5} more</div>
+                    )}
                   </div>
                 </div>
-              </div>
+              )}
             </div>
 
-            {/* Inspector Sidebar (384px) */}
             <aside class="inspector" aria-label="Component inspector">
               <div class="inspector-heading">
                 <span class="inspector-title">Inspector</span>
-                <span class="inspector-subtitle">.card · CSS module · Used in 6 places</span>
+                <span class="inspector-subtitle">
+                  {selected
+                    ? [selected.name, ...sourceKinds, usageLabel].join(' · ')
+                    : 'Select a component'}
+                </span>
               </div>
 
-              <div class="tabs tabs-dark">
-                <button class="tab tab-dark-inactive">Props</button>
-                <button class="tab tab-dark-active">Styles</button>
-                <button class="tab tab-dark-inactive">Issues · 2</button>
+              <div class="tabs" role="tablist" aria-label="Inspector sections">
+                {(
+                  [
+                    ['props', 'Props'],
+                    ['styles', 'Styles'],
+                    ['issues', `Issues · ${selectedIssues}`],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={inspectorTab === id}
+                    class={inspectorTab === id ? 'tab is-active' : 'tab'}
+                    onClick={() => setInspectorTab(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
 
-              <div class="style-declarations">
-                <div class="style-declaration">
-                  <div class="decl-header">
-                    <span class="decl-label">Padding</span>
-                    <span class="decl-value">32 px</span>
-                  </div>
-                  <span class="decl-token">Token · --space-8</span>
-                  <div class="decl-provenance">
-                    <span class="decl-source">from .card in</span>
-                    <span class="decl-file">card.module.css:12</span>
-                  </div>
-                  <span class="decl-affects">affects 6 places</span>
+              {inspectorTab === 'props' && (
+                <div class="style-declarations">
+                  {!selected ? (
+                    <div class="muted-note">Select a component.</div>
+                  ) : selected.props.length === 0 ? (
+                    <div class="muted-note">{selected.name} takes no props.</div>
+                  ) : (
+                    selected.props.map((prop) => (
+                      <div class="style-declaration" key={prop.name}>
+                        <div class="decl-header">
+                          <span class="decl-label">{prop.name}</span>
+                          <span class="decl-value">{prop.required ? 'required' : 'optional'}</span>
+                        </div>
+                        {prop.type && <span class="decl-token">{prop.type}</span>}
+                        {prop.defaultValue !== undefined && (
+                          <span class="decl-source">Default · {prop.defaultValue}</span>
+                        )}
+                      </div>
+                    ))
+                  )}
                 </div>
+              )}
 
-                <div class="style-declaration style-declaration-error">
-                  <div class="decl-header">
-                    <span class="decl-label">01 · Gap</span>
-                    <span class="decl-value">14 px</span>
-                  </div>
-                  <span class="decl-token" style={{ color: 'var(--status-error)' }}>
-                    Hardcoded · expected --space-4 (16 px)
-                  </span>
-                  <div class="decl-provenance">
-                    <span class="decl-source">from .card footer in</span>
-                    <span class="decl-file">card.module.css:16</span>
-                  </div>
-                  <span class="decl-affects">affects 6 places</span>
-                  <span class="decl-near-match">Near-match: 2 px away from the spacing token.</span>
+              {inspectorTab === 'styles' && (
+                <div class="style-declarations">
+                  {showBoxModel && activeDetail && <BoxModel detail={activeDetail} />}
+                  {!activeDetail ? (
+                    <div class="muted-note">
+                      {selectedSources.length === 0
+                        ? agentConnected
+                          ? `${selected?.name ?? 'This component'} is not rendered on the current page. Navigate the preview to a page that uses it.`
+                          : 'Waiting for the app preview to connect.'
+                        : 'Reading element styles…'}
+                    </div>
+                  ) : styleCards.length === 0 ? (
+                    <div class="muted-note">
+                      No author styles were traced for this element. Use Inspect to pick another
+                      element.
+                    </div>
+                  ) : (
+                    <>
+                      {styleCards.slice(0, MAX_STYLE_CARDS).map((card) => (
+                        <StyleCardView key={card.key} card={card} usageCount={usageCount} />
+                      ))}
+                      {styleCards.length > MAX_STYLE_CARDS && (
+                        <div class="muted-note">
+                          +{styleCards.length - MAX_STYLE_CARDS} more declarations
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
+              )}
 
-                <div class="style-declaration">
-                  <div class="decl-header">
-                    <span class="decl-label">02 · Radius</span>
-                    <span class="decl-value">16 px</span>
-                  </div>
-                  <span class="decl-token">Hardcoded · matches --radius-lg</span>
-                  <div class="decl-provenance">
-                    <span class="decl-source">from .card in</span>
-                    <span class="decl-file">card.module.css:14</span>
-                  </div>
-                  <span class="decl-affects">affects 6 places</span>
+              {inspectorTab === 'issues' && (
+                <div class="style-declarations">
+                  {selectedDiagnostics.length === 0 ? (
+                    <div class="muted-note">
+                      No issues found for {selected?.name ?? 'this component'}.
+                    </div>
+                  ) : (
+                    selectedDiagnostics.map((diagnostic) => (
+                      <div
+                        class="style-declaration style-declaration-error"
+                        key={diagnostic.fingerprint}
+                      >
+                        <div class="decl-header">
+                          <span class="decl-label">{diagnosticTitle(diagnostic)}</span>
+                          <span class="decl-value">{diagnostic.severity}</span>
+                        </div>
+                        <span class="decl-near-match">{diagnostic.message}</span>
+                        <span class="decl-file">
+                          {formatLocation({
+                            file: diagnostic.file,
+                            line: diagnostic.range.start.line,
+                          })}
+                        </span>
+                        {diagnostic.fix && (
+                          <span class="decl-token">Replace with {diagnostic.fix.text}</span>
+                        )}
+                      </div>
+                    ))
+                  )}
                 </div>
-              </div>
-
-              <div class="inspector-actions">
-                <button class="btn inspector-action">Apply to source</button>
-              </div>
+              )}
 
               <div class="mvp-notice">
-                <span>MVP · Changes stay in this preview.</span>
-                <span>Apply to source is planned for v1.</span>
-                <span>Figma inspection · Later</span>
+                <span>MVP · Snoop is read-only; nothing here changes your source.</span>
+                <span class="link">Apply to source is planned for v1.</span>
               </div>
             </aside>
           </main>
-
           <footer class="status-bar">
             <div class="status-left">
-              <div class="connection-indicator">
-                {Icons.connected}
-                <span>Connected to localhost:3000</span>
+              <div
+                class={`connection-indicator is-${connection}`}
+                title={connectionLabel(connection)}
+              >
+                <span class="connection-dot" aria-hidden="true" />
+                <span>
+                  {connection === 'open'
+                    ? `Connected to ${host}`
+                    : connection === 'connecting'
+                      ? 'Connecting…'
+                      : 'Offline, retrying'}
+                </span>
               </div>
-              <span class="tech-stack">React · TypeScript</span>
+              <span>{agentConnected ? 'App connected' : 'No app'}</span>
+              <span>React · TypeScript</span>
             </div>
             <div class="status-right">
-              <span class="version-info">Synced just now</span>
-              <span class="version-info">Snoop UI v0.1.0</span>
+              <span>{statusLabel(status)}</span>
+              {stats && (
+                <span>
+                  {stats.files} files · {stats.cachedFiles} cached
+                </span>
+              )}
+              <span>Snoop UI</span>
             </div>
           </footer>
         </>
@@ -785,7 +993,7 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-// Tree components (simplified for new layout)
+// Tree components ------------------------------------------------------------
 interface TreeProps {
   items: ComponentTreeItem[];
   selectedId: string | null;
@@ -843,7 +1051,7 @@ function TreeBranch({
         diagnosticCounts={diagnosticCounts}
       />
       {hasChildren && !isCollapsed && (
-        <ul role="group">
+        <ul class="tree" role="group">
           {item.children.map((child) => (
             <TreeBranch
               key={child.node.id}
@@ -870,16 +1078,11 @@ interface FlatTreeProps {
 }
 
 function FlatTree({ nodes, selectedId, onSelect, diagnosticCounts }: FlatTreeProps) {
-  if (!nodes.length)
-    return (
-      <p class="muted-note" style={{ padding: '8px 12px' }}>
-        No components match that filter.
-      </p>
-    );
+  if (!nodes.length) return <p class="muted-note">No components match that filter.</p>;
   return (
     <ul class="tree" role="tree" aria-label="Filtered components">
       {nodes.map((node) => (
-        <li key={node.id}>
+        <li key={node.id} role="none">
           <NodeRow
             node={node}
             depth={0}
@@ -917,19 +1120,18 @@ function NodeRow({
   onToggle,
   diagnosticCounts,
 }: NodeRowProps) {
-  const counts = diagnosticCounts.get(node.id) ?? { total: 0, errors: 0, warnings: 0, infos: 0 };
-  const hasIssues = counts.total > 0;
+  const total = diagnosticCounts.get(node.id)?.total ?? 0;
   return (
     <div
-      class={isSelected ? 'tree-item tree-item-active' : 'tree-item'}
-      style={{ paddingLeft: `${12 + depth * 14}px` }}
+      class={isSelected ? 'tree-item is-selected' : 'tree-item'}
+      style={{ paddingLeft: `${depth * 16}px` }}
       role="treeitem"
       aria-selected={isSelected}
       aria-expanded={hasChildren ? !isCollapsed : undefined}
     >
       <button
         type="button"
-        class={hasChildren ? 'tree-item-icon' : 'tree-item-icon'}
+        class={isCollapsed ? 'tree-toggle is-collapsed' : 'tree-toggle'}
         onClick={() => onToggle(node.id)}
         disabled={!hasChildren}
         aria-label={
@@ -937,16 +1139,81 @@ function NodeRow({
         }
         tabIndex={-1}
       >
-        {hasChildren ? Icons.down : null}
+        {Icons.down}
       </button>
       <button type="button" class="tree-item-select" onClick={() => onSelect(node.id)}>
-        <span class="tree-item-icon">{Icons.box2}</span>
+        <span class="tree-item-icon">{hasChildren ? Icons.layers : Icons.box}</span>
         <span class="tree-item-text">{node.name}</span>
-        <span class="tree-item-badge">
-          {Icons[hasIssues ? 'issuesDetected' : 'noIssues']}
-          <span class={hasIssues ? 'issue-count-error' : 'issue-count'}>{counts.total}</span>
+        <span class="tree-item-status">
+          <span class={total > 0 ? 'status-dot has-issues' : 'status-dot'} aria-hidden="true" />
+          {total > 0 ? `${total} ${total === 1 ? 'issue' : 'issues'}` : 'Clear'}
         </span>
       </button>
+    </div>
+  );
+}
+
+function StyleCardView({ card, usageCount }: { card: StyleCard; usageCount: number }) {
+  const { source, issue } = card;
+  const fromLabel =
+    source.kind === 'inline'
+      ? 'from style attribute in'
+      : source.kind === 'tailwind'
+        ? 'from utility class in'
+        : `from ${card.selector ?? sourceLabel(source)} in`;
+  const affects = source.kind === 'css-module' || source.kind === 'stylesheet';
+
+  return (
+    <div class={issue ? 'style-declaration style-declaration-error' : 'style-declaration'}>
+      <div class="decl-header">
+        <span class="decl-label">{card.title}</span>
+        <span class="decl-value">{card.value}</span>
+      </div>
+      {card.token ? (
+        <span class="decl-token">Token · {card.token}</span>
+      ) : issue ? (
+        <span class="decl-token">
+          Hardcoded{issue.fix ? ` · use ${issue.fix.text}` : ` · ${diagnosticTitle(issue)}`}
+        </span>
+      ) : null}
+      {card.computed && <span class="decl-source">Computed · {card.computed}</span>}
+      <span class="decl-source">{fromLabel}</span>
+      <span class="decl-file">{formatLocation(source)}</span>
+      {affects && usageCount > 0 && (
+        <span class="decl-affects">
+          affects {usageCount} {usageCount === 1 ? 'place' : 'places'}
+        </span>
+      )}
+      {issue && <span class="decl-near-match">{issue.message}</span>}
+    </div>
+  );
+}
+
+function BoxModel({ detail }: { detail: ElementDetail }) {
+  const sides = (prefix: string, suffix = ''): string =>
+    ['top', 'right', 'bottom', 'left']
+      .map((side) => (detail.style[`${prefix}-${side}${suffix}`] ?? '0px').replace(/px$/, ''))
+      .join(' ');
+
+  return (
+    <div class="style-declaration">
+      <div class="decl-header">
+        <span class="decl-label">Box model</span>
+        <span class="decl-value">
+          {Math.round(detail.rect.width)} × {Math.round(detail.rect.height)}
+        </span>
+      </div>
+      <dl class="box-model">
+        <dt>margin</dt>
+        <dd>{sides('margin')}</dd>
+        <dt>border</dt>
+        <dd>{sides('border', '-width')}</dd>
+        <dt>padding</dt>
+        <dd>{sides('padding')}</dd>
+      </dl>
+      <span class="decl-source">
+        &lt;{detail.tag}&gt; · {detail.src.split('/').pop()}
+      </span>
     </div>
   );
 }
