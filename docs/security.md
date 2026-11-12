@@ -15,6 +15,18 @@ Snoop is local-first and intentionally boring about data.
 - No outbound network requests at install time or runtime.
 - No AI service or key handling in core.
 - No production build changes. The plugin does not run for production builds.
+- No source writes during measurement. The tagging transform changes the code
+  in memory as the dev server compiles it; the file on disk is untouched.
+
+## The runtime agent
+
+The agent is bundled ahead of time and served by the dev server to the app
+document. It opens one WebSocket to the local bridge and stays idle until a
+dashboard asks for measurements or inspect mode. It reads only the DOM of the
+app it runs in: geometry, computed style, and the `data-snoop-src` attributes
+that the tagging transform added. It does not read files, `localStorage`,
+cookies, or anything outside the app document, and it sends nothing anywhere
+except the local bridge.
 
 ## Local server protections
 

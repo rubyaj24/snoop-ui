@@ -1,4 +1,10 @@
 import type { Manifest } from '../schema/manifest.js';
+import {
+  isAgentMessage,
+  type AgentMessage,
+  type DashboardMessage,
+  type RelayEnvelope,
+} from '../runtime/protocol.js';
 
 const API_PREFIX = '/__snoop';
 
@@ -32,12 +38,15 @@ export interface SessionInfo {
   token: string;
   basePath: string;
   appUrl: string;
+  /** Optional editor link template, for example `vscode://file/{file}:{line}:{col}`. */
+  editor?: string;
 }
 
 export interface SocketHandlers {
   onOpen?: () => void;
   onClose?: () => void;
   onSnapshot?: (snapshot: ScanSnapshot) => void;
+  onRelay?: (message: AgentMessage) => void;
 }
 
 async function fetchJson<T>(path: string): Promise<T> {
@@ -73,6 +82,7 @@ export function connectSocket(token: string, handlers: SocketHandlers): WebSocke
   const url = new URL(`${API_PREFIX}/ws`, window.location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('token', token);
+  url.searchParams.set('role', 'dashboard');
 
   const socket = new WebSocket(url);
 
@@ -86,9 +96,17 @@ export function connectSocket(token: string, handlers: SocketHandlers): WebSocke
 
   socket.addEventListener('message', (event) => {
     const message = parseMessage(event.data);
-    if (message) {
-      handlers.onSnapshot?.(message);
+
+    if (!message) {
+      return;
     }
+
+    if (message.kind === 'snapshot') {
+      handlers.onSnapshot?.(message.snapshot);
+      return;
+    }
+
+    handlers.onRelay?.(message.payload);
   });
 
   return socket;
@@ -98,7 +116,15 @@ export function requestRefresh(socket: WebSocket): void {
   socket.send(JSON.stringify({ type: 'refresh' }));
 }
 
-function parseMessage(data: unknown): ScanSnapshot | undefined {
+export function sendRelay(socket: WebSocket, payload: DashboardMessage): void {
+  const envelope: RelayEnvelope = { type: 'relay', payload };
+  socket.send(JSON.stringify(envelope));
+}
+
+type ParsedMessage =
+  { kind: 'snapshot'; snapshot: ScanSnapshot } | { kind: 'relay'; payload: AgentMessage };
+
+function parseMessage(data: unknown): ParsedMessage | undefined {
   if (typeof data !== 'string') {
     return undefined;
   }
@@ -110,21 +136,29 @@ function parseMessage(data: unknown): ScanSnapshot | undefined {
     return undefined;
   }
 
-  if (!isRecord(value) || value.type !== 'snapshot' || !isRecord(value.snapshot)) {
+  if (!isRecord(value)) {
     return undefined;
   }
 
-  const snapshot = value.snapshot;
+  if (value.type === 'snapshot' && isRecord(value.snapshot)) {
+    const snapshot = value.snapshot;
 
-  if (
-    typeof snapshot.status !== 'string' ||
-    typeof snapshot.updatedAt !== 'number' ||
-    !isRecord(snapshot.manifest)
-  ) {
-    return undefined;
+    if (
+      typeof snapshot.status !== 'string' ||
+      typeof snapshot.updatedAt !== 'number' ||
+      !isRecord(snapshot.manifest)
+    ) {
+      return undefined;
+    }
+
+    return { kind: 'snapshot', snapshot: snapshot as unknown as ScanSnapshot };
   }
 
-  return snapshot as unknown as ScanSnapshot;
+  if (value.type === 'relay' && isRecord(value.payload) && isAgentMessage(value.payload)) {
+    return { kind: 'relay', payload: value.payload };
+  }
+
+  return undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

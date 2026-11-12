@@ -16,6 +16,10 @@ export interface SnoopMiddlewareOptions {
   clientDir: string;
   basePath?: string;
   appUrl?: string;
+  /** Optional editor link template, for example `vscode://file/{file}:{line}:{col}`. */
+  editor?: string;
+  /** Optional source of the number of connected runtime agents. */
+  agents?: { agentCount(): number };
 }
 
 const API_PREFIX = '/__snoop';
@@ -75,6 +79,7 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
           token: options.service.token,
           basePath,
           appUrl,
+          ...(options.editor ? { editor: options.editor } : {}),
         });
         return;
       case `${API_PREFIX}/manifest`:
@@ -86,6 +91,7 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
           status: snapshot.status,
           ...(snapshot.stats ? { stats: snapshot.stats } : {}),
           ...(snapshot.error ? { error: snapshot.error } : {}),
+          ...(options.agents ? { agents: options.agents.agentCount() } : {}),
           updatedAt: snapshot.updatedAt,
         });
         return;

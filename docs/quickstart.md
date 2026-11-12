@@ -37,16 +37,36 @@ The dashboard shows three things:
 - **Preview** — your running app in an iframe, so the dashboard and the app
   share one origin.
 - **Detail** — props, source location, and render relationships for the
-  selected component.
+  selected component, plus the measured geometry and computed style of the
+  elements it renders.
 
 The dashboard stays in sync with the project: the plugin watches your source
 files, rescans after a change, and pushes the new manifest over a local
 WebSocket bridge. Press **Refresh** to rescan on demand.
 
-Runtime measurement, the overlay, and click-to-source land in M3. The shell
-above reports source facts only.
+## 4. Measure the running app
 
-## 4. Scan without the dashboard
+The plugin adds `data-snoop-src="file:line:col"` to intrinsic JSX elements while
+the dev server compiles your source, and loads a small runtime agent into the
+app. Open `/ui`, wait for **App connected** in the toolbar, and select a
+component:
+
+- **Geometry** lists every rendered element the component owns, with its real
+  width, height, and position from the browser. Components that are not on the
+  current route show **Not rendered on the current route** instead of a guess.
+- **Computed style** shows curated values for the selected element, read from
+  the browser's own `getComputedStyle`.
+- **Inspect** turns the preview into a picker. Click an element in the app and
+  the dashboard selects the component that renders it, and the overlay outlines
+  the measured boxes.
+- **Open source** opens the component's file and line in your editor when
+  `editor` is set in `snoop.config.ts`.
+
+Inspect mode intercepts clicks while it is on, so turn it off to use the app
+normally. The tagging transform and the agent only exist in dev; nothing is
+written to your source files.
+
+## 5. Scan without the dashboard
 
 ```bash
 pnpm snoop scan
@@ -60,17 +80,19 @@ The manifest is written to `.snoop/manifest.json`. Do not create a root
 The plugin adds a small read-only API next to your app. It is useful for
 debugging and for other tools:
 
-| Endpoint            | Purpose                                            |
-| ------------------- | -------------------------------------------------- |
-| `/ui`               | The dashboard shell                                |
-| `/__snoop/session`  | Session token, dashboard path, and preview URL     |
-| `/__snoop/manifest` | The current manifest, same shape as the CLI output |
-| `/__snoop/status`   | Scan status, counts, and the last scan time        |
-| `/__snoop/health`   | Liveness probe                                     |
-| `/__snoop/ws`       | WebSocket bridge that pushes manifest snapshots    |
+| Endpoint            | Purpose                                                         |
+| ------------------- | --------------------------------------------------------------- |
+| `/ui`               | The dashboard shell                                             |
+| `/__snoop/session`  | Session token, dashboard path, preview URL, and editor template |
+| `/__snoop/manifest` | The current manifest, same shape as the CLI output              |
+| `/__snoop/status`   | Scan status, counts, connected agents, and the last scan time   |
+| `/__snoop/health`   | Liveness probe                                                  |
+| `/__snoop/ws`       | WebSocket bridge: manifest snapshots plus dashboard/agent relay |
 
 Only `GET` and `HEAD` are accepted. The WebSocket bridge validates the request
-origin and a per-session token before it sends anything.
+origin and a per-session token before it sends anything. The dashboard connects
+as a `dashboard` role; the runtime agent connects as `agent`. The bridge relays
+messages between them and never interprets them.
 
 ## Next
 

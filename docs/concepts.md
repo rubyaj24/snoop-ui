@@ -64,14 +64,18 @@ a small API under `/__snoop`:
 - `/__snoop/manifest` returns the current manifest, in exactly the shape that
   `snoop scan` writes to disk.
 - `/__snoop/status` returns the scan state (`idle`, `scanning`, `ready`,
-  `error`), file and component counts, and the time of the last scan.
+  `error`), file and component counts, the number of connected runtime agents,
+  and the time of the last scan.
 - `/__snoop/health` is a liveness probe.
 - `/__snoop/ws` is the WebSocket bridge. It sends the current snapshot on
   connect and pushes a new snapshot after every scan.
 
-The bridge is read-only. It accepts `ping` (answered with `pong`) and
-`refresh` (rescan now); it ignores everything else. Requests must carry a
-matching `Origin` header and the session token from `/__snoop/session`.
+The bridge also relays measurement traffic. Dashboards connect with
+`role=dashboard`, runtime agents connect with `role=agent`, and the server
+forwards `relay` messages from one side to the other. It never interprets the
+payload. Dashboards can still send `ping` (answered with `pong`) and `refresh`
+(rescan now); agents cannot trigger a rescan. Requests must carry a matching
+`Origin` header and the session token from `/__snoop/session`.
 
 Scans are incremental in practice: the plugin uses Vite's own file watcher,
 debounces change events, and re-runs the scanner, which reuses its
@@ -79,17 +83,41 @@ content-hash cache. A failed file becomes a warning in the dashboard, never a
 failed server.
 
 The dashboard renders the component tree, the detail of the selected
-component, the preview iframe, and any scan warnings. Runtime measurement,
-the overlay, and click-to-source are M3 work; until then the dashboard reports
-source facts only.
+component, the preview iframe, and any scan warnings. The detail panel also
+shows measured geometry and computed style for components that are rendered in
+the running app.
+
+## Source tagging
+
+While the dev server compiles a file, the plugin inserts a
+`data-snoop-src="file:line:col"` attribute into every intrinsic JSX element. The
+transform edits the original source text instead of regenerating it, so
+formatting and comments are preserved. Components, member expressions,
+fragments, and elements that already carry the attribute are left alone, and an
+unparsable file is returned untouched.
+
+Snoop does not depend on React fiber internals or `_debugSource`; React 19
+removed them. The scanner builds a containment index from component source
+ranges, and the dashboard maps a tagged element to the innermost component whose
+range contains it. That is how **Inspect** turns a click in the app into a
+selected component.
 
 ## Measurement model
 
 The dashboard embeds the running app in a same-origin iframe. The runtime agent
 lives inside the app, measures rendered elements, and draws the overlay in the
-app document. A pop-out tab is the fallback when framing is blocked. Components
-that are not rendered on the current route are shown as not rendered rather than
-guessed.
+app document. A pop-out tab is the fallback when framing is blocked.
+Components that are not rendered on the current route are shown as not rendered
+rather than guessed.
+
+The agent measures visible tagged elements with the browser's own
+`getBoundingClientRect`. Zero-size, `display: none`, `visibility: hidden`, and
+`opacity: 0` elements are skipped, because they are not rendered. Full computed
+style is sent for one selected element, not for every element, so the agent
+stays cheap.
+
+The geometry parity test compares Snoop's numbers with the browser's own values
+within 1px. If they disagree, that is a bug, not a rounding preference.
 
 ## Style provenance
 

@@ -5,11 +5,14 @@ import {
   fetchSession,
   fetchStatus,
   requestRefresh,
+  sendRelay,
   type ScanSnapshot,
   type ScanStatus,
   type SessionInfo,
 } from './api.js';
 import { filterNodes, indexManifest, type ComponentTreeItem, type ManifestIndex } from './tree.js';
+import { buildContainmentIndex, type ContainmentIndex } from '../scanner/containment.js';
+import type { AgentMessage, ElementDetail, MeasuredElement } from '../runtime/protocol.js';
 import type { ComponentNode, ScanError } from '../schema/manifest.js';
 
 type ConnectionState = 'connecting' | 'open' | 'closed';
@@ -26,7 +29,14 @@ export function App() {
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const [previewKey, setPreviewKey] = useState(0);
+  const [agentConnected, setAgentConnected] = useState(false);
+  const [inspectEnabled, setInspectEnabled] = useState(false);
+  const [elements, setElements] = useState<MeasuredElement[]>([]);
+  const [detail, setDetail] = useState<ElementDetail | null>(null);
+  const [hoverSrc, setHoverSrc] = useState<string | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const containmentRef = useRef<ContainmentIndex | null>(null);
+  const selectionRef = useRef<string[]>([]);
 
   const applySnapshot = useCallback((next: ScanSnapshot) => {
     setSnapshot((current) => {
@@ -76,6 +86,34 @@ export function App() {
     };
   }, [loadHttp]);
 
+  const handleRelay = useCallback((message: AgentMessage) => {
+    switch (message.kind) {
+      case 'presence':
+        setAgentConnected(message.connected);
+        break;
+      case 'ready':
+        setAgentConnected(true);
+        break;
+      case 'elements':
+        setAgentConnected(true);
+        setElements(message.elements);
+        break;
+      case 'detail':
+        setDetail(message.detail);
+        break;
+      case 'click': {
+        const componentId = containmentRef.current?.resolve(message.src);
+        if (componentId) {
+          setSelectedId(componentId);
+        }
+        break;
+      }
+      case 'hover':
+        setHoverSrc(message.src);
+        break;
+    }
+  }, []);
+
   useEffect(() => {
     if (!session) {
       return;
@@ -91,11 +129,19 @@ export function App() {
       socket = connectSocket(session?.token ?? '', {
         onOpen() {
           setConnection('open');
+
+          const current = socketRef.current;
+          if (current && current.readyState === WebSocket.OPEN) {
+            sendRelay(current, { kind: 'measure', enabled: true });
+            sendRelay(current, { kind: 'select', srcs: selectionRef.current });
+            sendRelay(current, { kind: 'sync' });
+          }
         },
         onSnapshot(next) {
           applySnapshot(next);
           setConnection('open');
         },
+        onRelay: handleRelay,
         onClose() {
           if (closed) {
             return;
@@ -125,9 +171,17 @@ export function App() {
       socket?.close();
       socketRef.current = null;
     };
-  }, [session, applySnapshot]);
+  }, [session, applySnapshot, handleRelay]);
 
   const index = useMemo(() => (snapshot ? indexManifest(snapshot.manifest) : null), [snapshot]);
+  const containment = useMemo(
+    () => (snapshot ? buildContainmentIndex(snapshot.manifest) : null),
+    [snapshot],
+  );
+
+  useEffect(() => {
+    containmentRef.current = containment;
+  }, [containment]);
 
   useEffect(() => {
     if (!index) {
@@ -175,6 +229,37 @@ export function App() {
   const errors = snapshot?.manifest.errors ?? [];
   const filtered = useMemo(() => (index ? filterNodes(index.nodes, query) : []), [index, query]);
 
+  const selectedSources = useMemo(() => {
+    if (!selected || !containment) {
+      return [];
+    }
+
+    return elements
+      .filter((element) => containment.contains(selected.id, element.src))
+      .map((element) => element.src);
+  }, [selected, containment, elements]);
+
+  useEffect(() => {
+    selectionRef.current = selectedSources;
+
+    const socket = socketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      return;
+    }
+
+    sendRelay(socket, { kind: 'select', srcs: selectedSources });
+  }, [selectedSources]);
+
+  const toggleInspect = useCallback(() => {
+    const next = !inspectEnabled;
+    setInspectEnabled(next);
+
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      sendRelay(socket, { kind: 'inspect', enabled: next });
+    }
+  }, [inspectEnabled]);
+
   return (
     <div class="app">
       <header class="topbar">
@@ -213,6 +298,31 @@ export function App() {
                 ? 'Connecting'
                 : 'Offline'}
           </span>
+
+          <span
+            class={`live-indicator ${agentConnected ? 'is-open' : 'is-offline'}`}
+            title={
+              agentConnected
+                ? 'The runtime agent is connected to the app'
+                : 'The runtime agent is not connected to the app yet'
+            }
+          >
+            <span class="live-dot" aria-hidden="true" />
+            {agentConnected ? 'App connected' : 'No app'}
+          </span>
+
+          <button
+            type="button"
+            class={inspectEnabled ? 'button is-active' : 'button'}
+            onClick={toggleInspect}
+            disabled={!agentConnected}
+            title="Click an element in the app to find its source"
+          >
+            <span class="inspect-icon" aria-hidden="true">
+              ⌖
+            </span>
+            Inspect
+          </button>
 
           <button
             type="button"
@@ -359,7 +469,17 @@ export function App() {
             </section>
 
             <aside class="panel detail-panel" aria-label="Component detail">
-              <DetailPanel node={selected} index={index} onSelect={setSelectedId} />
+              <DetailPanel
+                node={selected}
+                index={index}
+                containment={containment}
+                elements={elements}
+                detail={detail}
+                agentConnected={agentConnected}
+                hoverSrc={hoverSrc}
+                editor={session?.editor}
+                onSelect={setSelectedId}
+              />
             </aside>
           </main>
         </>
@@ -536,10 +656,41 @@ function NodeRow({
 interface DetailPanelProps {
   node: ComponentNode | null;
   index: ManifestIndex | null;
+  containment: ContainmentIndex | null;
+  elements: MeasuredElement[];
+  detail: ElementDetail | null;
+  agentConnected: boolean;
+  hoverSrc: string | null;
+  editor?: string;
   onSelect: (id: string) => void;
 }
 
-function DetailPanel({ node, index, onSelect }: DetailPanelProps) {
+const HIGHLIGHTED_STYLE_PROPERTIES = [
+  'display',
+  'position',
+  'width',
+  'height',
+  'color',
+  'background-color',
+  'font-size',
+  'font-weight',
+  'line-height',
+  'border-radius',
+  'box-shadow',
+  'opacity',
+];
+
+function DetailPanel({
+  node,
+  index,
+  containment,
+  elements,
+  detail,
+  agentConnected,
+  hoverSrc,
+  editor,
+  onSelect,
+}: DetailPanelProps) {
   if (!node) {
     return (
       <>
@@ -558,12 +709,28 @@ function DetailPanel({ node, index, onSelect }: DetailPanelProps) {
   const location = node.loc
     ? `${node.file}:${node.loc.start.line}:${node.loc.start.col}`
     : node.file;
+  const measured = containment
+    ? elements.filter((element) => containment.contains(node.id, element.src))
+    : [];
+  const editorHref = buildEditorHref(editor, node);
+  const styleEntries = detail
+    ? HIGHLIGHTED_STYLE_PROPERTIES.filter((property) => detail.style[property]).map(
+        (property) => [property, detail.style[property] ?? ''] as const,
+      )
+    : [];
 
   return (
     <>
       <div class="panel-head">
         <h2>Detail</h2>
-        <span class="chip">component</span>
+        <div class="detail-head-actions">
+          {editorHref ? (
+            <a class="button button-quiet" href={editorHref} target="_blank" rel="noreferrer">
+              Open source
+            </a>
+          ) : null}
+          <span class="chip">component</span>
+        </div>
       </div>
 
       <div class="detail-scroll">
@@ -587,6 +754,62 @@ function DetailPanel({ node, index, onSelect }: DetailPanelProps) {
             <dd class="mono break-all">{node.id}</dd>
           </div>
         </dl>
+
+        <section class="detail-section">
+          <h4>
+            Geometry <span class="count">{measured.length}</span>
+          </h4>
+
+          {!agentConnected ? (
+            <p class="muted-note">
+              The runtime agent is not connected. Open the app in the preview to measure it.
+            </p>
+          ) : measured.length === 0 ? (
+            <p class="muted-note">Not rendered on the current route.</p>
+          ) : (
+            <ul class="geometry">
+              {measured.slice(0, 8).map((element) => (
+                <li key={element.src} class={hoverSrc === element.src ? 'is-hovered' : undefined}>
+                  <span class="geometry-tag mono">{element.tag}</span>
+                  <span class="mono">
+                    {Math.round(element.rect.width)} × {Math.round(element.rect.height)}
+                  </span>
+                  <span class="mono geometry-position">
+                    {Math.round(element.rect.x)}, {Math.round(element.rect.y)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {measured.length > 8 ? (
+            <p class="muted-note">+{measured.length - 8} more elements.</p>
+          ) : null}
+        </section>
+
+        {styleEntries.length > 0 ? (
+          <section class="detail-section">
+            <h4>Computed style</h4>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Property</th>
+                    <th scope="col">Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {styleEntries.map(([property, value]) => (
+                    <tr key={property}>
+                      <td class="mono">{property}</td>
+                      <td class="mono type-cell">{value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
 
         <section class="detail-section">
           <h4>
@@ -634,14 +857,6 @@ function DetailPanel({ node, index, onSelect }: DetailPanelProps) {
 
         <RelatedList title="Renders" nodes={renders} onSelect={onSelect} />
         <RelatedList title="Rendered by" nodes={renderedBy} onSelect={onSelect} />
-
-        <section class="detail-section measurement-note">
-          <h4>Geometry</h4>
-          <p>
-            Runtime measurement and click-to-source are not part of this shell yet. This view
-            reports source facts only.
-          </p>
-        </section>
       </div>
     </>
   );
@@ -734,6 +949,17 @@ function formatClock(value: number): string {
 
 function fileName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
+}
+
+function buildEditorHref(template: string | undefined, node: ComponentNode): string | undefined {
+  if (!template || !node.loc) {
+    return undefined;
+  }
+
+  return template
+    .replaceAll('{file}', encodeURI(node.file))
+    .replaceAll('{line}', String(node.loc.start.line))
+    .replaceAll('{col}', String(node.loc.start.col));
 }
 
 function errorMessage(error: unknown): string {

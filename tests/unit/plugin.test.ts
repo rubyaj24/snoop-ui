@@ -1,16 +1,22 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createServer, type ViteDevServer } from 'vite';
 import { WebSocket } from 'ws';
 import { snoop } from '../../src/plugin/vite.js';
 
 const temporaryDirectories: string[] = [];
+const workspaceRoot = resolve(dirname(new URL(import.meta.url).pathname), '../..');
 
 async function createProject(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 'snoop-plugin-'));
+  // The fixture lives inside the workspace so Vite can resolve React from the
+  // repository's own node_modules.
+  const base = join(workspaceRoot, '.tmp');
+  await mkdir(base, { recursive: true });
+
+  const directory = await mkdtemp(join(base, 'snoop-plugin-'));
   temporaryDirectories.push(directory);
   await mkdir(join(directory, 'src'), { recursive: true });
   await writeFile(
@@ -199,6 +205,32 @@ describe('vite plugin dev server', () => {
       expect(updated.manifest.nodes.map((node) => node.name)).toEqual(
         expect.arrayContaining(['App', 'Extra']),
       );
+
+      const transformed = await server.transformRequest('/src/App.tsx');
+      expect(transformed?.code).toContain('data-snoop-src');
+      expect(transformed?.code).toContain('src/App.tsx:1:32');
+
+      const resolved = await server.pluginContainer.resolveId('virtual:snoop-agent');
+      expect(resolved?.id).toContain('snoop-agent');
+
+      const agentModule = await server.pluginContainer.load(resolved?.id ?? '');
+      expect(typeof agentModule).toBe('string');
+      expect(String(agentModule)).toContain('snoop');
+
+      const html = await server.transformIndexHtml(
+        '/index.html',
+        '<!doctype html><html><head></head><body></body></html>',
+      );
+
+      // Vite rewrites the injected inline module into a proxied module, which
+      // is what makes the virtual agent resolve in the browser.
+      expect(html).toContain('html-proxy');
+
+      const proxyUrl = /src="([^"]*html-proxy[^"]*)"/.exec(html)?.[1];
+      expect(proxyUrl).toBeDefined();
+
+      const proxy = await fetch(`${base}${String(proxyUrl).replace(/&(amp);/g, '&')}`);
+      expect(await proxy.text()).toContain('virtual:snoop-agent');
     } finally {
       socket?.close();
       await server?.close();

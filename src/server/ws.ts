@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
+import { parseRole, type BridgeRole } from '../runtime/protocol.js';
 import type { ScanService, ScanSnapshot } from './service.js';
 
 export interface SnoopWebSocketOptions {
@@ -10,23 +11,35 @@ export interface SnoopWebSocketOptions {
 
 export interface SnoopWebSocketBridge {
   handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void;
+  /** Number of runtime agents currently connected. */
+  agentCount(): number;
   close(): void;
 }
 
 interface ClientMessage {
   type?: unknown;
+  payload?: unknown;
+}
+
+interface ClientState {
+  role: BridgeRole;
 }
 
 const DEFAULT_PATH = '/__snoop/ws';
 
 /**
- * Read-only WebSocket bridge. It validates the origin and the per-session
- * token, sends the current snapshot on connect, and pushes every scan update.
+ * Read-only WebSocket bridge.
+ *
+ * It validates the origin and the per-session token, sends the current
+ * snapshot on connect, pushes every scan update, and relays messages between
+ * the dashboard and the runtime agents. The bridge never inspects a relayed
+ * payload.
  */
 export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSocketBridge {
   const path = options.path ?? DEFAULT_PATH;
   const { service } = options;
   const wss = new WebSocketServer({ noServer: true });
+  const clients = new Map<WebSocket, ClientState>();
   const unsubscribe = service.subscribe((snapshot) => broadcast(snapshot));
 
   function broadcast(snapshot: ScanSnapshot): void {
@@ -37,6 +50,33 @@ export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSo
         client.send(payload);
       }
     }
+  }
+
+  function relay(from: BridgeRole, payload: unknown): void {
+    if (typeof payload !== 'object' || payload === null) {
+      return;
+    }
+
+    const target: BridgeRole = from === 'agent' ? 'dashboard' : 'agent';
+    const message = JSON.stringify({ type: 'relay', payload });
+
+    for (const [client, state] of clients) {
+      if (state.role === target && client.readyState === WebSocket.OPEN) {
+        client.send(message);
+      }
+    }
+  }
+
+  function agentCount(): number {
+    let count = 0;
+
+    for (const state of clients.values()) {
+      if (state.role === 'agent') {
+        count += 1;
+      }
+    }
+
+    return count;
   }
 
   function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
@@ -56,13 +96,21 @@ export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSo
       return;
     }
 
+    const role = parseRole(url.searchParams.get('role'));
+
     wss.handleUpgrade(req, socket, head, (client) => {
+      clients.set(client, { role });
       wss.emit('connection', client, req);
     });
   }
 
   wss.on('connection', (client) => {
     client.send(JSON.stringify({ type: 'snapshot', snapshot: service.getSnapshot() }));
+
+    const state = clients.get(client);
+    if (state?.role === 'agent') {
+      relay('agent', { kind: 'presence', connected: true });
+    }
 
     client.on('message', (data) => {
       let message: ClientMessage;
@@ -73,16 +121,34 @@ export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSo
         return;
       }
 
+      const state = clients.get(client);
+
       if (message.type === 'ping') {
         client.send(JSON.stringify({ type: 'pong' }));
       } else if (message.type === 'refresh') {
-        void service.refresh();
+        if (state?.role === 'dashboard') {
+          void service.refresh();
+        }
+      } else if (message.type === 'relay') {
+        if (state) {
+          relay(state.role, message.payload);
+        }
+      }
+    });
+
+    client.on('close', () => {
+      const previous = clients.get(client);
+      clients.delete(client);
+
+      if (previous?.role === 'agent' && agentCount() === 0) {
+        relay('agent', { kind: 'presence', connected: false });
       }
     });
   });
 
   return {
     handleUpgrade,
+    agentCount,
     close() {
       unsubscribe();
 
@@ -90,6 +156,7 @@ export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSo
         client.terminate();
       }
 
+      clients.clear();
       wss.close();
     },
   };
