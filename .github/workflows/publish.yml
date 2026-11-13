@@ -54,7 +54,7 @@ jobs:
         run: pnpm run lint
 
       - name: Publish to npm
-        run: pnpm publish --access public --no-git-checks
+        run: pnpm publish --filter "@snoop-ui/*" --access public --no-git-checks
 
   publish-beta:
     name: Publish Beta to npm
@@ -101,4 +101,4 @@ jobs:
         run: pnpm run lint
 
       - name: Publish beta to npm
-        run: pnpm publish --tag beta --access public --no-git-checks
+        run: pnpm publish --filter "@snoop-ui/*" --tag beta --access public --no-git-checks
