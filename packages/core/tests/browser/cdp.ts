@@ -31,6 +31,20 @@ export async function findBrowser(): Promise<string | undefined> {
     return explicit;
   }
 
+  // Try using `which` to find the browser dynamically (works for browser-actions/setup-chrome)
+  const whichCommands = ['google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser'];
+  for (const cmd of whichCommands) {
+    try {
+      const { spawnSync } = await import('node:child_process');
+      const result = spawnSync('which', [cmd], { encoding: 'utf8' });
+      if (result.status === 0 && result.stdout.trim() && existsSync(result.stdout.trim())) {
+        return result.stdout.trim();
+      }
+    } catch {
+      // Ignore errors
+    }
+  }
+
   const candidates = [
     '/usr/bin/google-chrome-stable',
     '/usr/bin/google-chrome',
