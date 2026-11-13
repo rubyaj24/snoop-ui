@@ -55,6 +55,8 @@ jobs:
 
       - name: Publish to npm
         run: pnpm publish --filter "@snoop-ui/*" --access public --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   publish-beta:
     name: Publish Beta to npm
@@ -102,3 +104,5 @@ jobs:
 
       - name: Publish beta to npm
         run: pnpm publish --filter "@snoop-ui/*" --tag beta --access public --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
