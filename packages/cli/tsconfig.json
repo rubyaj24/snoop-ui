@@ -18,8 +18,8 @@
     "allowImportingTsExtensions": true,
     "types": ["node"],
     "paths": {
-      "@snoop-ui/core/*": ["../core/src/*"],
-      "@snoop-ui/cli/*": ["./src/*"]
+      "@rubyaj24/core/*": ["../core/src/*"],
+      "@rubyaj24/cli/*": ["./src/*"]
     }
   },
   "include": ["src/**/*", "tests/**/*", "scripts/**/*"],

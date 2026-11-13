@@ -17,8 +17,8 @@
     "noEmit": true,
     "types": ["node"],
     "paths": {
-      "@snoop-ui/core/*": ["../core/src/*"],
-      "@snoop-ui/unplugin/*": ["../unplugin/src/*"]
+      "@rubyaj24/core/*": ["../core/src/*"],
+      "@rubyaj24/unplugin/*": ["../unplugin/src/*"]
     }
   },
   "include": ["src/**/*", "tests/**/*"],

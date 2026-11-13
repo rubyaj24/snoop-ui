@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
-import { loadConfig } from '@snoop-ui/core/config.js';
-import { scanProject, writeManifest, type ScanResult } from '@snoop-ui/core/scanner/index.js';
+import { loadConfig } from '@rubyaj24/core/config.js';
+import { scanProject, writeManifest, type ScanResult } from '@rubyaj24/core/scanner/index.js';
 
 export interface ScanOptions {
   cwd?: string;
