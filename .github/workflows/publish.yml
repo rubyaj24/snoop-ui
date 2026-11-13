@@ -32,6 +32,12 @@ jobs:
       - name: Install Chrome
         uses: browser-actions/setup-chrome@latest
 
+      - name: Set SNOOP_CHROME
+        run: |
+          CHROME_PATH=$(which google-chrome || which google-chrome-stable || which chromium || which chromium-browser)
+          echo "SNOOP_CHROME=$CHROME_PATH" >> $GITHUB_ENV
+          echo "Using Chrome at: $CHROME_PATH"
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -72,6 +78,12 @@ jobs:
 
       - name: Install Chrome
         uses: browser-actions/setup-chrome@latest
+
+      - name: Set SNOOP_CHROME
+        run: |
+          CHROME_PATH=$(which google-chrome || which google-chrome-stable || which chromium || which chromium-browser)
+          echo "SNOOP_CHROME=$CHROME_PATH" >> $GITHUB_ENV
+          echo "Using Chrome at: $CHROME_PATH"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
