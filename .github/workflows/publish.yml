@@ -55,7 +55,7 @@ jobs:
         run: npm config set registry https://registry.npmjs.org
 
       - name: Publish to npm
-        run: pnpm publish --filter "@snoop-ui/*" --access public --no-git-checks
+        run: pnpm publish --filter "@snoop-ui/*" --access public --no-git-checks --no-provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -106,6 +106,6 @@ jobs:
         run: npm config set registry https://registry.npmjs.org
 
       - name: Publish beta to npm
-        run: pnpm publish --filter "@snoop-ui/*" --tag beta --access public --no-git-checks
+        run: pnpm publish --filter "@snoop-ui/*" --tag beta --access public --no-git-checks --no-provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
