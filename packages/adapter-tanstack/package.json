@@ -1,6 +1,6 @@
 {
-  "name": "@snoop-ui/adapter-tanstack",
-  "version": "0.1.0-beta.13",
+  "name": "@rubyaj24/adapter-tanstack",
+  "version": "0.1.0-beta.14",
   "license": "MIT",
   "type": "module",
   "description": "Snoop TanStack Start adapter",
@@ -27,8 +27,8 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@snoop-ui/unplugin": "workspace:*",
-    "@snoop-ui/core": "workspace:*"
+    "@rubyaj24/unplugin": "workspace:*",
+    "@rubyaj24/core": "workspace:*"
   },
   "peerDependencies": {
     "@tanstack/start": "^1.0.0",

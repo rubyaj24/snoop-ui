@@ -1,6 +1,6 @@
 {
-  "name": "@snoop-ui/adapter-vite",
-  "version": "0.1.0-beta.13",
+  "name": "@rubyaj24/adapter-vite",
+  "version": "0.1.0-beta.14",
   "license": "MIT",
   "type": "module",
   "description": "Snoop Vite adapter - Vite plugin with dev server integration",
@@ -43,8 +43,8 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@snoop-ui/unplugin": "workspace:*",
-    "@snoop-ui/core": "workspace:*"
+    "@rubyaj24/unplugin": "workspace:*",
+    "@rubyaj24/core": "workspace:*"
   },
   "peerDependencies": {
     "vite": "^7.0.0 || ^8.0.0"

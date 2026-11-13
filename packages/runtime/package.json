@@ -1,6 +1,6 @@
 {
-  "name": "@snoop-ui/runtime",
-  "version": "0.1.0-beta.13",
+  "name": "@rubyaj24/runtime",
+  "version": "0.1.0-beta.14",
   "license": "MIT",
   "type": "module",
   "description": "Snoop browser runtime agent",

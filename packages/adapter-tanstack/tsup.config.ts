@@ -7,7 +7,7 @@ export default defineConfig({
   splitting: false,
   sourcemap: true,
   clean: true,
-  external: ['@tanstack/start', 'vite', '@snoop-ui/core', '@snoop-ui/unplugin'],
+  external: ['@tanstack/start', 'vite', '@rubyaj24/core', '@rubyaj24/unplugin'],
   platform: 'node',
   target: 'node22',
   tsconfig: './tsconfig.json',

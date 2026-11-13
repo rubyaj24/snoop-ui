@@ -2,7 +2,7 @@
 import { resolve } from 'node:path';
 import { cac } from 'cac';
 import { readFileSync } from 'node:fs';
-import { relativePosix } from '@snoop-ui/core/utils/paths.js';
+import { relativePosix } from '@rubyaj24/core/utils/paths.js';
 import { initConfig } from './init.js';
 import { DEFAULT_MANIFEST_PATH, runScan } from './scan.js';
 
