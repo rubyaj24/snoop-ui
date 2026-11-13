@@ -55,7 +55,16 @@ jobs:
         run: npm config set registry https://registry.npmjs.org
 
       - name: Publish to npm
-        run: pnpm publish --filter "@rubyaj24/*" --access public --no-git-checks --no-provenance
+        run: |
+          for pkg in packages/*/; do
+            if [ -f "$pkg/package.json" ]; then
+              name=$(node -p "require('$pkg/package.json').name")
+              if [[ $name == @rubyaj24/* ]]; then
+                echo "Publishing $name from $pkg"
+                (cd "$pkg" && npm publish --access public --no-provenance --tag beta)
+              fi
+            fi
+          done
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -106,6 +115,15 @@ jobs:
         run: npm config set registry https://registry.npmjs.org
 
       - name: Publish beta to npm
-        run: pnpm publish --filter "@rubyaj24/*" --tag beta --access public --no-git-checks --no-provenance
+        run: |
+          for pkg in packages/*/; do
+            if [ -f "$pkg/package.json" ]; then
+              name=$(node -p "require('$pkg/package.json').name")
+              if [[ $name == @rubyaj24/* ]]; then
+                echo "Publishing $name from $pkg"
+                (cd "$pkg" && npm publish --access public --no-provenance --tag beta)
+              fi
+            fi
+          done
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
