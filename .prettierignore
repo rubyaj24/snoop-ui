@@ -1,11 +1,23 @@
-node_modules
-dist
-coverage
-.tmp
-.snoop
-playwright-report
-test-results
-pnpm-lock.yaml
-schemas
-handbook.md
-AGENTS.md
+# Generated build outputs
+dist/
+**/dist/
+**/dist/**
+
+# Generated schemas
+schemas/*.json
+
+# Turbo/Build cache
+.turbo/
+.turborepo/
+
+# Node modules
+node_modules/
+
+# Coverage
+coverage/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
