@@ -11,6 +11,7 @@ permissions:
 jobs:
   publish:
     name: Publish to npm
+    if: github.event.release.prerelease == false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -19,7 +20,6 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 11
           run_install: false
 
       - name: Setup Node.js
@@ -45,11 +45,7 @@ jobs:
         run: pnpm run lint
 
       - name: Publish to npm
-        run: |
-          npm config set //registry.npmjs.org/:_authToken ${{ secrets.NPM_TOKEN }}
-          pnpm publish --access public --no-git-checks
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: pnpm publish --access public --no-git-checks
 
   publish-beta:
     name: Publish Beta to npm
@@ -62,7 +58,6 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 11
           run_install: false
 
       - name: Setup Node.js
@@ -88,8 +83,4 @@ jobs:
         run: pnpm run lint
 
       - name: Publish beta to npm
-        run: |
-          npm config set //registry.npmjs.org/:_authToken ${{ secrets.NPM_TOKEN }}
-          pnpm publish --tag beta --access public --no-git-checks
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: pnpm publish --tag beta --access public --no-git-checks
