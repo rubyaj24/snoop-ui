@@ -16,11 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 11
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
@@ -48,11 +46,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 11
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Run tests with network monitoring
@@ -64,6 +60,25 @@ jobs:
           # Ensure no accidental network calls
           NODE_OPTIONS: '--experimental-vm-modules'
 
+  browser-tests:
+    name: Browser Parity Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install Chrome
+        uses: browser-actions/setup-chrome@latest
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm run build
+      - name: Run browser parity tests
+        run: pnpm --filter @snoop-ui/core run test:browser
+
   publish-check:
     name: Publish Dry Run
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -71,11 +86,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 11
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: '24'
           cache: pnpm
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
