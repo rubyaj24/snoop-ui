@@ -1,6 +1,6 @@
 {
   "name": "@rubyaj24/core",
-  "version": "0.1.0-beta.14",
+  "version": "0.1.0-beta.15",
   "license": "MIT",
   "type": "module",
   "description": "Snoop core: scanner, styles, rules, schemas, protocols",
