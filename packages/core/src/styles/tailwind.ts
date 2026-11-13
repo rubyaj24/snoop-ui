@@ -56,16 +56,35 @@ export async function extractTailwindTheme(cwd: string): Promise<TailwindThemeRe
     return { tokens: {}, found: false, errors: [] };
   }
 
+  const jiti = createJiti(import.meta.url, { interopDefault: true });
+  let userConfig: unknown;
+
+  try {
+    const loaded = (await jiti.import(configFile)) as unknown;
+    userConfig = isRecord(loaded) && 'default' in loaded ? loaded.default : loaded;
+  } catch (error) {
+    return {
+      tokens: {},
+      found: true,
+      errors: [
+        {
+          code: 'style/tailwind',
+          file: toRelative(cwd, configFile),
+          message: sanitizeMessage(
+            error instanceof Error ? error.message : 'Could not resolve the Tailwind theme',
+            cwd,
+          ),
+        },
+      ],
+    };
+  }
+
   try {
     const require = createRequire(resolve(cwd, 'package.json'));
-    const resolveConfig = require('tailwindcss/resolveConfig') as (config: unknown) => {
+    const resolveConfig = loadTailwindModule<(config: unknown) => {
       theme: Record<string, unknown>;
-    };
-    const defaultConfig = require('tailwindcss/defaultConfig') as unknown;
-
-    const jiti = createJiti(import.meta.url, { interopDefault: true });
-    const loaded = (await jiti.import(configFile)) as unknown;
-    const userConfig = isRecord(loaded) && 'default' in loaded ? loaded.default : loaded;
+    }>(require, 'tailwindcss/resolveConfig');
+    const defaultConfig = loadTailwindModule<unknown>(require, 'tailwindcss/defaultConfig');
 
     const resolved = resolveConfig(userConfig);
     const defaults = resolveConfig(defaultConfig);
@@ -86,6 +105,11 @@ export async function extractTailwindTheme(cwd: string): Promise<TailwindThemeRe
 
     return { tokens, found: true, errors: [] };
   } catch (error) {
+    const fallbackTokens = extractExtendedThemeTokens(userConfig);
+    if (Object.keys(fallbackTokens).length > 0) {
+      return { tokens: fallbackTokens, found: true, errors: [] };
+    }
+
     return {
       tokens: {},
       found: true,
@@ -101,6 +125,24 @@ export async function extractTailwindTheme(cwd: string): Promise<TailwindThemeRe
       ],
     };
   }
+}
+
+function extractExtendedThemeTokens(config: unknown): Record<string, string> {
+  if (!isRecord(config) || !isRecord(config.theme) || !isRecord(config.theme.extend)) {
+    return {};
+  }
+
+  const tokens: Record<string, string> = {};
+
+  for (const [category, prefix] of Object.entries(CATEGORY_PREFIXES)) {
+    const extended = flattenCategory(config.theme.extend[category]);
+
+    for (const [path, value] of extended) {
+      tokens[`${prefix}-${tokenName(path)}`] = value;
+    }
+  }
+
+  return tokens;
 }
 
 function flattenCategory(value: unknown): Map<string, string> {
@@ -146,6 +188,18 @@ function tokenName(path: string): string {
     )
     .filter((part) => part.length > 0)
     .join('-');
+}
+
+function loadTailwindModule<T>(require: NodeRequire, subpath: string): T {
+  try {
+    return require(subpath) as T;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
+      return require(`${subpath}.js`) as T;
+    }
+
+    throw error;
+  }
 }
 
 function toRelative(cwd: string, file: string): string {
