@@ -36,13 +36,6 @@ async function run(options: AgentOptions): Promise<void> {
   const sessionEndpoint = options.sessionEndpoint ?? SESSION_ENDPOINT;
   const websocketEndpoint = options.websocketEndpoint ?? WS_ENDPOINT;
 
-  const token = await fetchToken(sessionEndpoint);
-  if (!token) {
-    return;
-  }
-
-  const sessionToken = token;
-
   const state: State = {
     socket: null,
     overlay: null,
@@ -319,7 +312,15 @@ async function run(options: AgentOptions): Promise<void> {
     }
   }
 
-  function connect(): void {
+  async function connect(): Promise<void> {
+    // The token is per dev-server session. Fetch it on every (re)connect so a
+    // server restart never leaves the agent holding an old one.
+    const sessionToken = await fetchToken(sessionEndpoint);
+    if (!sessionToken) {
+      scheduleReconnect();
+      return;
+    }
+
     const url = new URL(websocketEndpoint, window.location.href);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     url.searchParams.set('token', sessionToken);
@@ -354,11 +355,22 @@ async function run(options: AgentOptions): Promise<void> {
 
     socket.addEventListener('close', () => {
       state.socket = null;
-      state.reconnectTimer = window.setTimeout(connect, RECONNECT_DELAY);
+      scheduleReconnect();
     });
   }
 
-  connect();
+  function scheduleReconnect(): void {
+    if (state.reconnectTimer !== undefined) {
+      return;
+    }
+
+    state.reconnectTimer = window.setTimeout(() => {
+      state.reconnectTimer = undefined;
+      void connect();
+    }, RECONNECT_DELAY);
+  }
+
+  void connect();
 }
 
 interface State {

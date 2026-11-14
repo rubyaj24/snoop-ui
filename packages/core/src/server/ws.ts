@@ -133,6 +133,12 @@ export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSo
         if (state) {
           relay(state.role, message.payload);
         }
+      } else if (message.type === 'ready') {
+        // Agents are counted from the accepted upgrade; tell the dashboard
+        // this one is live.
+        if (state?.role === 'agent') {
+          relay('agent', { kind: 'presence', connected: true });
+        }
       }
     });
 

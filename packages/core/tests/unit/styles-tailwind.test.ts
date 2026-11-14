@@ -47,10 +47,15 @@ describe('extractTailwindTheme', () => {
     const directory = await mkdtemp(join(tmpdir(), 'snoop-tailwind-broken-'));
     temporaryDirectories.push(directory);
 
-    // A config file without a resolvable tailwindcss dependency is enough to
-    // exercise the failure path: the style scan must still succeed.
+    // A config that requires a missing plugin cannot be loaded. This does not
+    // depend on whether a hoisted `tailwindcss` happens to be resolvable from
+    // the temp directory, so the failure path is exercised deterministically.
     const { writeFile } = await import('node:fs/promises');
-    await writeFile(join(directory, 'tailwind.config.cjs'), 'module.exports = {};\n', 'utf8');
+    await writeFile(
+      join(directory, 'tailwind.config.cjs'),
+      "module.exports = { plugins: [require('snoop-missing-tailwind-plugin')] };\n",
+      'utf8',
+    );
 
     const result = await extractTailwindTheme(directory);
 
