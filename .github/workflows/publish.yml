@@ -28,6 +28,13 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run lint
       - run: npm config set registry https://registry.npmjs.org
+      - name: Debug token
+        run: |
+          echo "Token length: ${#NODE_AUTH_TOKEN}"
+          echo "Token prefix: ${NODE_AUTH_TOKEN:0:10}..."
+          # Don't print full token!
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Publish to npm
         run: |
           for pkg_name in core runtime adapter-vite adapter-next adapter-remix adapter-tanstack cli unplugin; do
@@ -62,6 +69,13 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run lint
       - run: npm config set registry https://registry.npmjs.org
+      - name: Debug token
+        run: |
+          echo "Token length: ${#NODE_AUTH_TOKEN}"
+          echo "Token prefix: ${NODE_AUTH_TOKEN:0:10}..."
+          # Don't print full token!
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Publish beta to npm
         run: |
           for pkg_name in core runtime adapter-vite adapter-next adapter-remix adapter-tanstack cli unplugin; do
