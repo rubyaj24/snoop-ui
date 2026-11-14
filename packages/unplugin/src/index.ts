@@ -1,6 +1,6 @@
 /**
  * Snoop unplugin entry point.
- * Currently only provides the Vite plugin via @rubyaj24/adapter-vite.
+ * Currently only provides the Vite plugin via @snoop-ui/adapter-vite.
  * Other bundler adapters will be added in separate packages.
  */
 
@@ -17,22 +17,22 @@ export interface SnoopPluginOptions {
 /**
  * Create the Snoop Vite plugin.
  * This is the Vite-specific implementation. Other bundler adapters
- * will be added in separate packages (@rubyaj24/adapter-next, etc.).
+ * will be added in separate packages (@snoop-ui/adapter-next, etc.).
  */
 export function createVitePlugin(options: SnoopPluginOptions = {}): Plugin {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { snoop: createSnoopPlugin } = require('@rubyaj24/adapter-vite');
+  const { snoop: createSnoopPlugin } = require('@snoop-ui/adapter-vite');
   return createSnoopPlugin(options);
 }
 
 /**
  * Factory function for creating the Snoop plugin.
- * Currently only supports Vite via @rubyaj24/adapter-vite.
+ * Currently only supports Vite via @snoop-ui/adapter-vite.
  * Other bundler adapters will be added in separate packages.
  */
 export function createSnoopPlugin(options: SnoopPluginOptions = {}): Plugin {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { snoop: createSnoopPlugin } = require('@rubyaj24/adapter-vite');
+  const { snoop: createSnoopPlugin } = require('@snoop-ui/adapter-vite');
   return createSnoopPlugin(options);
 }
 
