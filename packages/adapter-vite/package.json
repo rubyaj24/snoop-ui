@@ -1,16 +1,16 @@
 {
   "name": "@snoopui/adapter-vite",
-  "version": "0.1.0-beta.20",
+  "version": "0.1.0-beta.21",
   "license": "MIT",
   "type": "module",
   "description": "Snoop Vite adapter - Vite plugin with dev server integration",
-  "main": "dist/index.js",
-  "module": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "dist/vite.js",
+  "module": "dist/vite.js",
+  "types": "dist/vite.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
     },
     "./src/client/tree.js": {
       "types": "./dist/client/tree.d.ts",
