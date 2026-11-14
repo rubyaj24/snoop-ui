@@ -1,75 +1,77 @@
 name: Publish to npm
 
+# Publishes every package under packages/* at the version in its package.json.
+# Prerelease versions (anything with a `-`, e.g. 0.1.0-beta.22) go to the
+# `beta` dist-tag; plain versions go to `latest`.
+#
+# NPM_TOKEN must be an npm automation token or a granular token with
+# "bypass two-factor authentication" enabled; CI cannot answer an OTP prompt.
+
 on:
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
 jobs:
   publish:
-    name: Publish to npm
-    if: github.event.release.prerelease == false
+    name: Publish @snoopui/* packages
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with: { run_install: false }
       - uses: actions/setup-node@v4
-        with: { node-version: '24', cache: 'pnpm' }
+        with:
+          node-version: '24'
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
       - uses: browser-actions/setup-chrome@latest
-      - run: |
-          CHROME_PATH=$(which google-chrome || which google-chrome-stable || which chromium || which chromium-browser)
-          echo "SNOOP_CHROME=$CHROME_PATH" >> $GITHUB_ENV
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
-      - run: pnpm run test
-      - run: pnpm run typecheck
-      - run: pnpm run lint
-      - run: npm config set registry https://registry.npmjs.org
-      - run: npm config set //registry.npmjs.org/:_authToken "${{ secrets.NPM_TOKEN }}"
-      - name: Publish to npm
+      - name: Set SNOOP_CHROME
         run: |
-          for pkg_name in core runtime adapter-vite adapter-next adapter-remix adapter-tanstack cli unplugin; do
-            if [ -f "packages/$pkg_name/package.json" ]; then
-              name=$(node -p "require('./packages/$pkg_name/package.json').name")
-              if [[ $name == @rubyaj24/* ]]; then
-                echo "Publishing $name from packages/$pkg_name"
-                (cd "packages/$pkg_name" && npm publish --access public --no-provenance --tag beta)
-              fi
-            fi
-          done
+          CHROME_PATH=$(which google-chrome || which google-chrome-stable || which chromium || which chromium-browser)
+          echo "SNOOP_CHROME=$CHROME_PATH" >> "$GITHUB_ENV"
 
-  publish-beta:
-    name: Publish Beta to npm
-    if: github.event.release.prerelease == true
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { run_install: false }
-      - uses: actions/setup-node@v4
-        with: { node-version: '24', cache: 'pnpm' }
-      - uses: browser-actions/setup-chrome@latest
-      - run: |
-          CHROME_PATH=$(which google-chrome || which google-chrome-stable || which chromium || which chromium-browser)
-          echo "SNOOP_CHROME=$CHROME_PATH" >> $GITHUB_ENV
+      - name: Check versions
+        id: version
+        run: |
+          version=$(node -p "require('./packages/core/package.json').version")
+          for manifest in packages/*/package.json; do
+            other=$(node -p "require('./$manifest').version")
+            if [ "$other" != "$version" ]; then
+              echo "::error::$manifest is $other, expected $version"
+              exit 1
+            fi
+          done
+          if [ "${{ github.event_name }}" = "release" ] && [ "${{ github.event.release.tag_name }}" != "v$version" ]; then
+            echo "::error::Release tag ${{ github.event.release.tag_name }} does not match package version v$version"
+            exit 1
+          fi
+          case "$version" in
+            *-*) tag=beta ;;
+            *) tag=latest ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Publishing $version with dist-tag $tag"
+
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - run: pnpm run test
       - run: pnpm run typecheck
       - run: pnpm run lint
-      - run: npm config set registry https://registry.npmjs.org
-      - run: npm config set //registry.npmjs.org/:_authToken "${{ secrets.NPM_TOKEN }}"
-      - name: Publish beta to npm
-        run: |
-          for pkg_name in core runtime adapter-vite adapter-next adapter-remix adapter-tanstack cli unplugin; do
-            if [ -f "packages/$pkg_name/package.json" ]; then
-              name=$(node -p "require('./packages/$pkg_name/package.json').name")
-              if [[ $name == @rubyaj24/* ]]; then
-                echo "Publishing $name from packages/$pkg_name"
-                (cd "packages/$pkg_name" && npm publish --access public --no-provenance --tag beta)
-              fi
-            fi
-          done
+      - run: pnpm run pack:smoke
+
+      # pnpm (not npm) rewrites `workspace:*` to real versions and publishes in
+      # dependency order. Versions already on the registry are skipped, so a
+      # failed run can be retried.
+      - name: Publish
+        run: pnpm -r --filter "./packages/*" publish --access public --tag "${{ steps.version.outputs.tag }}" --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
