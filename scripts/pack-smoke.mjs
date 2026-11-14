@@ -1,64 +1,252 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+// Pack smoke test: install the packed @snoopui/* tarballs into a fresh Vite +
+// React app outside the workspace, start its dev server, and check that `/ui`,
+// the session API, and the runtime agent all work from a real install.
+//
+// The browser step loads the app in headless Chrome and waits for the agent to
+// connect. It skips locally when no Chrome is found and fails in CI.
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
+const packages = ['core', 'runtime', 'unplugin', 'adapter-vite', 'cli'];
+const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const devVersions = rootPackage.devDependencies;
 
-if (!existsSync(join(root, 'dist/index.js')) || !existsSync(join(root, 'dist/cli.js'))) {
-  console.error('Build the package before running the pack smoke test: pnpm build');
-  process.exit(1);
+for (const name of [
+  'runtime/dist/agent.js',
+  'adapter-vite/dist/vite.js',
+  'adapter-vite/dist/client/index.html',
+]) {
+  if (!existsSync(join(root, 'packages', name))) {
+    fail(`Missing packages/${name}. Run pnpm build before the pack smoke test.`);
+  }
 }
 
-const tempDirectory = mkdtempSync(join(tmpdir(), 'snoop-pack-'));
+const temp = mkdtempSync(join(tmpdir(), 'snoop-pack-'));
+const consumer = join(temp, 'consumer');
+let vite;
+let chrome;
 
 try {
-  const packOutput = execFileSync('npm', ['pack', '--pack-destination', tempDirectory, '--json'], {
-    cwd: root,
-    encoding: 'utf8',
+  const tarballs = {};
+
+  for (const name of packages) {
+    const output = execFileSync('pnpm', ['pack', '--pack-destination', temp, '--json'], {
+      cwd: join(root, 'packages', name),
+      encoding: 'utf8',
+    });
+    const packed = JSON.parse(output);
+    const info = Array.isArray(packed) ? packed[0] : packed;
+    tarballs[info.name] = `file:${resolve(temp, info.filename)}`;
+  }
+
+  writeConsumer(tarballs);
+
+  execFileSync('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], {
+    cwd: consumer,
+    stdio: 'inherit',
   });
-  const [packed] = JSON.parse(packOutput);
-  const tarball = join(tempDirectory, packed.filename);
-  const consumer = join(tempDirectory, 'consumer');
 
-  mkdirSync(consumer, { recursive: true });
-  writeFileSync(
-    join(consumer, 'package.json'),
-    `${JSON.stringify({ name: 'snoop-pack-consumer', private: true, type: 'module' }, null, 2)}\n`,
-    'utf8',
+  const port = await freePort();
+  const base = `http://localhost:${port}`;
+  vite = spawn(
+    join(consumer, 'node_modules', '.bin', 'vite'),
+    ['--port', String(port), '--strictPort'],
+    {
+      cwd: consumer,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+  let viteLog = '';
+  vite.stdout.on('data', (chunk) => (viteLog += chunk));
+  vite.stderr.on('data', (chunk) => (viteLog += chunk));
+
+  await waitFor(
+    async () => (await fetch(`${base}/__snoop/status`)).ok,
+    30_000,
+    () => viteLog,
   );
 
-  execFileSync(
-    'npm',
-    ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--legacy-peer-deps', tarball],
-    { cwd: consumer, stdio: 'inherit' },
-  );
+  // Dashboard HTML and its assets ship in the adapter tarball.
+  const dashboard = await text(`${base}/ui/`);
+  const asset = /src="([^"]+\.js)"/.exec(dashboard)?.[1];
+  if (!asset) {
+    fail('/ui did not return the dashboard HTML.');
+  }
+  await text(new URL(asset, base).href);
 
-  execFileSync(
-    'node',
-    [
-      '--input-type=module',
-      '-e',
-      "import('snoop-ui').then((m) => { if (typeof m.defineConfig !== 'function') throw new Error('missing defineConfig'); })",
-    ],
-    { cwd: consumer, stdio: 'inherit' },
-  );
+  // The session token is served for the agent.
+  const session = JSON.parse(await text(`${base}/__snoop/session`));
+  if (typeof session.token !== 'string' || session.token.length === 0) {
+    fail('/__snoop/session did not return a token.');
+  }
 
-  execFileSync(
-    'node',
-    [
-      '--input-type=module',
-      '-e',
-      "import('snoop-ui/vite').then((m) => { const plugin = (m.default ?? m.snoop)(); if (plugin.name !== 'snoop-ui') throw new Error('bad plugin export'); })",
-    ],
-    { cwd: consumer, stdio: 'inherit' },
-  );
+  // The agent module is self-contained: no bare imports the app would have to resolve.
+  const agent = await text(`${base}/@id/__x00__virtual:snoop-agent`);
+  if (!agent.includes('startAgent')) {
+    fail('The runtime agent module is missing; the plugin served the fallback warning.');
+  }
+  if (/from\s+["'](?:\/@id\/)?@snoopui\//.test(agent)) {
+    fail('The runtime agent still imports @snoopui/* packages.');
+  }
 
-  const cli = join(consumer, 'node_modules/snoop-ui/dist/cli.js');
-  execFileSync('node', [cli, '--help'], { cwd: consumer, stdio: 'inherit' });
-  execFileSync('node', [cli, '--version'], { cwd: consumer, stdio: 'inherit' });
+  await checkAgentInBrowser(base, temp);
 
   console.log('Pack smoke test passed.');
 } finally {
-  rmSync(tempDirectory, { recursive: true, force: true });
+  await stop(chrome);
+  await stop(vite);
+  rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+
+function stop(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) {
+    return Promise.resolve();
+  }
+
+  return new Promise((done) => {
+    child.once('exit', () => done());
+    child.kill();
+  });
+}
+
+function writeConsumer(tarballs) {
+  mkdirSync(join(consumer, 'src'), { recursive: true });
+
+  const manifest = {
+    name: 'snoop-pack-consumer',
+    private: true,
+    type: 'module',
+    dependencies: {
+      react: devVersions.react,
+      'react-dom': devVersions['react-dom'],
+    },
+    devDependencies: {
+      '@snoopui/adapter-vite': tarballs['@snoopui/adapter-vite'],
+      '@snoopui/cli': tarballs['@snoopui/cli'],
+      '@vitejs/plugin-react': '^6.0.0',
+      vite: devVersions.vite,
+    },
+    // Transitive @snoopui/* dependencies point at versions that may not be on
+    // the registry yet; force them to the local tarballs.
+    overrides: tarballs,
+  };
+
+  writeFileSync(join(consumer, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  writeFileSync(
+    join(consumer, 'vite.config.js'),
+    "import snoop from '@snoopui/adapter-vite';\nimport react from '@vitejs/plugin-react';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({ plugins: [snoop(), react()] });\n",
+  );
+  writeFileSync(
+    join(consumer, 'index.html'),
+    '<!doctype html>\n<html><head><title>pack smoke</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>\n',
+  );
+  writeFileSync(
+    join(consumer, 'src', 'main.jsx'),
+    "import { createRoot } from 'react-dom/client';\nimport { Hello } from './Hello.jsx';\n\ncreateRoot(document.getElementById('root')).render(<Hello />);\n",
+  );
+  writeFileSync(
+    join(consumer, 'src', 'Hello.jsx'),
+    'export function Hello() {\n  return <h1 style={{ padding: 16 }}>Hello</h1>;\n}\n',
+  );
+}
+
+async function checkAgentInBrowser(base, temp) {
+  const binary = findChrome();
+
+  if (!binary) {
+    if (process.env.CI) {
+      fail('No Chrome found for the pack smoke browser step. Set SNOOP_CHROME.');
+    }
+    console.warn('Skipping the browser step: no Chrome found. Set SNOOP_CHROME to run it.');
+    return;
+  }
+
+  const debugPort = await freePort();
+  chrome = spawn(
+    binary,
+    [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-gpu',
+      `--user-data-dir=${join(temp, 'chrome')}`,
+      `--remote-debugging-port=${debugPort}`,
+      `${base}/`,
+    ],
+    { stdio: 'ignore' },
+  );
+
+  await waitFor(
+    async () => {
+      const status = JSON.parse(await text(`${base}/__snoop/status`));
+      return typeof status.agents === 'number' && status.agents > 0;
+    },
+    20_000,
+    () => 'The runtime agent never connected from the browser.',
+  );
+}
+
+function findChrome() {
+  const candidates = [
+    process.env.SNOOP_CHROME,
+    'google-chrome',
+    'google-chrome-stable',
+    'chromium',
+    'chromium-browser',
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    if (candidate.includes('/')) {
+      if (existsSync(candidate)) return candidate;
+      continue;
+    }
+    try {
+      return execFileSync('which', [candidate], { encoding: 'utf8' }).trim();
+    } catch {
+      // Not on PATH; try the next one.
+    }
+  }
+
+  return undefined;
+}
+
+async function text(url) {
+  const response = await fetch(url, { headers: { Accept: 'text/html,application/json,*/*' } });
+  if (!response.ok) {
+    fail(`${url} returned ${response.status}.`);
+  }
+  return response.text();
+}
+
+async function waitFor(check, timeout, describe) {
+  const deadline = Date.now() + timeout;
+
+  while (Date.now() < deadline) {
+    try {
+      if (await check()) return;
+    } catch {
+      // Not ready yet.
+    }
+    await new Promise((done) => setTimeout(done, 250));
+  }
+
+  fail(`Timed out. ${describe()}`);
+}
+
+function freePort() {
+  return new Promise((done, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, () => {
+      const { port } = server.address();
+      server.close(() => done(port));
+    });
+  });
+}
+
+function fail(message) {
+  throw new Error(`[pack-smoke] ${message}`);
 }

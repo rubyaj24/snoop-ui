@@ -1,6 +1,6 @@
 {
   "name": "@snoopui/adapter-vite",
-  "version": "0.1.0-beta.21",
+  "version": "0.1.0-beta.22",
   "license": "MIT",
   "type": "module",
   "description": "Snoop Vite adapter - Vite plugin with dev server integration",
@@ -33,7 +33,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && vite build --config vite.client.config.ts",
     "dev": "tsup --watch",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -44,7 +44,8 @@
   },
   "dependencies": {
     "@snoopui/unplugin": "workspace:*",
-    "@snoopui/core": "workspace:*"
+    "@snoopui/core": "workspace:*",
+    "@snoopui/runtime": "workspace:*"
   },
   "peerDependencies": {
     "vite": "^7.0.0 || ^8.0.0"
@@ -57,6 +58,8 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.2",
     "vite": "^8.3.8",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "@preact/preset-vite": "^2.10.6",
+    "preact": "^11.2.0"
   }
 }

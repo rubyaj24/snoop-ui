@@ -3,8 +3,13 @@
 ## 1. Install
 
 ```bash
-pnpm add -D snoop-ui
+pnpm add -D @snoopui/adapter-vite
+# optional: `snoop init` and `snoop scan` from the terminal
+pnpm add -D @snoopui/cli
 ```
+
+The adapter brings the dashboard, the runtime agent, and the scanner with it.
+You do not need to install `@snoopui/core` or `@snoopui/runtime` yourself.
 
 ## 2. Add the plugin
 
@@ -12,10 +17,10 @@ pnpm add -D snoop-ui
 // vite.config.ts
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import snoop from 'snoop-ui/vite';
+import snoop from '@snoopui/adapter-vite';
 
 export default defineConfig({
-  plugins: [react(), snoop()],
+  plugins: [snoop(), react()],
 });
 ```
 
