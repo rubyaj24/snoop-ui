@@ -7,7 +7,7 @@ export default defineConfig({
   splitting: false,
   sourcemap: true,
   clean: true,
-  external: ['@rubyaj24/core', 'unplugin', '@rubyaj24/adapter-vite'],
+  external: ['@snoop-ui/core', 'unplugin', '@snoop-ui/adapter-vite'],
   platform: 'node',
   target: 'node22',
   tsconfig: './tsconfig.json',

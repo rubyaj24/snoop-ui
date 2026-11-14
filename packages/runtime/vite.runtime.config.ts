@@ -12,7 +12,7 @@ export default defineConfig({
     minify: false,
     sourcemap: true,
     rollupOptions: {
-      external: [],
+      external: ['@snoop-ui/core', '@snoop-ui/core/runtime/measure.js', '@snoop-ui/core/runtime/overlay.js', '@snoop-ui/core/runtime/protocol.js'],
       output: {
         dir: 'dist',
         entryFileNames: 'agent.js',

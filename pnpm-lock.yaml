@@ -74,10 +74,10 @@ importers:
 
   packages/adapter-next:
     dependencies:
-      '@rubyaj24/core':
+      '@snoop-ui/core':
         specifier: workspace:*
         version: link:../core
-      '@rubyaj24/unplugin':
+      '@snoop-ui/unplugin':
         specifier: workspace:*
         version: link:../unplugin
     devDependencies:
@@ -117,10 +117,10 @@ importers:
       '@remix-run/dev':
         specifier: ^2.0.0
         version: 2.17.5(@remix-run/react@2.17.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@types/node@22.20.5)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.15)(typescript@6.0.3)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.17.6)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))(yaml@2.9.1)
-      '@rubyaj24/core':
+      '@snoop-ui/core':
         specifier: workspace:*
         version: link:../core
-      '@rubyaj24/unplugin':
+      '@snoop-ui/unplugin':
         specifier: workspace:*
         version: link:../unplugin
     devDependencies:
@@ -151,10 +151,10 @@ importers:
 
   packages/adapter-tanstack:
     dependencies:
-      '@rubyaj24/core':
+      '@snoop-ui/core':
         specifier: workspace:*
         version: link:../core
-      '@rubyaj24/unplugin':
+      '@snoop-ui/unplugin':
         specifier: workspace:*
         version: link:../unplugin
       '@tanstack/start':
@@ -188,10 +188,10 @@ importers:
 
   packages/adapter-vite:
     dependencies:
-      '@rubyaj24/core':
+      '@snoop-ui/core':
         specifier: workspace:*
         version: link:../core
-      '@rubyaj24/unplugin':
+      '@snoop-ui/unplugin':
         specifier: workspace:*
         version: link:../unplugin
     devDependencies:
@@ -222,7 +222,7 @@ importers:
 
   packages/cli:
     dependencies:
-      '@rubyaj24/core':
+      '@snoop-ui/core':
         specifier: workspace:*
         version: link:../core
       cac:

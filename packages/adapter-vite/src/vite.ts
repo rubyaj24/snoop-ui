@@ -2,12 +2,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin, ViteDevServer } from 'vite';
-import { loadConfig } from '@rubyaj24/core/config.js';
-import { createSnoopMiddleware, normalizeBasePath } from '@rubyaj24/core/server/http.js';
-import { createScanService } from '@rubyaj24/core/server/service.js';
-import { createSnoopWebSocket } from '@rubyaj24/core/server/ws.js';
-import { shouldTagFile, tagSource } from '@rubyaj24/core/runtime/tagging.js';
-import { toPosixPath } from '@rubyaj24/core/utils/paths.js';
+import { loadConfig } from '@snoop-ui/core/config.js';
+import { createSnoopMiddleware, normalizeBasePath } from '@snoop-ui/core/server/http.js';
+import { createScanService } from '@snoop-ui/core/server/service.js';
+import { createSnoopWebSocket } from '@snoop-ui/core/server/ws.js';
+import { shouldTagFile, tagSource } from '@snoop-ui/core/runtime/tagging.js';
+import { toPosixPath } from '@snoop-ui/core/utils/paths.js';
 
 export interface SnoopPluginOptions {
   /**

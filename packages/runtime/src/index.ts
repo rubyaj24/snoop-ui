@@ -1,1 +1,1 @@
-export * from '@rubyaj24/core/runtime/protocol.js';
+export * from '@snoop-ui/core/runtime/protocol.js';
