@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
-    branches: [main]
+    branches: [master]
 
 env:
   FORCE_COLOR: 1
@@ -83,11 +83,11 @@ jobs:
       - name: Build
         run: pnpm run build
       - name: Run browser parity tests
-        run: pnpm --filter @snoop-ui/core run test:browser
+        run: pnpm --filter @snoopui/core run test:browser
 
   publish-check:
     name: Publish Dry Run
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -96,10 +96,7 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
-          registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: npm publish dry-run
-        run: npm publish --dry-run --access=public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish dry run
+        run: pnpm -r --filter "./packages/*" publish --dry-run --access public --tag beta --no-git-checks
