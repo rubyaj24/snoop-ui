@@ -299,6 +299,8 @@ function decodeStringLiteral(value: string): string {
   return unquoted.replace(/\\(.)/g, '$1');
 }
 
+export default snoop;
+
 function loadAgentModule(): string {
   const file = findAgentFile();
 
@@ -314,10 +316,10 @@ function findAgentFile(): string | undefined {
   const candidates = [
     // Bundled: dist/vite.js -> dist/runtime/agent.js.
     resolve(here, 'runtime', 'agent.js'),
+    // Monorepo root: packages/runtime/dist/agent.js
+    resolve(here, '..', '..', '..', 'packages', 'runtime', 'dist', 'agent.js'),
     // Source layout: packages/adapter-vite/src/vite.ts -> packages/runtime/src/agent.ts
     resolve(here, '..', '..', 'runtime', 'src', 'agent.ts'),
-    // Monorepo root: packages/runtime/dist/agent.js
-    resolve(here, '..', '..', '..', 'runtime', 'dist', 'agent.js'),
   ];
 
   for (const candidate of candidates) {
@@ -336,6 +338,8 @@ function findClientDir(): string {
     resolve(here, 'client'),
     // Source layout: packages/adapter-vite/src/vite.ts -> packages/adapter-vite/src/client
     resolve(here, '..', 'client'),
+    // Monorepo root: dist/client
+    resolve(here, '..', '..', '..', 'dist', 'client'),
   ];
 
   for (const candidate of candidates) {
