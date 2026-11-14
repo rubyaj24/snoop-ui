@@ -1,6 +1,6 @@
 {
   "name": "@snoopui/runtime",
-  "version": "0.1.0-beta.21",
+  "version": "0.1.0-beta.22",
   "license": "MIT",
   "type": "module",
   "description": "Snoop browser runtime agent",
@@ -13,20 +13,19 @@
       "import": "./dist/agent.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "vite build --config vite.runtime.config.ts",
     "dev": "vite build --config vite.runtime.config.ts --watch",
     "test": "vitest run",
     "test:watch": "vitest"
   },
-  "dependencies": {
-    "ws": "^8.22.2",
-    "@snoopui/core": "workspace:*"
-  },
   "devDependencies": {
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "@snoopui/core": "workspace:*"
   }
 }

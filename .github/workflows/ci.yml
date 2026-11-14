@@ -22,6 +22,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: pnpm pack:smoke
 
   no-ai-in-core:
     name: No AI Dependencies in Core

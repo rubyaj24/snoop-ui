@@ -37,13 +37,13 @@ async function cssAssets() {
 }
 
 async function assetFiles(extension) {
-  const directory = join(repoRoot, 'dist', 'client', 'assets');
+  const directory = join(repoRoot, 'packages', 'adapter-vite', 'dist', 'client', 'assets');
 
   try {
     const entries = await readdir(directory);
     return entries
       .filter((entry) => entry.endsWith(extension) && !entry.endsWith('.map'))
-      .map((entry) => join('dist', 'client', 'assets', entry));
+      .map((entry) => join('packages', 'adapter-vite', 'dist', 'client', 'assets', entry));
   } catch {
     return [];
   }

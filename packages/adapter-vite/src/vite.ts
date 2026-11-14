@@ -312,23 +312,14 @@ function loadAgentModule(): string {
 }
 
 function findAgentFile(): string | undefined {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const candidates = [
-    // Bundled: dist/vite.js -> dist/runtime/agent.js.
-    resolve(here, 'runtime', 'agent.js'),
-    // Monorepo root: packages/runtime/dist/agent.js
-    resolve(here, '..', '..', '..', 'packages', 'runtime', 'dist', 'agent.js'),
-    // Source layout: packages/adapter-vite/src/vite.ts -> packages/runtime/src/agent.ts
-    resolve(here, '..', '..', 'runtime', 'src', 'agent.ts'),
-  ];
-
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) {
-      return candidate;
-    }
+  // `@snoopui/runtime` is a dependency of this package, so Node's resolver finds
+  // its built agent both in a consumer's node_modules and in the workspace.
+  try {
+    const file = fileURLToPath(import.meta.resolve('@snoopui/runtime'));
+    return existsSync(file) ? file : undefined;
+  } catch {
+    return undefined;
   }
-
-  return undefined;
 }
 
 function findClientDir(): string {
@@ -338,8 +329,8 @@ function findClientDir(): string {
     resolve(here, 'client'),
     // Source layout: packages/adapter-vite/src/vite.ts -> packages/adapter-vite/src/client
     resolve(here, '..', 'client'),
-    // Monorepo root: dist/client
-    resolve(here, '..', '..', '..', 'dist', 'client'),
+    // Source layout: packages/adapter-vite/src/vite.ts -> packages/adapter-vite/dist/client
+    resolve(here, '..', 'dist', 'client'),
   ];
 
   for (const candidate of candidates) {
