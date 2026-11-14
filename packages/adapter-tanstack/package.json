@@ -1,6 +1,6 @@
 {
   "name": "@snoopui/adapter-tanstack",
-  "version": "0.1.0-beta.21",
+  "version": "0.1.0-beta.22",
   "license": "MIT",
   "type": "module",
   "description": "Snoop TanStack Start adapter",
