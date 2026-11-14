@@ -1,7 +1,18 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  entry: [
+    'src/index.ts',
+    'src/config.ts',
+    'src/server/http.ts',
+    'src/server/ws.ts',
+    'src/server/service.ts',
+    'src/runtime/tagging.ts',
+    'src/runtime/measure.ts',
+    'src/runtime/overlay.ts',
+    'src/runtime/protocol.ts',
+    'src/utils/paths.ts',
+  ],
   format: ['esm'],
   dts: true,
   splitting: false,

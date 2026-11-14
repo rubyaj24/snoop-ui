@@ -1,6 +1,6 @@
 {
   "name": "@snoopui/core",
-  "version": "0.1.0-beta.20",
+  "version": "0.1.0-beta.21",
   "license": "MIT",
   "type": "module",
   "description": "Snoop core: scanner, styles, rules, schemas, protocols",
@@ -11,6 +11,42 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./config.js": {
+      "types": "./dist/config.d.ts",
+      "import": "./dist/config.js"
+    },
+    "./server/http.js": {
+      "types": "./dist/server/http.d.ts",
+      "import": "./dist/server/http.js"
+    },
+    "./server/ws.js": {
+      "types": "./dist/server/ws.d.ts",
+      "import": "./dist/server/ws.js"
+    },
+    "./server/service.js": {
+      "types": "./dist/server/service.d.ts",
+      "import": "./dist/server/service.js"
+    },
+    "./runtime/tagging.js": {
+      "types": "./dist/runtime/tagging.d.ts",
+      "import": "./dist/runtime/tagging.js"
+    },
+    "./runtime/measure.js": {
+      "types": "./dist/runtime/measure.d.ts",
+      "import": "./dist/runtime/measure.js"
+    },
+    "./runtime/overlay.js": {
+      "types": "./dist/runtime/overlay.d.ts",
+      "import": "./dist/runtime/overlay.js"
+    },
+    "./runtime/protocol.js": {
+      "types": "./dist/runtime/protocol.d.ts",
+      "import": "./dist/runtime/protocol.js"
+    },
+    "./utils/paths.js": {
+      "types": "./dist/utils/paths.d.ts",
+      "import": "./dist/utils/paths.js"
     },
     "./schemas/*": "./schemas/*"
   },
