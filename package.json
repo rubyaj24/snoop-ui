@@ -1,6 +1,6 @@
 {
   "name": "snoop-ui",
-  "version": "0.1.0-beta.15",
+  "version": "0.1.0-beta.16",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -17,9 +17,9 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/snoop-ui/snoop-ui.git"
+    "url": "https://github.com/rubyaj24/snoop-ui.git"
   },
-  "homepage": "https://github.com/snoop-ui/snoop-ui#readme",
+  "homepage": "https://github.com/rubyaj24/snoop-ui#readme",
   "bin": {
     "snoop": "./packages/cli/dist/cli.js"
   },

@@ -1,6 +1,6 @@
 {
   "name": "@rubyaj24/adapter-vite",
-  "version": "0.1.0-beta.15",
+  "version": "0.1.0-beta.16",
   "license": "MIT",
   "type": "module",
   "description": "Snoop Vite adapter - Vite plugin with dev server integration",
