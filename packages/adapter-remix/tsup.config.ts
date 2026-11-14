@@ -7,7 +7,7 @@ export default defineConfig({
   splitting: false,
   sourcemap: true,
   clean: true,
-  external: ['@remix-run/dev', 'vite', '@snoop-ui/core', '@snoop-ui/unplugin'],
+  external: ['@remix-run/dev', 'vite', '@snoopui/core', '@snoopui/unplugin'],
   platform: 'node',
   target: 'node22',
   tsconfig: './tsconfig.json',

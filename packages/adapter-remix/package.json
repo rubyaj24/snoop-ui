@@ -1,6 +1,6 @@
 {
-  "name": "@snoop-ui/adapter-remix",
-  "version": "0.1.0-beta.18",
+  "name": "@snoopui/adapter-remix",
+  "version": "0.1.0-beta.20",
   "license": "MIT",
   "type": "module",
   "description": "Snoop Remix/React Router v7 adapter",
@@ -27,8 +27,8 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@snoop-ui/unplugin": "workspace:*",
-    "@snoop-ui/core": "workspace:*"
+    "@snoopui/unplugin": "workspace:*",
+    "@snoopui/core": "workspace:*"
   },
   "peerDependencies": {
     "@remix-run/dev": "^2.0.0",

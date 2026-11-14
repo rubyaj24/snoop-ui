@@ -7,7 +7,7 @@ export default defineConfig({
   splitting: false,
   sourcemap: true,
   clean: true,
-  external: ['@snoop-ui/core', './package.json'],
+  external: ['@snoopui/core', './package.json'],
   platform: 'node',
   target: 'node22',
   tsconfig: './tsconfig.json',
