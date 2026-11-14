@@ -1,1 +1,1 @@
-export * from '@snoop-ui/core/runtime/protocol.js';
+export * from '@snoopui/core/runtime/protocol.js';

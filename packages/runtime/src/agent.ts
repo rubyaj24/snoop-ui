@@ -1,11 +1,11 @@
-import { collectMeasuredElements, describeElement, findSourceElement, toRect, isVisible } from '@snoop-ui/core/runtime/measure.js';
-import { createOverlay, type Overlay, type OverlayItem } from '@snoop-ui/core/runtime/overlay.js';
+import { collectMeasuredElements, describeElement, findSourceElement, toRect, isVisible } from '@snoopui/core/runtime/measure.js';
+import { createOverlay, type Overlay, type OverlayItem } from '@snoopui/core/runtime/overlay.js';
 import {
   isDashboardMessage,
   type AgentMessage,
   type DashboardMessage,
   type MeasuredElement,
-} from '@snoop-ui/core/runtime/protocol.js';
+} from '@snoopui/core/runtime/protocol.js';
 
 const SESSION_ENDPOINT = '/__snoop/session';
 const WS_ENDPOINT = '/__snoop/ws';
