@@ -366,6 +366,7 @@ Every release must keep these green:
 | 2026-11-14 | Issues panel in dashboard with severity badges and fix preview | Read-only MVP; write-back is v1 |
 | 2026-11-14 | Rules configurable in `snoop.config.ts` with `off`/`info`/`warning`/`error` | Per-rule severity control without a full rule API |
 | 2026-11-15 | Vite peer range widened to `^6.3.1 \|\| ^7.0.0 \|\| ^8.0.0`; 6.3.1 is the compatibility endpoint | Vite 6 is about 14% of weekly Vite downloads and the plugin's hooks all exist in 6.3; `demo-legacy` and a pack-smoke CI run pin 6.3.1, with `@vitejs/plugin-react` 5 |
+| 2026-11-15 | `snoop-ui` is a thin wrapper in `packages/snoop-ui`; the workspace root is private `snoop-ui-workspace` | One short install name for users; it re-exports `@snoopui/core`, exposes `snoop-ui/vite`, and provides the `snoop` bin, so the `snoop init` config import resolves |
 
 ## 15. How to use this file
 

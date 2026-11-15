@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const packages = ['core', 'runtime', 'unplugin', 'adapter-vite', 'cli'];
+const packages = ['core', 'runtime', 'unplugin', 'adapter-vite', 'cli', 'snoop-ui'];
 const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const devVersions = rootPackage.devDependencies;
 
@@ -70,6 +70,12 @@ try {
   ).version;
   if (!cliVersion.includes(expectedVersion)) {
     fail(`snoop --version printed "${cliVersion.trim()}", expected ${expectedVersion}.`);
+  }
+  // `snoop init` writes a config that imports `defineConfig` from 'snoop-ui';
+  // the scan then has to load it.
+  execFileSync(snoopBin, ['init'], { cwd: consumer, stdio: 'pipe' });
+  if (!existsSync(join(consumer, 'snoop.config.ts'))) {
+    fail('snoop init did not write snoop.config.ts.');
   }
   execFileSync(snoopBin, ['scan'], { cwd: consumer, stdio: 'pipe' });
   const manifest = JSON.parse(readFileSync(join(consumer, '.snoop', 'manifest.json'), 'utf8'));
@@ -152,8 +158,8 @@ function writeConsumer(tarballs) {
       'react-dom': devVersions['react-dom'],
     },
     devDependencies: {
-      '@snoopui/adapter-vite': tarballs['@snoopui/adapter-vite'],
-      '@snoopui/cli': tarballs['@snoopui/cli'],
+      // Users install the short name only; it brings the scoped packages.
+      'snoop-ui': tarballs['snoop-ui'],
       '@vitejs/plugin-react': pluginReactVersion,
       vite: viteVersion,
     },
@@ -165,7 +171,7 @@ function writeConsumer(tarballs) {
   writeFileSync(join(consumer, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   writeFileSync(
     join(consumer, 'vite.config.js'),
-    "import snoop from '@snoopui/adapter-vite';\nimport react from '@vitejs/plugin-react';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({ plugins: [snoop(), react()] });\n",
+    "import snoop from 'snoop-ui/vite';\nimport react from '@vitejs/plugin-react';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({ plugins: [snoop(), react()] });\n",
   );
   writeFileSync(
     join(consumer, 'index.html'),
