@@ -1,15 +1,31 @@
-{"id":"FEAT-001","type":"chore","status":"pending",
-"description":"Repo-side release prep for 0.1.0-beta.25: items 1-7 from the briefing, in one commit-able slice.",
-"steps":[
-"Set private:true in packages/adapter-next, adapter-remix, adapter-tanstack package.json.",
-"Rewrite root README.md status section (npm i -D snoop-ui, import snoop from 'snoop-ui/vite', plugins:[snoop(), react()], open /ui, supported versions, only plain Vite+React SPA supported; Next.js, Remix/React Router, TanStack Start not yet).",
-"Add LICENSE to packages core, runtime, unplugin, adapter-vite, cli, snoop-ui (copy root LICENSE, or via build/prepack script) and ensure it is in the packed tarball (files). Verify with npm pack --dry-run.",
-"Edit AGENTS.md minimally: section 5 Publishing decision, section 12 bullet, section 4 if needed, add decision-log row dated 2026-11-15. Do not run prettier --write on it; verify pnpm format:check.",
-"Add docs/troubleshooting.md section(s) for ERR_PNPM_IGNORED_BUILDS esbuild (allowBuilds / pnpm approve-builds), leftover package-lock.json with pnpm-lock.yaml (.ignored), npm ERESOLVE on unsupported Vite, agent not connecting until dev server restart; link from docs/quickstart.md. (docs/troubleshooting.md already exists: extend it.)",
-"Dependabot: determine which alerts affect runtime dependencies of published packages using offline-capable means (pnpm audit --prod, pnpm why, lockfile inspection); bump within allowed ranges for runtime ones; report the rest in findings.",
-"Bump version to 0.1.0-beta.25 in root and every packages/*/package.json (check for other version references e.g. runtime/CLI version constants, tests, docs).",
-"Run pnpm install, pnpm check, pnpm build, pnpm pack:smoke, SNOOP_SMOKE_VITE=6.3.1 pnpm pack:smoke.",
-"Commit with conventional message (not examples/demo-tokens/package-lock.json), create annotated tag v0.1.0-beta.25. No push, no publish."],
-"acceptance_criteria":["pnpm check passes","pnpm pack:smoke passes on default and Vite 6.3.1","npm pack tarballs of 6 published packages contain LICENSE","git tag v0.1.0-beta.25 exists and is annotated","stub adapters are private"],
-"verification":["pnpm check","pnpm build && pnpm pack:smoke","git tag -n v0.1.0-beta.25"],
-"blocked_reason":null,"findings":""}
+{
+ "id": "FEAT-001",
+ "type": "chore",
+ "status": "superseded",
+ "description": "Repo-side release prep for 0.1.0-beta.25: items 1-7 from the briefing, in one commit-able slice.",
+ "steps": [
+  "Set private:true in packages/adapter-next, adapter-remix, adapter-tanstack package.json.",
+  "Rewrite root README.md status section (npm i -D snoop-ui, import snoop from 'snoop-ui/vite', plugins:[snoop(), react()], open /ui, supported versions, only plain Vite+React SPA supported; Next.js, Remix/React Router, TanStack Start not yet).",
+  "Add LICENSE to packages core, runtime, unplugin, adapter-vite, cli, snoop-ui (copy root LICENSE, or via build/prepack script) and ensure it is in the packed tarball (files). Verify with npm pack --dry-run.",
+  "Edit AGENTS.md minimally: section 5 Publishing decision, section 12 bullet, section 4 if needed, add decision-log row dated 2026-11-15. Do not run prettier --write on it; verify pnpm format:check.",
+  "Add docs/troubleshooting.md section(s) for ERR_PNPM_IGNORED_BUILDS esbuild (allowBuilds / pnpm approve-builds), leftover package-lock.json with pnpm-lock.yaml (.ignored), npm ERESOLVE on unsupported Vite, agent not connecting until dev server restart; link from docs/quickstart.md. (docs/troubleshooting.md already exists: extend it.)",
+  "Dependabot: determine which alerts affect runtime dependencies of published packages using offline-capable means (pnpm audit --prod, pnpm why, lockfile inspection); bump within allowed ranges for runtime ones; report the rest in findings.",
+  "Bump version to 0.1.0-beta.25 in root and every packages/*/package.json (check for other version references e.g. runtime/CLI version constants, tests, docs).",
+  "Run pnpm install, pnpm check, pnpm build, pnpm pack:smoke, SNOOP_SMOKE_VITE=6.3.1 pnpm pack:smoke.",
+  "Commit with conventional message (not examples/demo-tokens/package-lock.json), create annotated tag v0.1.0-beta.25. No push, no publish."
+ ],
+ "acceptance_criteria": [
+  "pnpm check passes",
+  "pnpm pack:smoke passes on default and Vite 6.3.1",
+  "npm pack tarballs of 6 published packages contain LICENSE",
+  "git tag v0.1.0-beta.25 exists and is annotated",
+  "stub adapters are private"
+ ],
+ "verification": [
+  "pnpm check",
+  "pnpm build && pnpm pack:smoke",
+  "git tag -n v0.1.0-beta.25"
+ ],
+ "blocked_reason": null,
+ "findings": "Released as 0.1.0-beta.25 for @snoopui/* only; npm rejected the unscoped snoopui wrapper as too similar to snoop-ui. Superseded by the 0.1.0-beta.26 cleanup that restores the snoop-ui wrapper name."
+}
