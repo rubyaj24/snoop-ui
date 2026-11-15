@@ -29,7 +29,7 @@ describe('initConfig', () => {
 
     expect(result.path).toBe(join(cwd, 'snoop.config.ts'));
     const config = await readFile(result.path, 'utf8');
-    expect(config).toContain("import { defineConfig } from 'snoopui';");
+    expect(config).toContain("import { defineConfig } from 'snoop-ui';");
     expect(config).toContain('export default defineConfig({');
     expect(await readFile(join(cwd, 'package.json'), 'utf8')).toBe('{"name":"app"}\n');
   });

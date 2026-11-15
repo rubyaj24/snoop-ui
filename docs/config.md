@@ -4,7 +4,7 @@ Snoop works with zero configuration. Create `snoop.config.ts` only when you need
 to override a default.
 
 ```ts
-import { defineConfig } from 'snoopui';
+import { defineConfig } from 'snoop-ui';
 
 export default defineConfig({
   include: ['src/**/*.{jsx,tsx}'],
