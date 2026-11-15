@@ -159,7 +159,7 @@ function writeConsumer(tarballs) {
     },
     devDependencies: {
       // Users install the short name only; it brings the scoped packages.
-      snoop-ui: tarballs.snoop-ui,
+      'snoop-ui': tarballs['snoop-ui'],
       '@vitejs/plugin-react': pluginReactVersion,
       vite: viteVersion,
     },
