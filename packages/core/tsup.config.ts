@@ -4,6 +4,7 @@ export default defineConfig({
   entry: [
     'src/index.ts',
     'src/config.ts',
+    'src/scanner/index.ts',
     'src/server/http.ts',
     'src/server/ws.ts',
     'src/server/service.ts',

@@ -16,6 +16,10 @@
       "types": "./dist/config.d.ts",
       "import": "./dist/config.js"
     },
+    "./scanner/index.js": {
+      "types": "./dist/scanner/index.d.ts",
+      "import": "./dist/scanner/index.js"
+    },
     "./server/http.js": {
       "types": "./dist/server/http.d.ts",
       "import": "./dist/server/http.js"
