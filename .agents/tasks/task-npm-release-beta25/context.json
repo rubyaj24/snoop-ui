@@ -1,0 +1,16 @@
+{
+ "project_type":"pnpm 11 workspace, TypeScript ESM, Vite plugin + CLI for React inspector (Snoop)",
+ "language":"TypeScript",
+ "build_system":"pnpm, tsup, vite",
+ "test_framework":"vitest",
+ "build_command":"pnpm build",
+ "test_command":"pnpm check (then pnpm build && pnpm pack:smoke; SNOOP_SMOKE_VITE=6.3.1 pnpm pack:smoke)",
+ "verification_instructions":"pnpm check must pass; pnpm pack:smoke after build",
+ "snapshot_or_generated_files":null,
+ "setup_instructions":"pnpm install",
+ "environment_constraints":"registry.npmjs.org access intermittent; no push, no npm publish",
+ "contribution_requirements":"AGENTS.md sections 3,5,12,13,14,15; commit prefixes; no --no-verify; do not run prettier --write on AGENTS.md",
+ "key_patterns":"packages/* each has package.json license MIT; publish workflow publishes packages/* via pnpm -r",
+ "relevant_files":["README.md","AGENTS.md","docs/quickstart.md","docs/troubleshooting.md","packages/*/package.json","package.json","LICENSE","scripts/pack-smoke.mjs",".github/workflows/publish.yml"],
+ "directory_structure":"packages/{core,runtime,unplugin,adapter-vite,cli,snoop-ui,adapter-next,adapter-remix,adapter-tanstack}, docs/, examples/, scripts/"
+}
