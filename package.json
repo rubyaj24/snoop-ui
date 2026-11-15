@@ -1,5 +1,6 @@
 {
-  "name": "snoop-ui",
+  "name": "snoop-ui-workspace",
+  "private": true,
   "version": "0.1.0-beta.24",
   "license": "MIT",
   "type": "module",
@@ -24,26 +25,6 @@
   "bin": {
     "snoop": "./packages/cli/dist/cli.js"
   },
-  "exports": {
-    ".": {
-      "types": "./packages/core/dist/index.d.ts",
-      "import": "./packages/core/dist/index.js"
-    },
-    "./vite": {
-      "types": "./packages/adapter-vite/dist/vite.d.ts",
-      "import": "./packages/adapter-vite/dist/vite.js"
-    },
-    "./schemas/*": "./schemas/*"
-  },
-  "files": [
-    "packages/core/dist",
-    "packages/runtime/dist",
-    "packages/adapter-vite/dist",
-    "packages/cli/dist",
-    "schemas",
-    "README.md",
-    "LICENSE"
-  ],
   "dependencies": {
     "@snoopui/core": "workspace:*",
     "@snoopui/runtime": "workspace:*",

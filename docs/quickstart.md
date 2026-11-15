@@ -12,13 +12,13 @@ On Vite 6 or 7, use `@vitejs/plugin-react` 5; version 6 needs Vite 8.
 ## 1. Install
 
 ```bash
-pnpm add -D @snoopui/adapter-vite
-# optional: `snoop init` and `snoop scan` from the terminal
-pnpm add -D @snoopui/cli
+npm i -D snoop-ui
+# or: pnpm add -D snoop-ui
 ```
 
-The adapter brings the dashboard, the runtime agent, and the scanner with it.
-You do not need to install `@snoopui/core` or `@snoopui/runtime` yourself.
+`snoop-ui` brings the Vite plugin, the dashboard, the runtime agent, and the
+`snoop` command. The scoped packages it depends on (`@snoopui/adapter-vite`,
+`@snoopui/cli`, `@snoopui/core`) can also be installed directly.
 
 ## 2. Add the plugin
 
@@ -26,7 +26,7 @@ You do not need to install `@snoopui/core` or `@snoopui/runtime` yourself.
 // vite.config.ts
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import snoop from '@snoopui/adapter-vite';
+import snoop from 'snoop-ui/vite';
 
 export default defineConfig({
   plugins: [snoop(), react()],
