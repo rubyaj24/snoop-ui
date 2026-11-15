@@ -59,7 +59,7 @@ M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP.
 
 ### In scope
 
-- One `snoop-ui` npm package, Vite first, React 18/19, dev-only
+- One `snoopui` npm wrapper package, Vite first, React 18/19, dev-only
 - Component discovery, props, usage graph, content-hash cache
 - `/ui` dashboard with component tree, detail panel, issues panel
 - Iframe preview with in-app overlay and a pop-out fallback
@@ -118,9 +118,10 @@ M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP.
 - **Measurement in CI:** snapshot export from the open app is the first
   post-0.1 follow-up. Playwright is only a separate optional package if demand
   appears. Do not add Playwright to the core install.
-- **Publishing:** deferred. Keep the package private with
-  `"license": "UNLICENSED"` until the npm name, trademark, and license are
-  resolved. M6 only runs a packed-tarball and `npm publish --dry-run` check.
+- **Publishing:** public under the MIT license. Users install the unscoped
+  `snoopui` wrapper (published from the maintainer's personal npm account, rubyaj24); the
+  `@snoopui/*` packages live in the `snoopui` npm org. Adapters for Next.js,
+  Remix, and TanStack are stubs and stay `"private": true`.
 
 ## 6. Stack and version policy
 
@@ -310,7 +311,7 @@ Every release must keep these green:
 - Do not rely on React fiber internals or `_debugSource`.
 - Do not reimplement Tailwind resolution; use Tailwind's APIs and generated CSS.
 - Do not edit dynamic class names or string-replace source.
-- Do not publish under a final name or license before the decision is recorded.
+- Do not publish the stub adapters (`adapter-next`, `adapter-remix`, `adapter-tanstack`).
 - Do not split into a monorepo prematurely.
 - Do not add a dependency that conflicts with the license policy or bundle
   budgets.
@@ -366,7 +367,9 @@ Every release must keep these green:
 | 2026-11-14 | Issues panel in dashboard with severity badges and fix preview | Read-only MVP; write-back is v1 |
 | 2026-11-14 | Rules configurable in `snoop.config.ts` with `off`/`info`/`warning`/`error` | Per-rule severity control without a full rule API |
 | 2026-11-15 | Vite peer range widened to `^6.3.1 \|\| ^7.0.0 \|\| ^8.0.0`; 6.3.1 is the compatibility endpoint | Vite 6 is about 14% of weekly Vite downloads and the plugin's hooks all exist in 6.3; `demo-legacy` and a pack-smoke CI run pin 6.3.1, with `@vitejs/plugin-react` 5 |
-| 2026-11-15 | `snoop-ui` is a thin wrapper in `packages/snoop-ui`; the workspace root is private `snoop-ui-workspace` | One short install name for users; it re-exports `@snoopui/core`, exposes `snoop-ui/vite`, and provides the `snoop` bin, so the `snoop init` config import resolves |
+| 2026-11-15 | `snoopui` is a thin wrapper in `packages/snoopui`; the workspace root is private `snoop-ui-workspace` | One short install name for users; it re-exports `@snoopui/core`, exposes `snoopui/vite`, and provides the `snoop` bin, so the `snoop init` config import resolves |
+| 2026-11-15 | Public MIT release; `snoopui` unscoped wrapper plus `@snoopui/*` org packages | Short install name owned by the maintainer account, scoped packages in the org; stub adapters stay private. Supersedes the deferred publishing decision |
+| 2026-11-15 | Unscoped wrapper is named `snoopui`, matching the `snoopui` npm org; the old `snoop-ui` npm package is deprecated | One brand name across the wrapper and `@snoopui/*`; the GitHub repo name `snoop-ui` and the internal Vite plugin name are unchanged |
 
 ## 15. How to use this file
 

@@ -144,7 +144,7 @@ This mirrors how language servers report problems (range, severity, code, messag
 ### Config sketch
 
 ```ts
-import { defineConfig } from 'snoop-ui'
+import { defineConfig } from 'snoopui'
 
 export default defineConfig({
   include: ['src/**/*.{tsx,jsx}'],

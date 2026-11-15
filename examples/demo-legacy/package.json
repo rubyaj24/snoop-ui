@@ -18,7 +18,7 @@
     "@vitejs/plugin-react": "5.2.0",
     "autoprefixer": "10.6.2",
     "postcss": "8.5.32",
-    "snoop-ui": "workspace:*",
+    "snoopui": "workspace:*",
     "tailwindcss": "3.4.19",
     "typescript": "6.0.3",
     "vite": "6.3.1"

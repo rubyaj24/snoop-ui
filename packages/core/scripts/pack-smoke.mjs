@@ -39,7 +39,7 @@ try {
     [
       '--input-type=module',
       '-e',
-      "import('snoop-ui').then((m) => { if (typeof m.defineConfig !== 'function') throw new Error('missing defineConfig'); })",
+      "import('snoopui').then((m) => { if (typeof m.defineConfig !== 'function') throw new Error('missing defineConfig'); })",
     ],
     { cwd: consumer, stdio: 'inherit' },
   );
@@ -49,12 +49,12 @@ try {
     [
       '--input-type=module',
       '-e',
-      "import('snoop-ui/vite').then((m) => { const plugin = (m.default ?? m.snoop)(); if (plugin.name !== 'snoop-ui') throw new Error('bad plugin export'); })",
+      "import('snoopui/vite').then((m) => { const plugin = (m.default ?? m.snoop)(); if (plugin.name !== 'snoop-ui') throw new Error('bad plugin export'); })",
     ],
     { cwd: consumer, stdio: 'inherit' },
   );
 
-  const cli = join(consumer, 'node_modules/snoop-ui/dist/cli.js');
+  const cli = join(consumer, 'node_modules/snoopui/dist/cli.js');
   execFileSync('node', [cli, '--help'], { cwd: consumer, stdio: 'inherit' });
   execFileSync('node', [cli, '--version'], { cwd: consumer, stdio: 'inherit' });
 
