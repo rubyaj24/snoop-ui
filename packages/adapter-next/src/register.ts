@@ -1,6 +1,6 @@
 /**
  * Snoop Next.js runtime agent registration.
- * This is called from the Next.js instrumentation hook to register the agent.
+ * This is called from the Next.js instrumentation hook to start the Snoop server.
  */
 
 let registered = false;
@@ -14,9 +14,22 @@ export function register(): void {
     return;
   }
 
-  console.log('[snoop] Next.js instrumentation hook registered');
+  // Start the Snoop server (HTTP + WS) for dashboard and agent
+  void startSnoopServerIfNeeded();
 }
 
 export function unregister(): void {
   registered = false;
+}
+
+// Dynamically import to avoid circular dependency
+async function startSnoopServerIfNeeded(): Promise<void> {
+  const { startSnoopServer } = await import('./index.js');
+  await startSnoopServer({
+    basePath: '/ui',
+    appUrl: '/',
+    cache: true,
+    runtime: true,
+    port: 0,
+  });
 }
