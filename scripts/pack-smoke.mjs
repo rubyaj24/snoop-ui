@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const packages = ['core', 'runtime', 'unplugin', 'adapter-vite', 'cli', 'snoop-ui'];
+const packages = ['core', 'runtime', 'unplugin', 'adapter-vite', 'cli', 'snoopui'];
 const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const devVersions = rootPackage.devDependencies;
 
@@ -71,7 +71,7 @@ try {
   if (!cliVersion.includes(expectedVersion)) {
     fail(`snoop --version printed "${cliVersion.trim()}", expected ${expectedVersion}.`);
   }
-  // `snoop init` writes a config that imports `defineConfig` from 'snoop-ui';
+  // `snoop init` writes a config that imports `defineConfig` from 'snoopui';
   // the scan then has to load it.
   execFileSync(snoopBin, ['init'], { cwd: consumer, stdio: 'pipe' });
   if (!existsSync(join(consumer, 'snoop.config.ts'))) {
@@ -159,7 +159,7 @@ function writeConsumer(tarballs) {
     },
     devDependencies: {
       // Users install the short name only; it brings the scoped packages.
-      'snoop-ui': tarballs['snoop-ui'],
+      snoopui: tarballs.snoopui,
       '@vitejs/plugin-react': pluginReactVersion,
       vite: viteVersion,
     },
@@ -171,7 +171,7 @@ function writeConsumer(tarballs) {
   writeFileSync(join(consumer, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   writeFileSync(
     join(consumer, 'vite.config.js'),
-    "import snoop from 'snoop-ui/vite';\nimport react from '@vitejs/plugin-react';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({ plugins: [snoop(), react()] });\n",
+    "import snoop from 'snoopui/vite';\nimport react from '@vitejs/plugin-react';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({ plugins: [snoop(), react()] });\n",
   );
   writeFileSync(
     join(consumer, 'index.html'),

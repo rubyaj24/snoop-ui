@@ -10,7 +10,7 @@ export interface InitResult {
   path: string;
 }
 
-const CONFIG_TEMPLATE = `import { defineConfig } from 'snoop-ui';
+const CONFIG_TEMPLATE = `import { defineConfig } from 'snoopui';
 
 export default defineConfig({
   // include: ['src/**/*.{jsx,tsx}'],

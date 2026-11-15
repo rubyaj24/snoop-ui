@@ -10,15 +10,35 @@ Snoop is a local, no-AI inspector for React apps. It scans a project, lists ever
 component with its real geometry and style sources, flags style problems with
 deterministic rules, and serves the result from a Vite dev plugin.
 
-> **Status: pre-release, M4 style provenance.** The package is not
-> installable yet. The scanner discovers exported components and writes a
-> deterministic manifest, `snoop init` / `snoop scan` work from the repository,
-> and the Vite plugin serves the read-only dashboard at `/ui` with a live
-> manifest API and WebSocket bridge. The runtime agent measures the running app,
-> draws the overlay, and maps a click back to the component that rendered it.
-> The detail panel now labels each computed style with its source file, line,
-> selector, and exact-or-inferred confidence for inline, global CSS, CSS
-> Modules, and Tailwind.
+> **Status: pre-release (0.1.0-beta).** Snoop supports a plain Vite + React
+> single-page app (one `index.html`). Next.js, Remix / React Router, and TanStack
+> Start are not supported yet.
+
+## Install
+
+```bash
+npm i -D snoopui
+```
+
+```ts
+// vite.config.ts
+import snoop from 'snoopui/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({ plugins: [snoop(), react()] });
+```
+
+Start the dev server and open `/ui`.
+
+Supported versions:
+
+- Node `>=22.18.0`
+- React `^18.3.0 || ^19.0.0`
+- Vite `^6.3.1 || ^7.0.0 || ^8.0.0` (use `@vitejs/plugin-react` 5 on Vite 6 and 7)
+- Tailwind CSS `^3.4.0 || ^4.0.0` (optional)
+
+If install or startup fails, see [Troubleshooting](docs/troubleshooting.md).
 
 ## What the MVP will do
 
@@ -57,5 +77,4 @@ pnpm docs:links
 pnpm pack:smoke
 ```
 
-The package remains private with an unresolved license until the publishing
-decision is recorded. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Snoop is released under the [MIT license](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md).

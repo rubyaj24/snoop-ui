@@ -108,6 +108,37 @@ Diagnostics carry a confidence label. `INFERRED` findings are suggestions.
 You can mute a rule in `snoop.config.ts`, or add the finding to the baseline.
 Please report false positives with the fixture that reproduces them.
 
+## `pnpm install` fails with `ERR_PNPM_IGNORED_BUILDS` for esbuild
+
+pnpm 10 and later skips dependency build scripts until you approve them, and
+Vite needs esbuild's install script. Run `pnpm approve-builds` and select
+`esbuild`, or add it to `pnpm-workspace.yaml`:
+
+```yaml
+allowBuilds:
+  esbuild: true
+```
+
+Then run `pnpm install` again.
+
+## A leftover `package-lock.json` sits next to `pnpm-lock.yaml`
+
+Mixing npm and pnpm in one project leaves `node_modules/.ignored` and a stale
+tree behind. Pick one package manager. If you use pnpm, delete `package-lock.json`
+and `node_modules`, then run `pnpm install`.
+
+## `npm install` fails with `ERESOLVE` on Vite
+
+Snoop supports Vite `^6.3.1`, `^7.0.0`, and `^8.0.0`. An older Vite, such as 5,
+makes npm stop with an `ERESOLVE` peer dependency error. Upgrade Vite to a
+supported version. Do not use `--force` or `--legacy-peer-deps` to hide it.
+
+## The agent does not connect after install
+
+The plugin injects the runtime agent when the dev server starts. If you added
+Snoop to `vite.config.ts` while the server was running, stop the server and start
+it again, then reload the app and `/ui`.
+
 ## Related
 
 - [Quickstart](quickstart.md)

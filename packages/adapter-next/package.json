@@ -1,6 +1,7 @@
 {
   "name": "@snoopui/adapter-next",
-  "version": "0.1.0-beta.24",
+  "version": "0.1.0-beta.25",
+  "private": true,
   "license": "MIT",
   "type": "module",
   "description": "Snoop Next.js adapter - Next.js (Turbopack/Webpack) integration",
