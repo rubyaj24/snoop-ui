@@ -61,6 +61,22 @@ try {
   ).version;
   console.log(`Consumer app runs Vite ${installed}.`);
 
+  // The CLI runs from the install: help, version, and a scan that writes the manifest.
+  const snoopBin = join(consumer, 'node_modules', '.bin', 'snoop');
+  execFileSync(snoopBin, ['--help'], { cwd: consumer, stdio: 'pipe' });
+  const cliVersion = execFileSync(snoopBin, ['--version'], { cwd: consumer, encoding: 'utf8' });
+  const expectedVersion = JSON.parse(
+    readFileSync(join(root, 'packages', 'cli', 'package.json'), 'utf8'),
+  ).version;
+  if (!cliVersion.includes(expectedVersion)) {
+    fail(`snoop --version printed "${cliVersion.trim()}", expected ${expectedVersion}.`);
+  }
+  execFileSync(snoopBin, ['scan'], { cwd: consumer, stdio: 'pipe' });
+  const manifest = JSON.parse(readFileSync(join(consumer, '.snoop', 'manifest.json'), 'utf8'));
+  if (!manifest.nodes?.some((node) => node.name === 'Hello')) {
+    fail('snoop scan did not find the Hello component.');
+  }
+
   const port = await freePort();
   const base = `http://localhost:${port}`;
   vite = spawn(

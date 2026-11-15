@@ -6,7 +6,8 @@ import { relativePosix } from '@snoopui/core/utils/paths.js';
 import { initConfig } from './init.js';
 import { DEFAULT_MANIFEST_PATH, runScan } from './scan.js';
 
-const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, 'package.json'), 'utf8'));
+// Built to dist/cli.js, so the package manifest is one level up.
+const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, '..', 'package.json'), 'utf8'));
 
 interface InitCliOptions {
   cwd?: string;
