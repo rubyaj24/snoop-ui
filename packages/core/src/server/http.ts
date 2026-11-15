@@ -20,6 +20,8 @@ export interface SnoopMiddlewareOptions {
   editor?: string;
   /** Optional source of the number of connected runtime agents. */
   agents?: { agentCount(): number };
+  /** Optional path to the built agent.js file (for Next.js adapter). */
+  agentFile?: string;
 }
 
 const API_PREFIX = '/__snoop';
@@ -108,6 +110,14 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
       case `${API_PREFIX}/ws`:
         sendJson(res, req, 426, { error: 'Upgrade required' });
         return;
+      case `${API_PREFIX}/agent.js`: {
+        if (options.agentFile) {
+          void serveAgentFile(res, req, options.agentFile);
+          return;
+        }
+        sendJson(res, req, 404, { error: 'Agent not available' });
+        return;
+      }
       default:
         break;
     }
@@ -215,6 +225,29 @@ async function serveClientAsset(
     res.end(req.method === 'HEAD' ? undefined : contents);
   } catch {
     sendJson(res, req, 404, { error: 'Not found' });
+  }
+}
+
+async function serveAgentFile(
+  res: ServerResponse,
+  req: IncomingMessage,
+  agentFile: string,
+): Promise<void> {
+  try {
+    const info = await stat(agentFile);
+    if (!info.isFile()) {
+      sendJson(res, req, 404, { error: 'Agent not found' });
+      return;
+    }
+
+    const contents = await readFile(agentFile);
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Content-Length', String(contents.byteLength));
+    res.end(req.method === 'HEAD' ? undefined : contents);
+  } catch {
+    sendJson(res, req, 404, { error: 'Agent not found' });
   }
 }
 
