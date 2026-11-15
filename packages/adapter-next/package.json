@@ -1,19 +1,13 @@
 {
   "name": "@snoopui/adapter-next",
-  "version": "0.1.0-beta.26",
-  "private": true,
+  "version": "0.1.0-beta.27",
+  "private": false,
   "license": "MIT",
   "type": "module",
   "description": "Snoop Next.js adapter - Next.js (Turbopack/Webpack) integration",
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
-  },
   "files": [
     "dist"
   ],
