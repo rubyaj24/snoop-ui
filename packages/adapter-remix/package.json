@@ -1,6 +1,6 @@
 {
   "name": "@snoopui/adapter-remix",
-  "version": "0.1.0-beta.22",
+  "version": "0.1.0-beta.23",
   "license": "MIT",
   "type": "module",
   "description": "Snoop Remix/React Router v7 adapter",
