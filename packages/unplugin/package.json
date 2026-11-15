@@ -1,6 +1,6 @@
 {
   "name": "@snoopui/unplugin",
-  "version": "0.1.0-beta.25",
+  "version": "0.1.0-beta.26",
   "license": "MIT",
   "type": "module",
   "description": "Snoop unplugin core - shared transform and hooks for all bundlers",
