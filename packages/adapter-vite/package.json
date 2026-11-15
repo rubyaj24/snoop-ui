@@ -48,7 +48,7 @@
     "@snoopui/runtime": "workspace:*"
   },
   "peerDependencies": {
-    "vite": "^7.0.0 || ^8.0.0"
+    "vite": "^6.3.1 || ^7.0.0 || ^8.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
