@@ -1,5 +1,14 @@
 # Quickstart
 
+## Requirements
+
+- Node `>=22.18.0`
+- React `^18.3.0` or `^19.0.0`
+- Vite `^6.3.1`, `^7.0.0`, or `^8.0.0`
+- Tailwind CSS `^3.4.0` or `^4.0.0` (optional)
+
+On Vite 6 or 7, use `@vitejs/plugin-react` 5; version 6 needs Vite 8.
+
 ## 1. Install
 
 ```bash

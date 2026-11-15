@@ -135,7 +135,7 @@ M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP.
 - Peer ranges:
   - `react`: `^18.3.0 || ^19.0.0`
   - `react-dom`: `^18.3.0 || ^19.0.0`
-  - `vite`: `^7.0.0 || ^8.0.0` (optional peer)
+  - `vite`: `^6.3.1 || ^7.0.0 || ^8.0.0` (optional peer)
   - `tailwindcss`: `^3.4.0 || ^4.0.0` (optional peer)
 
 ### CI matrix
@@ -146,7 +146,7 @@ Test the endpoints, not the cross-product.
 | --- | --- | --- | --- |
 | Node | 24 | 22 | 26 |
 | React | 19.3.x | 18.3.1 | latest |
-| Vite | 8.3.x | 7.3.x | latest |
+| Vite | 8.3.x | 6.3.1 | latest |
 | Tailwind | 4.3.x | 3.4.x | latest |
 | TypeScript build | 6.0.x | declarations checked on 5.9/6.0/7.0 | next |
 
@@ -157,7 +157,7 @@ checked against the newer compiler in the compatibility job.
 Fixtures:
 
 - `examples/demo-modern`: React 19 + Vite 8 + Tailwind 4, with CSS `@theme`.
-- `examples/demo-legacy`: React 18 + Vite 7 + Tailwind 3, with a
+- `examples/demo-legacy`: React 18 + Vite 6.3.1 + Tailwind 3, with a
   `tailwind.config.*` theme.
 
 - `examples/demo-tokens`: a showcase for plain-CSS tokens, CSS Modules, and inline
@@ -365,6 +365,7 @@ Every release must keep these green:
 | 2026-11-14 | Diagnostics schema with severity, confidence, fingerprint | Mirrors LSP diagnostics; baseline excludes line numbers for stability |
 | 2026-11-14 | Issues panel in dashboard with severity badges and fix preview | Read-only MVP; write-back is v1 |
 | 2026-11-14 | Rules configurable in `snoop.config.ts` with `off`/`info`/`warning`/`error` | Per-rule severity control without a full rule API |
+| 2026-11-15 | Vite peer range widened to `^6.3.1 \|\| ^7.0.0 \|\| ^8.0.0`; 6.3.1 is the compatibility endpoint | Vite 6 is about 14% of weekly Vite downloads and the plugin's hooks all exist in 6.3; `demo-legacy` and a pack-smoke CI run pin 6.3.1, with `@vitejs/plugin-react` 5 |
 
 ## 15. How to use this file
 

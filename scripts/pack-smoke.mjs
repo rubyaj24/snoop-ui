@@ -15,6 +15,12 @@ const packages = ['core', 'runtime', 'unplugin', 'adapter-vite', 'cli'];
 const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const devVersions = rootPackage.devDependencies;
 
+// SNOOP_SMOKE_VITE pins the consumer's Vite (e.g. 6.3.1, the oldest supported
+// version). @vitejs/plugin-react 6 needs Vite 8, so older Vite gets plugin-react 5.
+const viteVersion = process.env.SNOOP_SMOKE_VITE || devVersions.vite;
+const viteMajor = Number(/\d+/.exec(viteVersion)?.[0]);
+const pluginReactVersion = viteMajor >= 8 ? '^6.0.0' : '^5.2.0';
+
 for (const name of [
   'runtime/dist/agent.js',
   'adapter-vite/dist/vite.js',
@@ -49,6 +55,11 @@ try {
     cwd: consumer,
     stdio: 'inherit',
   });
+
+  const installed = JSON.parse(
+    readFileSync(join(consumer, 'node_modules', 'vite', 'package.json'), 'utf8'),
+  ).version;
+  console.log(`Consumer app runs Vite ${installed}.`);
 
   const port = await freePort();
   const base = `http://localhost:${port}`;
@@ -127,8 +138,8 @@ function writeConsumer(tarballs) {
     devDependencies: {
       '@snoopui/adapter-vite': tarballs['@snoopui/adapter-vite'],
       '@snoopui/cli': tarballs['@snoopui/cli'],
-      '@vitejs/plugin-react': '^6.0.0',
-      vite: devVersions.vite,
+      '@vitejs/plugin-react': pluginReactVersion,
+      vite: viteVersion,
     },
     // Transitive @snoopui/* dependencies point at versions that may not be on
     // the registry yet; force them to the local tarballs.
