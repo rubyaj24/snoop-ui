@@ -1,16 +1,16 @@
-# snoopui
+# snoop-ui
 
 A local, no-AI inspector for React apps. It scans your project, lists every
 component with its real geometry and style sources, flags style problems with
 deterministic rules, and serves the result at `/ui` in your Vite dev server.
 
 ```bash
-npm i -D snoopui
+npm i -D snoop-ui
 ```
 
 ```ts
 // vite.config.ts
-import snoop from 'snoopui/vite';
+import snoop from 'snoop-ui/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 

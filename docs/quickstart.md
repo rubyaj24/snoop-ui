@@ -14,11 +14,11 @@ If install or startup fails, see [Troubleshooting](troubleshooting.md).
 ## 1. Install
 
 ```bash
-npm i -D snoopui
-# or: pnpm add -D snoopui
+npm i -D snoop-ui
+# or: pnpm add -D snoop-ui
 ```
 
-`snoopui` brings the Vite plugin, the dashboard, the runtime agent, and the
+`snoop-ui` brings the Vite plugin, the dashboard, the runtime agent, and the
 `snoop` command. The scoped packages it depends on (`@snoopui/adapter-vite`,
 `@snoopui/cli`, `@snoopui/core`) can also be installed directly.
 
@@ -28,7 +28,7 @@ npm i -D snoopui
 // vite.config.ts
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import snoop from 'snoopui/vite';
+import snoop from 'snoop-ui/vite';
 
 export default defineConfig({
   plugins: [snoop(), react()],

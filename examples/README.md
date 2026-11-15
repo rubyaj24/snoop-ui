@@ -20,7 +20,7 @@ has its own component set and is not covered by the golden manifest.
   | `Card.module.css` `gap`           | `token/near-match`      | `15px` is 1 px from `--space-4`                 |
   | `Alert.module.css` `border`       | `token/undefined-var`   | `--colour-danger` is a typo of `--color-danger` |
 
-Each demo links the local `snoopui` package and registers the dev-only Vite
+Each demo links the local `snoop-ui` package and registers the dev-only Vite
 plugin.
 
 ```bash

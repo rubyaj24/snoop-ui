@@ -17,12 +17,12 @@ deterministic rules, and serves the result from a Vite dev plugin.
 ## Install
 
 ```bash
-npm i -D snoopui
+npm i -D snoop-ui
 ```
 
 ```ts
 // vite.config.ts
-import snoop from 'snoopui/vite';
+import snoop from 'snoop-ui/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
