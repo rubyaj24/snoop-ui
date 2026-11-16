@@ -153,15 +153,20 @@ export function withSnoop(
   options: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const opts = options as unknown as SnoopInternalOptions;
-  const { basePath = '/ui', appUrl = '/', cache = true, runtime = true, allowedOrigins } = opts;
+  const { basePath = '/ui', appUrl, cache = true, runtime = true, allowedOrigins } = opts;
   const port = resolveSnoopPort(opts.port);
+
+  // Default appUrl to the Next.js dev server origin.
+  // Next.js uses PORT (or 3000) on localhost/127.0.0.1.
+  const appPort = process.env.PORT && /^\d+$/.test(process.env.PORT) ? process.env.PORT : '3000';
+  const resolvedAppUrl = appUrl ?? `http://localhost:${appPort}`;
 
   // Only apply during development
   const _isDev = process.env.NODE_ENV !== 'production';
 
   (globalThis as GlobalWithOptions)[OPTIONS_KEY] = {
     basePath,
-    appUrl,
+    appUrl: resolvedAppUrl,
     cache,
     runtime,
     port,
