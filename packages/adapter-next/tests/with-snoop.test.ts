@@ -12,7 +12,7 @@ describe('withSnoop', () => {
     process.env.NODE_ENV = originalEnv;
   });
 
-  it('preserves the app config and does not add rewrites', async () => {
+  it('preserves the app config and adds rewrites in development', async () => {
     const baseConfig = {
       reactStrictMode: true,
     };
@@ -21,7 +21,7 @@ describe('withSnoop', () => {
     const result = withSnoop(baseConfig, {});
 
     expect(result.reactStrictMode).toBe(true);
-    expect(result.rewrites).toBeUndefined();
+    expect(typeof result.rewrites).toBe('function');
   });
 
   it('does not set experimental.instrumentationHook', async () => {
