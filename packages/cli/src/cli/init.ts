@@ -61,7 +61,7 @@ function isAlreadyExists(error: unknown): boolean {
 const NEXT_AGENT_PATH = '/__snoop/agent.js';
 /** Absolute URL of the Snoop server's agent (default port 4123, bound to 127.0.0.1). */
 export const NEXT_AGENT_SRC = `http://127.0.0.1:4123${NEXT_AGENT_PATH}`;
-const NEXT_AGENT_TAG = `{process.env.NODE_ENV === 'development' && <script src="${NEXT_AGENT_SRC}" />}`;
+const NEXT_AGENT_TAG = `{process.env.NODE_ENV === 'development' && <script type="module" src="${NEXT_AGENT_SRC}" />}`;
 const LAYOUT_CANDIDATES = [
   'app/layout.tsx',
   'app/layout.jsx',
