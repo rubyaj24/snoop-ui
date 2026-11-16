@@ -2,11 +2,18 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import { parseRole, type BridgeRole } from '../runtime/protocol.js';
+import { createOriginSet, normalizeOrigin } from './origins.js';
 import type { ScanService, ScanSnapshot } from './service.js';
 
 export interface SnoopWebSocketOptions {
   service: ScanService;
   path?: string;
+  /**
+   * Extra exact origins allowed to open a socket, for example the host app's
+   * origin when the bridge runs on its own port. The server's own origin is
+   * always allowed.
+   */
+  allowedOrigins?: readonly string[];
 }
 
 export interface SnoopWebSocketBridge {
@@ -38,6 +45,7 @@ const DEFAULT_PATH = '/__snoop/ws';
 export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSocketBridge {
   const path = options.path ?? DEFAULT_PATH;
   const { service } = options;
+  const allowedOrigins = createOriginSet(options.allowedOrigins);
   const wss = new WebSocketServer({ noServer: true });
   const clients = new Map<WebSocket, ClientState>();
   const unsubscribe = service.subscribe((snapshot) => broadcast(snapshot));
@@ -86,7 +94,7 @@ export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSo
       return;
     }
 
-    if (!isAllowedOrigin(req)) {
+    if (!isAllowedOrigin(req, allowedOrigins)) {
       reject(socket, 403, 'Forbidden');
       return;
     }
@@ -176,12 +184,17 @@ function parseUrl(req: IncomingMessage): URL | undefined {
   }
 }
 
-function isAllowedOrigin(req: IncomingMessage): boolean {
+function isAllowedOrigin(req: IncomingMessage, allowed: ReadonlySet<string>): boolean {
   const origin = req.headers.origin;
 
   // Non-browser clients omit Origin. Browsers always send it, so reject a
   // mismatched one instead of trusting a web page opened on another site.
   if (!origin) {
+    return true;
+  }
+
+  const normalized = normalizeOrigin(origin);
+  if (normalized && allowed.has(normalized)) {
     return true;
   }
 

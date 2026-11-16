@@ -1,4 +1,4 @@
-import { access, writeFile } from 'node:fs/promises';
+import { access, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 export interface InitOptions {
@@ -55,4 +55,67 @@ async function exists(path: string): Promise<boolean> {
 
 function isAlreadyExists(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST';
+}
+
+/** Path marker used to detect an existing agent tag, whatever its host and port. */
+const NEXT_AGENT_PATH = '/__snoop/agent.js';
+/** Absolute URL of the Snoop server's agent (default port 4123, bound to 127.0.0.1). */
+export const NEXT_AGENT_SRC = `http://127.0.0.1:4123${NEXT_AGENT_PATH}`;
+const NEXT_AGENT_TAG = `{process.env.NODE_ENV === 'development' && <script src="${NEXT_AGENT_SRC}" />}`;
+const LAYOUT_CANDIDATES = [
+  'app/layout.tsx',
+  'app/layout.jsx',
+  'src/app/layout.tsx',
+  'src/app/layout.jsx',
+];
+
+export type NextLayoutResult =
+  | { status: 'not-next' }
+  | { status: 'no-layout' }
+  | { status: 'injected' | 'already-present'; path: string }
+  | { status: 'manual'; path: string; reason: string };
+
+/**
+ * Adds a dev-only agent script tag to a Next.js App Router root layout.
+ * Edits the file only when it has exactly one `<body>` tag and no marker yet.
+ */
+export async function injectNextLayout(options: { cwd?: string } = {}): Promise<NextLayoutResult> {
+  const cwd = resolve(options.cwd ?? process.cwd());
+  if (!(await hasNextDependency(cwd))) return { status: 'not-next' };
+
+  for (const candidate of LAYOUT_CANDIDATES) {
+    const path = resolve(cwd, candidate);
+    if (!(await exists(path))) continue;
+
+    const source = await readFile(path, 'utf8');
+    if (source.includes(NEXT_AGENT_PATH)) return { status: 'already-present', path };
+
+    const matches = [...source.matchAll(/<body\b[^>]*>/g)];
+    const match = matches[0];
+    if (matches.length !== 1 || !match || match[0].endsWith('/>') || match.index === undefined) {
+      return { status: 'manual', path, reason: 'Could not find a single <body> element.' };
+    }
+
+    const end = match.index + match[0].length;
+    const lineStart = source.lastIndexOf('\n', match.index) + 1;
+    const indent = /^[ \t]*/.exec(source.slice(lineStart))?.[0] ?? '';
+    const multiline = source[end] === '\n' || source.slice(end, end + 2) === '\r\n';
+    const insertion = multiline ? `\n${indent}  ${NEXT_AGENT_TAG}` : NEXT_AGENT_TAG;
+    await writeFile(path, source.slice(0, end) + insertion + source.slice(end), 'utf8');
+    return { status: 'injected', path };
+  }
+
+  return { status: 'no-layout' };
+}
+
+async function hasNextDependency(cwd: string): Promise<boolean> {
+  try {
+    const pkg = JSON.parse(await readFile(resolve(cwd, 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    return Boolean(pkg.dependencies?.next ?? pkg.devDependencies?.next);
+  } catch {
+    return false;
+  }
 }

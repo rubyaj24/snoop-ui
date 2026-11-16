@@ -139,6 +139,14 @@ The plugin injects the runtime agent when the dev server starts. If you added
 Snoop to `vite.config.ts` while the server was running, stop the server and start
 it again, then reload the app and `/ui`.
 
+## Next.js: Snoop says port 4123 is already in use
+
+The Next.js adapter needs a fixed port so the agent knows where to connect, and
+it does not fall back to another one. Stop the process using the port, or set a
+different port with the `port` option of `withSnoop()` or the `SNOOP_PORT`
+environment variable. Then update the agent script tag in your root layout to
+the same port, for example `http://127.0.0.1:4200/__snoop/agent.js`.
+
 ## Related
 
 - [Quickstart](quickstart.md)

@@ -16,6 +16,7 @@ build/
 coverage/
 playwright-report/
 test-results/
+.agents/
 
 # Package artifacts
 *.tgz
@@ -34,7 +35,7 @@ pnpm-debug.log*
 .vscode/
 .idea/
 *.code-workspace
-.kiro
+.kiro/
 
 # Environment
 .env

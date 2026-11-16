@@ -89,6 +89,25 @@ jobs:
       - name: Run browser parity tests
         run: pnpm --filter @snoopui/core run test:browser
 
+  next-adapter:
+    name: Next.js Adapter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Webpack dev fixture
+        run: pnpm next:e2e
+      - name: Turbopack dev fixture
+        run: pnpm next:e2e:turbo
+      - name: Production build contains no Snoop code
+        run: pnpm next:prod-check
+
   publish-check:
     name: Publish Dry Run
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'

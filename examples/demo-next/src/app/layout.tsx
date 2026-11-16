@@ -6,14 +6,15 @@ export const metadata: Metadata = {
   description: 'Snoop Next.js adapter demo',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {process.env.NODE_ENV === 'development' && (
+          <script src="http://127.0.0.1:4123/__snoop/agent.js" />
+        )}
+        {children}
+      </body>
     </html>
   );
 }

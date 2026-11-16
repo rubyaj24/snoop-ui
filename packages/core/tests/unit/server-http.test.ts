@@ -122,6 +122,52 @@ afterEach(async () => {
   );
 });
 
+describe('createSnoopMiddleware CORS', () => {
+  const appOrigin = 'http://localhost:3000';
+
+  it('allows the session request from a listed origin only', async () => {
+    clientDir = await createClientDir();
+    const url = await start({
+      service: createService(),
+      clientDir,
+      allowedOrigins: [appOrigin],
+    });
+
+    const allowed = await fetch(`${url}/__snoop/session`, { headers: { Origin: appOrigin } });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get('access-control-allow-origin')).toBe(appOrigin);
+    expect(allowed.headers.get('vary')).toBe('Origin');
+
+    const rejected = await fetch(`${url}/__snoop/session`, {
+      headers: { Origin: 'http://evil.example' },
+    });
+    expect(rejected.headers.get('access-control-allow-origin')).toBeNull();
+
+    const none = await fetch(`${url}/__snoop/session`);
+    expect(none.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('answers preflight with Private Network Access for a listed origin', async () => {
+    clientDir = await createClientDir();
+    const url = await start({ service: createService(), clientDir, allowedOrigins: [appOrigin] });
+
+    const ok = await fetch(`${url}/__snoop/session`, {
+      method: 'OPTIONS',
+      headers: { Origin: appOrigin, 'Access-Control-Request-Private-Network': 'true' },
+    });
+    expect(ok.status).toBe(204);
+    expect(ok.headers.get('access-control-allow-origin')).toBe(appOrigin);
+    expect(ok.headers.get('access-control-allow-private-network')).toBe('true');
+
+    const denied = await fetch(`${url}/__snoop/session`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'http://evil.example' },
+    });
+    expect(denied.status).toBe(403);
+    expect(denied.headers.get('access-control-allow-origin')).toBeNull();
+  });
+});
+
 describe('createSnoopMiddleware', () => {
   it('serves the dashboard at the base path', async () => {
     clientDir = await createClientDir();

@@ -6,6 +6,7 @@
  * using a session token fetched from `/__snoop/session`.
  */
 
+import { resolveAgentEndpoints } from './agent-url.js';
 import {
   collectMeasuredElements,
   describeElement,
@@ -19,8 +20,6 @@ import {
   type MeasuredElement,
 } from '@snoopui/core/runtime/protocol.js';
 
-const SESSION_ENDPOINT = '/__snoop/session';
-const WS_ENDPOINT = '/__snoop/ws';
 const _MEASURE_DEBOUNCE = 120;
 const _RECONNECT_DELAY = 2000;
 
@@ -52,6 +51,9 @@ export function startAgent(_options?: Record<string, unknown>): void {
 }
 
 async function run(_options: Record<string, unknown>): Promise<void> {
+  const endpoints = resolveAgentEndpoints(
+    (document.currentScript as HTMLScriptElement | null)?.src,
+  );
   const state: State = {
     socket: null,
     overlay: null,
@@ -262,6 +264,7 @@ async function run(_options: Record<string, unknown>): Promise<void> {
     try {
       const response = await fetch(endpoint, {
         headers: { Accept: 'application/json' },
+        mode: 'cors',
         cache: 'no-store',
       });
 
@@ -277,14 +280,13 @@ async function run(_options: Record<string, unknown>): Promise<void> {
   }
 
   async function connect(): Promise<void> {
-    const sessionToken = await fetchToken(SESSION_ENDPOINT);
+    const sessionToken = await fetchToken(endpoints.session);
     if (!sessionToken) {
       scheduleReconnect();
       return;
     }
 
-    const url = new URL(WS_ENDPOINT, window.location.href);
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = new URL(endpoints.ws);
     url.searchParams.set('token', sessionToken);
     url.searchParams.set('role', 'agent');
 

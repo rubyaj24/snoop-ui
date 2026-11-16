@@ -47,13 +47,13 @@ flowchart TD
 
 ### Status
 
-| Feature | Status |
-|---------|--------|
-| Source tagging | ⏳ Via Vite plugin |
-| Dashboard `/ui` | ⏳ Via Vite middleware |
+| Feature         | Status                      |
+| --------------- | --------------------------- |
+| Source tagging  | ⏳ Via Vite plugin          |
+| Dashboard `/ui` | ⏳ Via Vite middleware      |
 | Agent injection | ⏳ Via `transformIndexHtml` |
-| SSR support | ⏳ Needs investigation |
-| React Router v7 | ⏳ Planned |
+| SSR support     | ⏳ Needs investigation      |
+| React Router v7 | ⏳ Planned                  |
 
 ---
 
@@ -99,12 +99,12 @@ flowchart TD
 
 ### Status
 
-| Feature | Status |
-|---------|--------|
-| Source tagging | ⏳ Via Vite plugin |
-| Dashboard `/ui` | ⏳ Via Vite middleware |
-| Agent injection | ⏳ Via `transformIndexHtml` |
-| File-based routing | ⏳ Compatible |
+| Feature            | Status                      |
+| ------------------ | --------------------------- |
+| Source tagging     | ⏳ Via Vite plugin          |
+| Dashboard `/ui`    | ⏳ Via Vite middleware      |
+| Agent injection    | ⏳ Via `transformIndexHtml` |
+| File-based routing | ⏳ Compatible               |
 
 ---
 
@@ -113,19 +113,21 @@ flowchart TD
 1. **MVP Scope**: Only Vite + Next.js in MVP (handbook)
 2. **Remix**: Needs SSR/hydration investigation for agent injection
 3. **TanStack**: Pure client router - should work via Vite plugin
-3. **Resources**: Focus on core stability first
+4. **Resources**: Focus on core stability first
 
 ---
 
 ## Contributing
 
 Want to implement one? See:
+
 - `packages/adapter-remix/` - Vite-based, similar to Vite adapter
 - `packages/adapter-tanstack/` - Vite-based, simpler (no SSR)
 
 Reference implementations:
+
 - `packages/adapter-vite/src/vite.ts` - Full Vite plugin
-- `packages/adapter-next/src/index.ts` - Next.js webpack/rewrites
+- `packages/adapter-next/src/index.ts` - Next.js webpack/Turbopack integration
 
 ---
 

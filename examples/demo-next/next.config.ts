@@ -1,3 +1,3 @@
-import { withSnoop } from '@snoopui/adapter-next';
+import { withSnoop } from 'snoop-ui/next';
 
 export default withSnoop({});

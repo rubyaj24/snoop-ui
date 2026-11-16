@@ -19,9 +19,16 @@ export interface SnoopNextOptions {
    */
   runtime?: boolean;
   /**
-   * Port for the Snoop server (dashboard + WebSocket). Defaults to 0 (auto).
+   * Port for the Snoop server (dashboard + WebSocket), bound to 127.0.0.1.
+   * Defaults to 4123 (or the `SNOOP_PORT` environment variable). Snoop fails
+   * loudly if the port is taken and never falls back to another port.
    */
   port?: number;
+  /**
+   * Extra exact origins of the host app allowed to reach the Snoop server.
+   * `http://localhost:3000` and `http://127.0.0.1:3000` (or `PORT`) are always allowed.
+   */
+  allowedOrigins?: string[];
   /**
    * Next.js config phase. Used internally.
    * @internal
@@ -36,8 +43,7 @@ export interface SnoopNextConfig {
   snoop?: SnoopNextOptions;
 }
 
-interface NextConfigWithRewrites {
-  rewrites?: () => Promise<Array<{ source: string; destination: string }>>;
+interface NextConfigHooks {
   webpack?: (config: unknown, options: unknown) => unknown;
   turbopack?: Record<string, unknown>;
 }
@@ -47,11 +53,15 @@ interface SnoopInternalOptions {
   appUrl: string;
   cache: boolean;
   runtime: boolean;
-  port: number;
+  port?: number;
+  allowedOrigins?: string[];
   _phase?: string;
 }
 
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { SNOOP_HOST } from './agent-url.js';
+import { portInUseMessage, resolveAppOrigins, resolveSnoopPort } from './port.js';
 import { dirname, resolve, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import type {
@@ -60,19 +70,28 @@ import type {
 } from 'node:http';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const LOADER_PATH = resolve(__dirname, 'loader.js');
+const LOADER_PATH = resolve(__dirname, 'loader.cjs');
 
-// Find the dashboard client directory (built by adapter-vite)
+// Find the dashboard client directory, built by `@snoopui/adapter-vite`.
 function findClientDir(): string {
-  const here = __dirname;
-  const candidates = [
-    // Bundled: dist/index.js -> dist/client (if bundled with adapter-vite client)
-    resolve(here, 'client'),
-    // Source layout: packages/adapter-next/src/index.ts -> packages/adapter-vite/dist/client
-    resolve(here, '..', 'adapter-vite', 'dist', 'client'),
-    // Source layout: packages/adapter-next/dist -> packages/adapter-vite/dist/client
-    resolve(here, '..', 'adapter-vite', 'dist', 'client'),
-  ];
+  const candidates: string[] = [];
+
+  // Installed layout: resolve the adapter-vite entry and read its sibling
+  // `client` directory. This follows pnpm's isolated store correctly.
+  try {
+    const require = createRequire(import.meta.url);
+    const viteEntry = require.resolve('@snoopui/adapter-vite');
+    candidates.push(resolve(dirname(viteEntry), 'client'));
+  } catch {
+    // adapter-vite is not resolvable; fall through to the layout guesses.
+  }
+
+  candidates.push(
+    // Bundled: dist/index.js -> dist/client
+    resolve(__dirname, 'client'),
+    // Workspace layout: packages/adapter-next/{src,dist} -> packages/adapter-vite/dist/client
+    resolve(__dirname, '..', '..', 'adapter-vite', 'dist', 'client'),
+  );
 
   for (const candidate of candidates) {
     if (existsSync(join(candidate, 'index.html'))) {
@@ -80,17 +99,53 @@ function findClientDir(): string {
     }
   }
 
-  return candidates[0] ?? resolve(here, 'client');
+  return candidates[0] ?? resolve(__dirname, 'client');
 }
 
-let snoopServerStarted = false;
-let _snoopServerPort = 0;
+export { resolveSnoopPort } from './port.js';
+
+interface RunningServer {
+  port: number;
+  close(): Promise<void>;
+}
+
+// Next evaluates the config, webpack hook, and instrumentation in separate
+// module graphs, so the single-start guard lives on globalThis.
+const SERVER_KEY = Symbol.for('snoopui.adapter-next.server');
+type GlobalWithServer = typeof globalThis & { [SERVER_KEY]?: Promise<RunningServer> };
+
+// `withSnoop()` runs while Next loads the config; `register()` runs later from
+// the instrumentation hook in another module graph. Passing the resolved
+// options through globalThis keeps the two in sync.
+const OPTIONS_KEY = Symbol.for('snoopui.adapter-next.options');
+type ResolvedOptions = {
+  basePath: string;
+  appUrl: string;
+  cache: boolean;
+  runtime: boolean;
+  port: number;
+  allowedOrigins?: string[];
+};
+type GlobalWithOptions = typeof globalThis & { [OPTIONS_KEY]?: ResolvedOptions };
+
+/** Options resolved by `withSnoop()`, with defaults for a bare `register()`. */
+export function getSnoopOptions(): ResolvedOptions {
+  return (
+    (globalThis as GlobalWithOptions)[OPTIONS_KEY] ?? {
+      basePath: '/ui',
+      appUrl: '/',
+      cache: true,
+      runtime: true,
+      port: resolveSnoopPort(),
+    }
+  );
+}
 
 /**
  * Create the Snoop Next.js plugin.
  * This wraps Next.js config to add Snoop functionality:
  * - Source tagging via Webpack/Turbopack loaders
- * - Dashboard and WebSocket server with rewrites
+ * - Dashboard and WebSocket server
  * - Agent injection via instrumentation
  */
 export function withSnoop(
@@ -98,58 +153,41 @@ export function withSnoop(
   options: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const opts = options as unknown as SnoopInternalOptions;
-  const { basePath = '/ui', appUrl = '/', cache = true, runtime = true, port = 0, _phase } = opts;
+  const { basePath = '/ui', appUrl = '/', cache = true, runtime = true, allowedOrigins } = opts;
+  const port = resolveSnoopPort(opts.port);
 
   // Only apply during development
   const _isDev = process.env.NODE_ENV !== 'production';
 
-  const typedNextConfig = nextConfig as NextConfigWithRewrites;
+  (globalThis as GlobalWithOptions)[OPTIONS_KEY] = {
+    basePath,
+    appUrl,
+    cache,
+    runtime,
+    port,
+    ...(allowedOrigins ? { allowedOrigins } : {}),
+  };
+
+  const typedNextConfig = nextConfig as NextConfigHooks;
 
   return {
     ...nextConfig,
-    // Add rewrites for Snoop dashboard and API (optional - agent connects directly)
-    async rewrites() {
-      const baseRewrites = await (typedNextConfig.rewrites ? typedNextConfig.rewrites() : []);
-      return [
-        ...baseRewrites,
-        {
-          source: '/ui/:path*',
-          destination: `/ui/:path*`,
-        },
-        {
-          source: '/__snoop/:path*',
-          destination: `/__snoop/:path*`,
-        },
-      ];
-    },
-
     // Webpack configuration
     webpack(config: Record<string, unknown>, opts: Record<string, unknown>) {
-      // Start Snoop server once during dev
-      if (opts.dev && !snoopServerStarted) {
-        snoopServerStarted = true;
-        startSnoopServer({
-          basePath,
-          appUrl,
-          cache,
-          runtime,
-          port,
-        }).then((p) => {
-          _snoopServerPort = p;
-          console.log(`[snoop] Server started on port ${p}`);
-        });
-      }
-
-      // Only apply tagging during development and in the browser/client bundle
-      if (options.dev && !options.isServer) {
+      // Tag both compilations in dev: Server Components render DOM too, so the
+      // server bundle needs the same `data-snoop-src` attributes as the client.
+      if (opts.dev) {
         // Add Snoop tagging loader for JSX/TSX files
         config.module = config.module || {};
         const moduleConfig = config.module as { rules?: unknown[] };
         moduleConfig.rules = moduleConfig.rules || [];
 
-        // Add Snoop tagging loader before other loaders
+        // Add Snoop tagging loader before other loaders. `enforce: 'pre'` is
+        // what actually makes it run before Next's SWC loader.
         moduleConfig.rules.unshift({
           test: /\.(jsx|tsx)$/,
+          enforce: 'pre',
+          exclude: /node_modules/,
           use: [
             {
               loader: LOADER_PATH,
@@ -159,6 +197,33 @@ export function withSnoop(
             },
           ],
         });
+
+        // The instrumentation entry imports the Snoop server, which pulls in
+        // react-docgen and Babel. Keep those Node-only packages out of the
+        // webpack bundle. Matching by request also covers pnpm workspace
+        // symlinks whose realpath is outside node_modules.
+        if (opts.isServer && opts.nextRuntime !== 'edge') {
+          const externalizeSnoop = (
+            { request }: { request?: string },
+            callback: (error?: Error | null, result?: string) => void,
+          ) => {
+            if (request && (request === 'snoop-ui/next' || request.startsWith('@snoopui/'))) {
+              callback(undefined, `commonjs ${request}`);
+              return;
+            }
+            callback();
+          };
+
+          const existingExternals = config.externals;
+          config.externals = [
+            ...(Array.isArray(existingExternals)
+              ? existingExternals
+              : existingExternals
+                ? [existingExternals]
+                : []),
+            externalizeSnoop,
+          ];
+        }
       }
 
       return typeof typedNextConfig.webpack === 'function'
@@ -166,10 +231,24 @@ export function withSnoop(
         : config;
     },
 
-    // Turbopack configuration - add tagging loader
-    // Note: Turbopack config API is not stable yet, skipping for now
-    // Users can add turbopack config manually in their next.config.ts if needed
-    // turbopack: { ... },
+    // Turbopack configuration: tag JSX in dev under `next dev --turbo`.
+    // Turbopack rules are ignored by webpack and production builds.
+    ...(_isDev
+      ? {
+          turbopack: {
+            ...typedNextConfig.turbopack,
+            rules: {
+              ...(typedNextConfig.turbopack?.rules as Record<string, unknown> | undefined),
+              '*.tsx': {
+                loaders: [{ loader: LOADER_PATH, options: { rootDir: process.cwd() } }],
+              },
+              '*.jsx': {
+                loaders: [{ loader: LOADER_PATH, options: { rootDir: process.cwd() } }],
+              },
+            },
+          },
+        }
+      : {}),
   };
 }
 
@@ -178,24 +257,52 @@ export async function startSnoopServer(opts: {
   appUrl: string;
   cache: boolean;
   runtime: boolean;
-  port: number;
+  port?: number;
+  allowedOrigins?: string[];
 }): Promise<number> {
+  const shared = globalThis as GlobalWithServer;
+  shared[SERVER_KEY] ??= launchSnoopServer(opts);
+  return (await shared[SERVER_KEY]).port;
+}
+
+/** Stops the server started by `startSnoopServer`. Mainly for tests. */
+export async function stopSnoopServer(): Promise<void> {
+  const shared = globalThis as GlobalWithServer;
+  const running = shared[SERVER_KEY];
+  delete shared[SERVER_KEY];
+  if (running) {
+    await (await running.catch(() => undefined))?.close();
+  }
+}
+
+async function launchSnoopServer(opts: {
+  basePath: string;
+  appUrl: string;
+  cache: boolean;
+  runtime: boolean;
+  port?: number;
+  allowedOrigins?: string[];
+}): Promise<RunningServer> {
+  const port = resolveSnoopPort(opts.port);
+  const allowedOrigins = resolveAppOrigins(opts.allowedOrigins);
   const { createScanService } = await import('@snoopui/core/server/service.js');
   const { createSnoopMiddleware } = await import('@snoopui/core/server/http.js');
   const { createSnoopWebSocket } = await import('@snoopui/core/server/ws.js');
   const { createServer } = await import('node:http');
 
   const clientDir = findClientDir();
-  const __dirname = dirname(fileURLToPath(import.meta.url));
-  const agentFile = resolve(__dirname, 'dist/agent/agent.js');
+  const agentFile = resolve(__dirname, 'agent', 'agent.js');
 
   const scanService = createScanService({
     cwd: process.cwd(),
-    include: ['src/**/*.{jsx,tsx}'],
+    include: ['**/*.{jsx,tsx}'],
     exclude: [
       '**/node_modules/**',
       '**/dist/**',
       '**/build/**',
+      '**/.next/**',
+      '**/coverage/**',
+      '**/.snoop/**',
       '**/*.test.{js,jsx,ts,tsx}',
       '**/*.spec.{js,jsx,ts,tsx}',
       '**/*.stories.{js,jsx,ts,tsx}',
@@ -204,13 +311,16 @@ export async function startSnoopServer(opts: {
     cache: opts.cache,
   });
 
+  const wsServer = createSnoopWebSocket({ service: scanService, allowedOrigins });
+
   const middleware = createSnoopMiddleware({
     service: scanService,
     clientDir,
     basePath: opts.basePath,
     appUrl: opts.appUrl,
-    agents: { agentCount: () => 0 }, // Will be updated by WS
+    agents: wsServer,
     agentFile,
+    allowedOrigins,
   });
 
   // Wrap Connect middleware for Node.js HTTP server
@@ -221,28 +331,40 @@ export async function startSnoopServer(opts: {
     });
   };
 
-  // Create HTTP server and attach middleware
   const httpServer = createServer(requestListener);
-
-  const port = await new Promise<number>((resolve) => {
-    httpServer.listen(opts.port, () => {
-      const addr = httpServer.address();
-      const port = typeof addr === 'object' && addr ? addr.port : opts.port;
-      resolve(port);
-    });
-  });
-
-  const wsServer = createSnoopWebSocket({ service: scanService });
-
-  // Handle WebSocket upgrades
   httpServer.on('upgrade', (req, socket, head) => {
     wsServer.handleUpgrade(req, socket, head);
   });
 
+  const close = (): Promise<void> =>
+    new Promise((done) => {
+      wsServer.close();
+      scanService.dispose();
+      httpServer.close(() => done());
+      httpServer.closeAllConnections();
+    });
+
+  try {
+    await new Promise<void>((resolveListen, rejectListen) => {
+      httpServer.once('error', rejectListen);
+      httpServer.listen(port, SNOOP_HOST, () => {
+        httpServer.off('error', rejectListen);
+        resolveListen();
+      });
+    });
+  } catch (error) {
+    wsServer.close();
+    scanService.dispose();
+    if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') {
+      throw new Error(portInUseMessage(port), { cause: error });
+    }
+    throw error;
+  }
+
   // Start initial scan
   await scanService.refresh();
 
-  return port;
+  return { port, close };
 }
 
 /**

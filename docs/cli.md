@@ -7,6 +7,18 @@ The MVP CLI exposes `init` and `scan`. `check` is v1 work.
 Creates a `snoop.config.ts` file when one does not already exist. It does not
 modify the Vite config; the quickstart shows the manual plugin step.
 
+In a Next.js App Router project (a `next` dependency and `app/layout.tsx|jsx` or
+`src/app/layout.tsx|jsx`), `init` also adds this line as the first child of
+`<body>`:
+
+```tsx
+{process.env.NODE_ENV === 'development' && <script src="http://127.0.0.1:4123/__snoop/agent.js" />}
+```
+
+The edit is idempotent: a layout that already references `/__snoop/agent.js` is
+left alone. If the layout has no single `<body>` element, `init` prints the line
+for you to add by hand. Non-Next projects are not touched.
+
 ```bash
 pnpm snoop init
 pnpm snoop init --cwd ./packages/app

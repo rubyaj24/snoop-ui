@@ -52,7 +52,9 @@ M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP.
 6. **Small, boring dependencies.** Prefer widely used, maintained, permissively
    licensed packages. Do not add a dependency without a reason and a size check.
 7. **Safe writes.** In the MVP, Snoop only writes under `.snoop/`. `snoop init`
-   may create `snoop.config.ts` only when it does not already exist. Write-back
+   may create `snoop.config.ts` only when it does not already exist, and in a Next.js
+   App Router project may add one dev-only agent `<script>` tag to the root layout
+   (idempotent, skipped when the layout cannot be parsed safely). Write-back
    is v1 and must not ship early.
 
 ## 4. MVP scope
@@ -76,7 +78,7 @@ M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP.
 
 - Write-back, diff, undo, token snapping (v1)
 - `snoop check` and CI gating (v1)
-- Next.js, webpack, Rspack, esbuild, full `unplugin` integration (v1)
+- Next.js beyond the `snoop-ui/next` dev adapter (explicitly directed by the maintainer), webpack, Rspack, esbuild, full `unplugin` integration (v1)
 - axe/accessibility, contrast, render errors, console errors, failed images,
   overflow, zero-size checks (v1)
 - Isolated component previews, providers registry, Storybook integration
@@ -120,8 +122,9 @@ M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP.
   appears. Do not add Playwright to the core install.
 - **Publishing:** public under the MIT license. Users install the unscoped
   `snoop-ui` wrapper (published from the maintainer's personal npm account, rubyaj24); the
-  `@snoopui/*` packages live in the `snoopui` npm org. Adapters for Next.js,
-  Remix, and TanStack are stubs and stay `"private": true`.
+  `@snoopui/*` packages live in the `snoopui` npm org. `@snoopui/adapter-next`
+  is public but internal (a dependency of `snoop-ui`, exposed as `snoop-ui/next`).
+  The Remix and TanStack adapters are stubs and stay `"private": true`.
 
 ## 6. Stack and version policy
 
@@ -305,13 +308,13 @@ Every release must keep these green:
 - Do not add AI, analytics, crash reporting, or telemetry.
 - Do not add outbound network calls to the package.
 - Do not start write-back, undo, or source editing before v1.
-- Do not add Next.js, webpack, Rspack, or esbuild support before v1.
+- Do not add webpack, Rspack, or esbuild support before v1. Next.js ships only as the `snoop-ui/next` adapter.
 - Do not add Playwright to the core install.
 - Do not write a root `components.json`.
 - Do not rely on React fiber internals or `_debugSource`.
 - Do not reimplement Tailwind resolution; use Tailwind's APIs and generated CSS.
 - Do not edit dynamic class names or string-replace source.
-- Do not publish the stub adapters (`adapter-next`, `adapter-remix`, `adapter-tanstack`).
+- Do not publish the stub adapters (`adapter-remix`, `adapter-tanstack`). `adapter-next` is public as an internal dependency target of `snoop-ui`.
 - Do not split into a monorepo prematurely.
 - Do not add a dependency that conflicts with the license policy or bundle
   budgets.
@@ -370,6 +373,8 @@ Every release must keep these green:
 | 2026-11-15 | `snoop-ui` is a thin wrapper in `packages/snoop-ui`; the workspace root is private `snoop-ui-workspace` | One short install name for users; it re-exports `@snoopui/core`, exposes `snoop-ui/vite`, and provides the `snoop` bin, so the `snoop init` config import resolves |
 | 2026-11-15 | Public MIT release; `snoop-ui` unscoped wrapper plus `@snoopui/*` org packages | Short install name owned by the maintainer account, scoped packages in the org; stub adapters stay private. Supersedes the deferred publishing decision |
 | 2026-11-15 | Wrapper stays `snoop-ui` (rubyaj24 account); scoped packages stay `@snoopui/*` in the `snoopui` org | npm rejected publishing `snoopui` with 403 because the name is too similar to `snoop-ui`; the GitHub repo name and the internal Vite plugin name are unchanged |
+| 2026-11-16 | Next adapter uses fixed port 4123 on 127.0.0.1, absolute agent URL, exact-origin allow-list | A random port could not be known to the agent tag; the app origin differs from the Snoop server origin, so the WS and `/__snoop/session` allow listed app origins only, keep the session token, and a taken port is a loud error with no fallback |
+| 2026-11-17 | `@snoopui/adapter-next` stays public and internal; exposed as `snoop-ui/next`; peer `next` is `^15.0.0 \|\| ^16.0.0`; all packages 0.1.1 | The wrapper depends on it, so it must be installable; Next 14 dropped; the maintainer explicitly directed Next support, which overrides the earlier "Next.js out of MVP" line |
 
 ## 15. How to use this file
 
