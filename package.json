@@ -1,7 +1,7 @@
 {
   "name": "snoop-ui-workspace",
   "private": true,
-  "version": "0.1.0-beta.26",
+  "version": "0.1.1",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@11.10.0",
@@ -60,7 +60,10 @@
     "pack:smoke": "node scripts/pack-smoke.mjs",
     "publint": "npx publint",
     "attw": "npx attw --pack . --profile esm-only",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run bundle:size && pnpm run test:browser && pnpm run schemas && pnpm run publint && pnpm run docs:links && pnpm run licenses:check"
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run bundle:size && pnpm run test:browser && pnpm run schemas && pnpm run publint && pnpm run docs:links && pnpm run licenses:check",
+    "next:e2e": "node scripts/next-e2e.mjs",
+    "next:e2e:turbo": "node scripts/next-e2e.mjs --turbo",
+    "next:prod-check": "node scripts/check-next-production.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

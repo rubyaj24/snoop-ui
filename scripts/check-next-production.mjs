@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const appDir = join(root, 'examples/demo-next');
+const distDir = join(appDir, '.next');
+
+const forbidden = [
+  'data-snoop-src',
+  '/__snoop/agent.js',
+  '127.0.0.1:4123',
+  '@snoopui/core',
+  'snoop-ui/next',
+];
+
+rmSync(distDir, { recursive: true, force: true });
+
+const build = spawnSync('pnpm', ['exec', 'next', 'build'], {
+  cwd: appDir,
+  env: { ...process.env, NODE_ENV: 'production' },
+  encoding: 'utf8',
+});
+
+if (build.status !== 0) {
+  process.stdout.write(build.stdout ?? '');
+  process.stderr.write(build.stderr ?? '');
+  throw new Error(`next build failed with exit code ${build.status}`);
+}
+
+const offenders = [];
+const scanned = [];
+
+for (const directory of [join(distDir, 'static'), join(distDir, 'server', 'app')]) {
+  scan(directory);
+}
+
+// The instrumentation hook must compile to a no-op in production. If a user
+// forgets the NODE_ENV guard, the Snoop import survives and this catches it.
+scanFile(join(distDir, 'server', 'instrumentation.js'));
+
+assert.equal(
+  offenders.length,
+  0,
+  `Snoop code or source tags leaked into the production build:\n${offenders
+    .map((entry) => `  ${entry.file}: ${entry.needle}`)
+    .join('\n')}`,
+);
+
+console.log(
+  `Next production check passed: ${scanned.length} files scanned, no Snoop tags, agent URL, or adapter code in the build output.`,
+);
+
+function scan(directory) {
+  let entries;
+
+  try {
+    entries = readdirSync(directory, { withFileTypes: true });
+  } catch {
+    return;
+  }
+
+  for (const entry of entries) {
+    const path = join(directory, entry.name);
+
+    if (entry.isDirectory()) {
+      scan(path);
+      continue;
+    }
+
+    if (!/\.(?:html|js|json|rsc|txt)$/.test(entry.name)) {
+      continue;
+    }
+
+    scanFile(path);
+  }
+}
+
+function scanFile(path) {
+  let contents;
+
+  try {
+    if (!statSync(path).isFile()) return;
+    contents = readFileSync(path, 'utf8');
+  } catch {
+    return;
+  }
+
+  scanned.push(path);
+
+  for (const needle of forbidden) {
+    if (contents.includes(needle)) {
+      offenders.push({ file: path.slice(root.length + 1), needle });
+    }
+  }
+}

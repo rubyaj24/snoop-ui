@@ -10,8 +10,9 @@ Snoop is a local, no-AI inspector for React apps. It scans a project, lists ever
 component with its real geometry and style sources, flags style problems with
 deterministic rules, and serves the result from a Vite dev plugin.
 
-> **Status: pre-release (0.1.0-beta).** Snoop supports a plain Vite + React
-> single-page app (one `index.html`). Next.js, Remix / React Router, and TanStack
+> **Status: pre-release (0.1.1).** Snoop supports a plain Vite + React
+> single-page app (one `index.html`) and, via `snoop-ui/next`, Next.js
+> `^15.0.0 || ^16.0.0` (App Router, dev only). Remix / React Router and TanStack
 > Start are not supported yet.
 
 ## Install
@@ -31,11 +32,21 @@ export default defineConfig({ plugins: [snoop(), react()] });
 
 Start the dev server and open `/ui`.
 
+For Next.js, wrap your config instead (see [Next.js adapter](docs/nextjs-adapter.md)):
+
+```ts
+// next.config.ts
+import { withSnoop } from 'snoop-ui/next';
+
+export default withSnoop({});
+```
+
 Supported versions:
 
 - Node `>=22.18.0`
 - React `^18.3.0 || ^19.0.0`
 - Vite `^6.3.1 || ^7.0.0 || ^8.0.0` (use `@vitejs/plugin-react` 5 on Vite 6 and 7)
+- Next.js `^15.0.0 || ^16.0.0` (optional, via `snoop-ui/next`)
 - Tailwind CSS `^3.4.0 || ^4.0.0` (optional)
 
 If install or startup fails, see [Troubleshooting](docs/troubleshooting.md).

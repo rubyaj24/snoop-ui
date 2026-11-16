@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { createOriginSet, normalizeOrigin } from './origins.js';
 import type { ScanService } from './service.js';
 
 export type NextFunction = (error?: unknown) => void;
@@ -22,6 +23,11 @@ export interface SnoopMiddlewareOptions {
   agents?: { agentCount(): number };
   /** Optional path to the built agent.js file (for Next.js adapter). */
   agentFile?: string;
+  /**
+   * Exact origins (for example the host app) allowed to read `/__snoop/session`
+   * and `/__snoop/agent.js` cross-origin. No wildcard is ever sent.
+   */
+  allowedOrigins?: readonly string[];
 }
 
 const API_PREFIX = '/__snoop';
@@ -47,6 +53,7 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
   const basePath = normalizeBasePath(options.basePath ?? '/ui');
   const appUrl = options.appUrl ?? '/';
   const clientDir = resolve(options.clientDir);
+  const allowedOrigins = createOriginSet(options.allowedOrigins);
 
   return (req, res, next) => {
     let pathname: string;
@@ -63,6 +70,28 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
     }
 
     setSecurityHeaders(res);
+
+    const corsOrigin = allowedCorsOrigin(req, allowedOrigins);
+    if (isApiPath(pathname) && corsOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+      res.setHeader('Vary', 'Origin');
+    }
+
+    if (req.method === 'OPTIONS' && isApiPath(pathname)) {
+      if (!corsOrigin) {
+        sendJson(res, req, 403, { error: 'Origin not allowed' });
+        return;
+      }
+      res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Accept, Content-Type');
+      res.setHeader('Access-Control-Max-Age', '600');
+      if (req.headers['access-control-request-private-network'] === 'true') {
+        res.setHeader('Access-Control-Allow-Private-Network', 'true');
+      }
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.setHeader('Allow', 'GET, HEAD');
@@ -148,6 +177,13 @@ function matchesBasePath(pathname: string, basePath: string): boolean {
   }
 
   return pathname === basePath || pathname === `${basePath}/`;
+}
+
+function allowedCorsOrigin(req: IncomingMessage, allowed: ReadonlySet<string>): string | undefined {
+  const origin = req.headers.origin;
+  if (typeof origin !== 'string') return undefined;
+  const normalized = normalizeOrigin(origin);
+  return normalized && allowed.has(normalized) ? normalized : undefined;
 }
 
 function isApiPath(pathname: string): boolean {

@@ -35,6 +35,11 @@ except the local bridge.
 - WebSocket connections validate the origin and a per-session token. A browser
   page on another site cannot open the bridge, and a native client without an
   `Origin` header is allowed because it cannot be driven by a web page.
+- The Next.js adapter binds its server to `127.0.0.1` on a fixed port (4123 by
+  default). It allows only the app origins you list (`http://localhost:3000` and
+  `http://127.0.0.1:3000` by default) on the WebSocket and on
+  `/__snoop/session`, by exact match with no wildcard. The token check still
+  applies to every socket.
 - The dashboard API is read-only. Only `GET` and `HEAD` are accepted, and the
   dashboard only serves files from its own build directory.
 - The per-session token is generated per dev-server session and is handed to the

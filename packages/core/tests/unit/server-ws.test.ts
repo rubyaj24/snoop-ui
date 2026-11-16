@@ -52,12 +52,15 @@ function createFakeService(): FakeService {
   };
 }
 
-async function startBridge(service: ScanService): Promise<{ base: string; url: string }> {
+async function startBridge(
+  service: ScanService,
+  extra: { allowedOrigins?: string[] } = {},
+): Promise<{ base: string; url: string }> {
   server = createServer((_req, res) => {
     res.statusCode = 404;
     res.end('not snoop');
   });
-  bridge = createSnoopWebSocket({ service });
+  bridge = createSnoopWebSocket({ service, ...extra });
 
   server.on('upgrade', (req, socket, head) => {
     bridge?.handleUpgrade(req, socket, head);
@@ -264,6 +267,31 @@ describe('createSnoopWebSocket', () => {
     const { url } = await startBridge(service);
 
     await expect(rejectionStatus(url, 'http://evil.example')).resolves.toBe(403);
+  });
+
+  it('accepts a listed app origin with a valid token', async () => {
+    const service = createFakeService();
+    const { url } = await startBridge(service, { allowedOrigins: ['http://localhost:3000'] });
+    const { socket, inbox } = await openSocket(url, 'http://localhost:3000');
+
+    await expect(inbox.next()).resolves.toMatchObject({ type: 'snapshot' });
+    socket.close();
+  });
+
+  it('rejects an unlisted origin even when others are allowed', async () => {
+    const service = createFakeService();
+    const { url } = await startBridge(service, { allowedOrigins: ['http://localhost:3000'] });
+
+    await expect(rejectionStatus(url, 'http://localhost:3001')).resolves.toBe(403);
+  });
+
+  it('still rejects a bad token from a listed origin', async () => {
+    const service = createFakeService();
+    const { url } = await startBridge(service, { allowedOrigins: ['http://localhost:3000'] });
+
+    await expect(
+      rejectionStatus(url.replace('bridge-token', 'wrong'), 'http://localhost:3000'),
+    ).resolves.toBe(401);
   });
 
   it('rejects an invalid session token', async () => {
