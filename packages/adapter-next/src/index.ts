@@ -340,6 +340,7 @@ async function launchSnoopServer(opts: {
     agents: wsServer,
     agentFile,
     allowedOrigins,
+    serverHost: `${SNOOP_HOST}:${port}`,
   });
 
   // Wrap Connect middleware for Node.js HTTP server

@@ -28,6 +28,8 @@ export interface SnoopMiddlewareOptions {
    * and `/__snoop/agent.js` cross-origin. No wildcard is ever sent.
    */
   allowedOrigins?: readonly string[];
+  /** The host:port the Snoop server is bound to (e.g. '127.0.0.1:4123'). Used for DNS rebinding protection. */
+  serverHost?: string;
 }
 
 const API_PREFIX = '/__snoop';
@@ -54,6 +56,8 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
   const appUrl = options.appUrl ?? '/';
   const clientDir = resolve(options.clientDir);
   const allowedOrigins = createOriginSet(options.allowedOrigins);
+  // Default to the standard Snoop server binding.
+  const serverHost = options.serverHost ?? '127.0.0.1:4123';
 
   return (req, res, next) => {
     let pathname: string;
@@ -66,6 +70,12 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
 
     if (!isApiPath(pathname) && !matchesBasePath(pathname, basePath)) {
       next();
+      return;
+    }
+
+    // DNS rebinding protection: validate Host header for all Snoop paths.
+    if (!isAllowedHost(req.headers.host, serverHost)) {
+      sendJson(res, req, 403, { error: 'Forbidden: invalid Host header' });
       return;
     }
 
@@ -184,6 +194,18 @@ function allowedCorsOrigin(req: IncomingMessage, allowed: ReadonlySet<string>): 
   if (typeof origin !== 'string') return undefined;
   const normalized = normalizeOrigin(origin);
   return normalized && allowed.has(normalized) ? normalized : undefined;
+}
+
+/**
+ * Validates the Host header against the expected server host to prevent
+ * DNS rebinding attacks. The host must exactly match the server's binding
+ * (e.g. '127.0.0.1:4123') or be 'localhost:4123'.
+ */
+function isAllowedHost(host: string | undefined, expectedHost: string): boolean {
+  if (!host) return false;
+  // Normalize by removing any trailing port if it's the default (80/443),
+  // but for our case we always use explicit ports.
+  return host === expectedHost || host === `localhost:${expectedHost.split(':')[1]}`;
 }
 
 function isApiPath(pathname: string): boolean {

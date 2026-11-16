@@ -88,7 +88,17 @@ async function start(
     clientDir: clientDir ?? '',
   },
 ): Promise<string> {
-  const middleware = createSnoopMiddleware(options);
+  // First bind to port 0 to get a port, then create middleware with that port,
+  // then re-bind to the same port.
+  const tempServer = createServer();
+  await new Promise<void>((resolve) => tempServer.listen(0, '127.0.0.1', resolve));
+  const port = (tempServer.address() as AddressInfo).port;
+  tempServer.close();
+
+  const middleware = createSnoopMiddleware({
+    ...options,
+    serverHost: `127.0.0.1:${port}`,
+  });
 
   server = createServer((req, res) => {
     middleware(req, res, () => {
@@ -98,9 +108,8 @@ async function start(
     });
   });
 
-  await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve));
-  const address = server.address() as AddressInfo;
-  return `http://127.0.0.1:${address.port}`;
+  await new Promise<void>((resolve) => server?.listen(port, '127.0.0.1', resolve));
+  return `http://127.0.0.1:${port}`;
 }
 
 afterEach(async () => {
