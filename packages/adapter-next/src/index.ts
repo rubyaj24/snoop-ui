@@ -7,7 +7,8 @@ export interface SnoopNextOptions {
    */
   basePath?: string;
   /**
-   * The app URL loaded inside the dashboard preview iframe. Defaults to `/`.
+   * The app URL loaded inside the dashboard preview iframe. Defaults to the
+   * Next.js dev server origin (http://localhost:3000 or PORT).
    */
   appUrl?: string;
   /**
@@ -29,11 +30,6 @@ export interface SnoopNextOptions {
    * `http://localhost:3000` and `http://127.0.0.1:3000` (or `PORT`) are always allowed.
    */
   allowedOrigins?: string[];
-  /**
-   * Next.js config phase. Used internally.
-   * @internal
-   */
-  _phase?: string;
 }
 
 /**
@@ -46,6 +42,7 @@ export interface SnoopNextConfig {
 interface NextConfigHooks {
   webpack?: (config: unknown, options: unknown) => unknown;
   turbopack?: Record<string, unknown>;
+  rewrites?: () => Promise<Array<{ source: string; destination: string }>>;
 }
 
 interface SnoopInternalOptions {
@@ -55,7 +52,6 @@ interface SnoopInternalOptions {
   runtime: boolean;
   port?: number;
   allowedOrigins?: string[];
-  _phase?: string;
 }
 
 import { createRequire } from 'node:module';
@@ -145,8 +141,8 @@ export function getSnoopOptions(): ResolvedOptions {
  * Create the Snoop Next.js plugin.
  * This wraps Next.js config to add Snoop functionality:
  * - Source tagging via Webpack/Turbopack loaders
- * - Dashboard and WebSocket server
- * - Agent injection via instrumentation
+ * - Dashboard and WebSocket server (dev only)
+ * - Agent injection via instrumentation (dev only)
  */
 export function withSnoop(
   nextConfig: Record<string, unknown> = {},
@@ -162,7 +158,7 @@ export function withSnoop(
   const resolvedAppUrl = appUrl ?? `http://localhost:${appPort}`;
 
   // Only apply during development
-  const _isDev = process.env.NODE_ENV !== 'production';
+  const isDev = process.env.NODE_ENV !== 'production';
 
   (globalThis as GlobalWithOptions)[OPTIONS_KEY] = {
     basePath,
@@ -175,10 +171,13 @@ export function withSnoop(
 
   const typedNextConfig = nextConfig as NextConfigHooks;
 
-  return {
+  const result: Record<string, unknown> = {
     ...nextConfig,
+  };
+
+  if (isDev) {
     // Webpack configuration
-    webpack(config: Record<string, unknown>, opts: Record<string, unknown>) {
+    result.webpack = (config: Record<string, unknown>, opts: Record<string, unknown>) => {
       // Tag both compilations in dev: Server Components render DOM too, so the
       // server bundle needs the same `data-snoop-src` attributes as the client.
       if (opts.dev) {
@@ -234,27 +233,42 @@ export function withSnoop(
       return typeof typedNextConfig.webpack === 'function'
         ? typedNextConfig.webpack(config, options)
         : config;
-    },
+    };
 
     // Turbopack configuration: tag JSX in dev under `next dev --turbo`.
     // Turbopack rules are ignored by webpack and production builds.
-    ...(_isDev
-      ? {
-          turbopack: {
-            ...typedNextConfig.turbopack,
-            rules: {
-              ...(typedNextConfig.turbopack?.rules as Record<string, unknown> | undefined),
-              '*.tsx': {
-                loaders: [{ loader: LOADER_PATH, options: { rootDir: process.cwd() } }],
-              },
-              '*.jsx': {
-                loaders: [{ loader: LOADER_PATH, options: { rootDir: process.cwd() } }],
-              },
-            },
-          },
-        }
-      : {}),
-  };
+    // See: https://nextjs.org/docs/app/api-reference/next-config-js/turbopack
+    result.turbopack = {
+      ...typedNextConfig.turbopack,
+      rules: {
+        ...(typedNextConfig.turbopack?.rules as Record<string, unknown> | undefined),
+        '*.tsx': {
+          loaders: [{ loader: LOADER_PATH, options: { rootDir: process.cwd() } }],
+        },
+        '*.jsx': {
+          loaders: [{ loader: LOADER_PATH, options: { rootDir: process.cwd() } }],
+        },
+      },
+    };
+
+    // Add rewrites for Snoop dashboard and API (dev only)
+    result.rewrites = async () => {
+      const baseRewrites = await (typedNextConfig.rewrites ? typedNextConfig.rewrites() : []);
+      return [
+        ...baseRewrites,
+        {
+          source: `${basePath}/:path*`,
+          destination: `${basePath}/:path*`,
+        },
+        {
+          source: '/__snoop/:path*',
+          destination: '/__snoop/:path*',
+        },
+      ];
+    };
+  }
+
+  return result;
 }
 
 export async function startSnoopServer(opts: {
@@ -365,6 +379,8 @@ async function launchSnoopServer(opts: {
     }
     throw error;
   }
+
+  console.log(`[snoop] Snoop UI: http://${SNOOP_HOST}:${port}/ui`);
 
   // Start initial scan
   await scanService.refresh();
