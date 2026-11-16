@@ -78,7 +78,7 @@ describe('injectNextLayout', () => {
     expect((await injectNextLayout({ cwd })).status).toBe('injected');
     const first = await readFile(file, 'utf8');
     expect(first).toContain(
-      `<body>{process.env.NODE_ENV === 'development' && <script src="http://127.0.0.1:4123/__snoop/agent.js" />}{children}</body>`,
+      `<body>{process.env.NODE_ENV === 'development' && <script type="module" src="http://127.0.0.1:4123/__snoop/agent.js" />}{children}</body>`,
     );
 
     expect((await injectNextLayout({ cwd })).status).toBe('already-present');
