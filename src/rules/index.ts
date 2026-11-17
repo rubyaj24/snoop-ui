@@ -3,7 +3,7 @@ import type { StyleIndex } from '../schema/styles.js';
 import type { ResolvedConfig } from '../schema/config.js';
 import type { Diagnostic } from '../schema/diagnostics.js';
 
-export type RuleName = 
+export type RuleName =
   | 'token/hardcoded-match'
   | 'token/near-match'
   | 'token/undefined-var'
@@ -308,7 +308,7 @@ function runRedundantRules(context: RuleContext): RuleResult {
   const diagnostics: Diagnostic[] = [];
 
   // Build a map of normalized declaration sets to rule files
-  const declarationMap: Map<string, { file: string; declarations: typeof styleIndex.rules[0] }> =
+  const declarationMap: Map<string, { file: string; declarations: (typeof styleIndex.rules)[0] }> =
     new Map();
 
   for (const rule of styleIndex.rules) {
@@ -366,11 +366,12 @@ function runLayoutProximity(context: RuleContext): RuleResult {
       // Check if elements are within tolerance of each other
       if (horizontalDist <= tolerance || verticalDist <= tolerance) {
         // Determine the type of proximity
-        const proximityType = horizontalDist <= tolerance && verticalDist <= tolerance
-          ? 'corner'
-          : horizontalDist <= tolerance
-            ? 'horizontal'
-            : 'vertical';
+        const proximityType =
+          horizontalDist <= tolerance && verticalDist <= tolerance
+            ? 'corner'
+            : horizontalDist <= tolerance
+              ? 'horizontal'
+              : 'vertical';
 
         diagnostics.push({
           code: 'layout/proximity',

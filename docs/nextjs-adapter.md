@@ -262,15 +262,15 @@ your-app/
 
 ## Troubleshooting
 
-| Issue                                                  | Solution                                                                                                                                                                              |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **No source tags in dev**                              | Make sure `instrumentation.ts` sits next to `app/` or `src/app/`, then restart `next dev`. Instrumentation files are compiled once at startup.                                        |
-| **Dashboard returns 503**                              | The dashboard bundle is missing. Run `pnpm build` in the Snoop workspace, or reinstall `snoop-ui`.                                                                                    |
-| **Port 4123 already in use**                           | Stop the other process, or change `port`/`SNOOP_PORT` and update the script URL in the root layout. The error message tells you exactly how.                                        |
-| **Agent never connects**                               | Check that the root layout has the script tag and that the app origin is on the allow-list. The agent connects to `127.0.0.1`, so an `https` app still needs the http origin allowed. |
-| **`/ui` on the app origin is 404**                     | Expected. The dashboard lives at `http://127.0.0.1:4123/ui`; the adapter does not add rewrites.                                                                                       |
-| **Turbopack ignores the loader**                       | Turbopack rules require Next 15.3+. Custom loaders must be CommonJS; `dist/loader.cjs` already is.                                                                                    |
-| **Production warnings while loading `next.config.ts`** | The config is evaluated at build time. The warnings come from bundling the Node-only scanner into the build config; they do not affect the app bundle.                                |
+| Issue                                                  | Solution                                                                                                                                                                                |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **No source tags in dev**                              | Make sure `instrumentation.ts` sits next to `app/` or `src/app/`, then restart `next dev`. Instrumentation files are compiled once at startup.                                          |
+| **Dashboard returns 503**                              | The dashboard bundle is missing. Run `pnpm build` in the Snoop workspace, or reinstall `snoop-ui`.                                                                                      |
+| **Port 4123 already in use**                           | Stop the other process, or change `port`/`SNOOP_PORT` and update the script URL in the root layout. The error message tells you exactly how.                                            |
+| **Agent never connects**                               | Check that the root layout has the script tag and that the app origin is on the allow-list. The agent connects to `127.0.0.1`, so an `https` app still needs the http origin allowed.   |
+| **`/ui` on the app origin is 404**                     | Expected. The dashboard lives at `http://127.0.0.1:4123/ui`; the adapter does not add rewrites.                                                                                         |
+| **Turbopack ignores the loader**                       | Turbopack rules require Next 15.3+. Custom loaders must be CommonJS; `dist/loader.cjs` already is.                                                                                      |
+| **Production warnings while loading `next.config.ts`** | The config is evaluated at build time. The warnings come from bundling the Node-only scanner into the build config; they do not affect the app bundle.                                  |
 | **`Forbidden: invalid Host header`**                   | DNS rebinding protection is active. Ensure you access the dashboard via `http://127.0.0.1:4123/ui` (not `localhost:4123/ui`). If using a custom port, use `http://127.0.0.1:<port>/ui`. |
 
 ## Demo

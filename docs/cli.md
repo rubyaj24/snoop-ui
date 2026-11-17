@@ -12,9 +12,11 @@ In a Next.js App Router project (a `next` dependency and `app/layout.tsx|jsx` or
 `<body>`:
 
 ```tsx
-{process.env.NODE_ENV === 'development' && (
-  <script type="module" src="http://127.0.0.1:4123/__snoop/agent.js" />
-)}
+{
+  process.env.NODE_ENV === 'development' && (
+    <script type="module" src="http://127.0.0.1:4123/__snoop/agent.js" />
+  );
+}
 ```
 
 The edit is idempotent: a layout that already references `/__snoop/agent.js` is

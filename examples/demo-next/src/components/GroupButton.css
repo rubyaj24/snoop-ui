@@ -6,7 +6,9 @@
   border-radius: var(--radius);
   font-size: 0.875rem;
   font-weight: 500;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
   margin: 0 0.25rem;
 }
 

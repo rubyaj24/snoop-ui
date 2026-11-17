@@ -22,7 +22,5 @@ export const GroupButton = memo(function GroupButton({
     .filter(Boolean)
     .join(' ');
 
-  return (
-    <button className={classes}>{children}</button>
-  );
+  return <button className={classes}>{children}</button>;
 });
