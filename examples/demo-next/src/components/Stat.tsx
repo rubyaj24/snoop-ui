@@ -8,11 +8,7 @@ export interface StatProps {
   hint?: string;
 }
 
-export const Stat = memo(function Stat({
-  label,
-  value,
-  hint,
-}: StatProps) {
+export const Stat = memo(function Stat({ label, value, hint }: StatProps) {
   return (
     <div className="stat">
       <span className="stat-label">{label}</span>

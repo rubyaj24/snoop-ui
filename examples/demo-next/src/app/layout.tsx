@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Snoop Next.js Demo',
-  description: 'Snoop Next.js adapter demo',
+  title: 'Snoop Next.js Demo - Multi-Page Dashboard',
+  description: 'Snoop Next.js adapter with rich demo pages and components',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

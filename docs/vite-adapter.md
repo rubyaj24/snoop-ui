@@ -1,6 +1,7 @@
 # Vite Adapter
 
 Snoop Vite plugin integrates with Vite 6+ to provide:
+
 - Source tagging via Vite transform
 - Dashboard at `/ui` via dev middleware
 - Runtime agent injection via `transformIndexHtml`
@@ -175,13 +176,13 @@ your-app/
 
 ## Troubleshooting
 
-| Issue | Solution |
-|-------|----------|
-| **Dashboard not loading** | Check `/__snoop/session` returns valid token |
-| **Agent not connecting** | Verify WebSocket upgrade on `/__snoop/ws` |
-| **No source tags** | Ensure plugin runs in `dev` mode (`apply: 'serve'`) |
-| **CSS Modules not resolving** | Vite handles via `transformRequest` |
-| **Tailwind v4 tokens** | Uses CSS `@theme` variables |
+| Issue                         | Solution                                            |
+| ----------------------------- | --------------------------------------------------- |
+| **Dashboard not loading**     | Check `/__snoop/session` returns valid token        |
+| **Agent not connecting**      | Verify WebSocket upgrade on `/__snoop/ws`           |
+| **No source tags**            | Ensure plugin runs in `dev` mode (`apply: 'serve'`) |
+| **CSS Modules not resolving** | Vite handles via `transformRequest`                 |
+| **Tailwind v4 tokens**        | Uses CSS `@theme` variables                         |
 
 ---
 
@@ -198,8 +199,8 @@ pnpm dev
 
 ### Motion Previews
 
-| Feature | Preview |
-|---------|---------|
+| Feature         | Preview                                                                                         |
+| --------------- | ----------------------------------------------------------------------------------------------- |
 | **Select Card** | ![Select Card](../assets/motion/Snoop%20UI%20%C2%B7%20Motion%2001%20%C2%B7%20Select%20card.gif) |
 | **Inspect Gap** | ![Inspect Gap](../assets/motion/Snoop%20UI%20%C2%B7%20Motion%2002%20%C2%B7%20Inspect%20gap.gif) |
 

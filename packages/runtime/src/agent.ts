@@ -1,4 +1,10 @@
-import { collectMeasuredElements, describeElement, findSourceElement, toRect, isVisible } from '@snoopui/core/runtime/measure.js';
+import {
+  collectMeasuredElements,
+  describeElement,
+  findSourceElement,
+  toRect,
+  isVisible,
+} from '@snoopui/core/runtime/measure.js';
 import { createOverlay, type Overlay, type OverlayItem } from '@snoopui/core/runtime/overlay.js';
 import {
   isDashboardMessage,

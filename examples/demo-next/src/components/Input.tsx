@@ -8,11 +8,7 @@ export interface InputProps {
   onChange?: (value: string) => void;
 }
 
-export const Input = memo(function Input({
-  placeholder,
-  value,
-  onChange,
-}: InputProps) {
+export const Input = memo(function Input({ placeholder, value, onChange }: InputProps) {
   return (
     <input
       className="input"

@@ -6,8 +6,5 @@
   "access": "public",
   "baseBranch": "master",
   "updateInternalDependencies": "patch",
-  "ignore": [
-    "@snoopui/adapter-remix",
-    "@snoopui/adapter-tanstack"
-  ]
+  "ignore": ["@snoopui/adapter-remix", "@snoopui/adapter-tanstack"]
 }
