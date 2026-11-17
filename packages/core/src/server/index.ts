@@ -21,3 +21,4 @@ export {
   type SnoopWebSocketBridge,
   type SnoopWebSocketOptions,
 } from './ws.js';
+export { createOriginSet, normalizeOrigin } from './origins.js';

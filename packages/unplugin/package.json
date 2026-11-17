@@ -1,6 +1,6 @@
 {
   "name": "@snoopui/unplugin",
-  "version": "0.1.0-beta.26",
+  "version": "0.1.1",
   "license": "MIT",
   "type": "module",
   "description": "Snoop unplugin core - shared transform and hooks for all bundlers",
@@ -10,7 +10,8 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
   "files": [
@@ -51,5 +52,8 @@
     "unplugin": "^1.0.0",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

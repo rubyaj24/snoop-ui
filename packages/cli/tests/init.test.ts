@@ -1,8 +1,8 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { initConfig } from '../src/cli/init.ts';
+import { initConfig, injectNextLayout } from '../src/cli/init.ts';
 
 const temporaryDirectories: string[] = [];
 
@@ -50,5 +50,53 @@ describe('initConfig', () => {
 
     expect(result.path).toBe(join(cwd, 'snoop.config.ts'));
     expect(await readFile(result.path, 'utf8')).toContain('defineConfig');
+  });
+});
+
+describe('injectNextLayout', () => {
+  const layout = `export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
+`;
+
+  async function nextProject(layoutSource = layout): Promise<string> {
+    const cwd = await createProject();
+    await writeFile(join(cwd, 'package.json'), '{"dependencies":{"next":"16.0.0"}}', 'utf8');
+    await mkdir(join(cwd, 'src/app'), { recursive: true });
+    await writeFile(join(cwd, 'src/app/layout.tsx'), layoutSource, 'utf8');
+    return cwd;
+  }
+
+  it('injects the dev-only script once and is a no-op on the second run', async () => {
+    const cwd = await nextProject();
+    const file = join(cwd, 'src/app/layout.tsx');
+
+    expect((await injectNextLayout({ cwd })).status).toBe('injected');
+    const first = await readFile(file, 'utf8');
+    expect(first).toContain(
+      `<body>{process.env.NODE_ENV === 'development' && <script type="module" src="http://127.0.0.1:4123/__snoop/agent.js" />}{children}</body>`,
+    );
+
+    expect((await injectNextLayout({ cwd })).status).toBe('already-present');
+    expect(await readFile(file, 'utf8')).toBe(first);
+  });
+
+  it('leaves non-Next projects untouched', async () => {
+    const cwd = await createProject();
+    await writeFile(join(cwd, 'package.json'), '{"dependencies":{"react":"19.0.0"}}', 'utf8');
+    await mkdir(join(cwd, 'app'), { recursive: true });
+    await writeFile(join(cwd, 'app/layout.tsx'), layout, 'utf8');
+
+    expect((await injectNextLayout({ cwd })).status).toBe('not-next');
+    expect(await readFile(join(cwd, 'app/layout.tsx'), 'utf8')).toBe(layout);
+  });
+
+  it('asks for manual edits when no single body element exists', async () => {
+    const cwd = await nextProject('export default function L() { return null; }\n');
+    expect((await injectNextLayout({ cwd })).status).toBe('manual');
   });
 });

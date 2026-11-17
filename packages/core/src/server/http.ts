@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { createOriginSet, normalizeOrigin } from './origins.js';
 import type { ScanService } from './service.js';
 
 export type NextFunction = (error?: unknown) => void;
@@ -22,6 +23,13 @@ export interface SnoopMiddlewareOptions {
   agents?: { agentCount(): number };
   /** Optional path to the built agent.js file (for Next.js adapter). */
   agentFile?: string;
+  /**
+   * Exact origins (for example the host app) allowed to read `/__snoop/session`
+   * and `/__snoop/agent.js` cross-origin. No wildcard is ever sent.
+   */
+  allowedOrigins?: readonly string[];
+  /** The host:port the Snoop server is bound to (e.g. '127.0.0.1:4123'). Used for DNS rebinding protection. */
+  serverHost?: string;
 }
 
 const API_PREFIX = '/__snoop';
@@ -47,6 +55,9 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
   const basePath = normalizeBasePath(options.basePath ?? '/ui');
   const appUrl = options.appUrl ?? '/';
   const clientDir = resolve(options.clientDir);
+  const allowedOrigins = createOriginSet(options.allowedOrigins);
+  // Default to the standard Snoop server binding.
+  const serverHost = options.serverHost ?? '127.0.0.1:4123';
 
   return (req, res, next) => {
     let pathname: string;
@@ -62,7 +73,35 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
       return;
     }
 
+    // DNS rebinding protection: validate Host header for all Snoop paths.
+    if (!isAllowedHost(req.headers.host, serverHost)) {
+      sendJson(res, req, 403, { error: 'Forbidden: invalid Host header' });
+      return;
+    }
+
     setSecurityHeaders(res);
+
+    const corsOrigin = allowedCorsOrigin(req, allowedOrigins);
+    if (isApiPath(pathname) && corsOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+      res.setHeader('Vary', 'Origin');
+    }
+
+    if (req.method === 'OPTIONS' && isApiPath(pathname)) {
+      if (!corsOrigin) {
+        sendJson(res, req, 403, { error: 'Origin not allowed' });
+        return;
+      }
+      res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Accept, Content-Type');
+      res.setHeader('Access-Control-Max-Age', '600');
+      if (req.headers['access-control-request-private-network'] === 'true') {
+        res.setHeader('Access-Control-Allow-Private-Network', 'true');
+      }
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.setHeader('Allow', 'GET, HEAD');
@@ -148,6 +187,25 @@ function matchesBasePath(pathname: string, basePath: string): boolean {
   }
 
   return pathname === basePath || pathname === `${basePath}/`;
+}
+
+function allowedCorsOrigin(req: IncomingMessage, allowed: ReadonlySet<string>): string | undefined {
+  const origin = req.headers.origin;
+  if (typeof origin !== 'string') return undefined;
+  const normalized = normalizeOrigin(origin);
+  return normalized && allowed.has(normalized) ? normalized : undefined;
+}
+
+/**
+ * Validates the Host header against the expected server host to prevent
+ * DNS rebinding attacks. The host must exactly match the server's binding
+ * (e.g. '127.0.0.1:4123') or be 'localhost:4123'.
+ */
+function isAllowedHost(host: string | undefined, expectedHost: string): boolean {
+  if (!host) return false;
+  // Normalize by removing any trailing port if it's the default (80/443),
+  // but for our case we always use explicit ports.
+  return host === expectedHost || host === `localhost:${expectedHost.split(':')[1]}`;
 }
 
 function isApiPath(pathname: string): boolean {

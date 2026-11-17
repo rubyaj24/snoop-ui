@@ -5,3 +5,10 @@ allowBuilds:
   '@parcel/watcher': true
   esbuild: true
   sharp: true
+minimumReleaseAgeExclude:
+  - '@snoopui/adapter-next@0.1.2'
+  - '@snoopui/adapter-vite@0.1.1'
+  - '@snoopui/cli@0.1.1'
+  - '@snoopui/core@0.1.1'
+  - '@snoopui/runtime@0.1.1'
+  - '@snoopui/unplugin@0.1.1'

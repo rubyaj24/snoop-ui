@@ -121,21 +121,25 @@ The running application embedded in a same-origin iframe. Features:
 The Figma design includes motion demos demonstrating key interactions:
 
 ### Select Card
+
 Demonstrates clicking a card to select it and view its measurements.
 
 ![Select Card](/docs/assets/motion/select-card.gif)
 
 ### Inspect Gap
+
 Demonstrates clicking a gap to inspect spacing and see near-match diagnostics.
 
 ![Inspect Gap](/docs/assets/motion/inspect-gap.gif)
 
 ### Box Model Toggle
+
 Demonstrates toggling the Box Model overlay to see margins, borders, and padding.
 
 ![Box Model Toggle](/docs/assets/motion/box-model-toggle.gif)
 
 ### Skeleton Toggle
+
 Demonstrates toggling Skeleton view to see structure-only wireframes.
 
 ![Skeleton Toggle](/docs/assets/motion/skeleton-toggle.gif)

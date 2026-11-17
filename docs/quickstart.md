@@ -84,16 +84,16 @@ inline issue markers. Toggle **Box model** to see margins, borders, and padding.
 Toggle **Skeleton** to view structure-only wireframes.
 
 ![Select Card](/docs/assets/motion/select-card.gif)
-*Click a card to select it and see its measurements*
+_Click a card to select it and see its measurements_
 
 ![Inspect Gap](/docs/assets/motion/inspect-gap.gif)
-*Click a gap to inspect the spacing and see near-match diagnostics*
+_Click a gap to inspect the spacing and see near-match diagnostics_
 
 ![Box Model Toggle](/docs/assets/motion/box-model-toggle.gif)
-*Toggle Box Model to see margins, borders, and padding*
+_Toggle Box Model to see margins, borders, and padding_
 
 ![Skeleton Toggle](/docs/assets/motion/skeleton-toggle.gif)
-*Toggle Skeleton to view structure-only wireframes*
+_Toggle Skeleton to view structure-only wireframes_
 
 Inspect mode intercepts clicks while it is on, so turn it off to use the app
 normally. The tagging transform and the agent only exist in dev; nothing is

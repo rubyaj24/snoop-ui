@@ -10,14 +10,14 @@ The working reference for building Snoop, a local-first inspector that scans a R
 
 ### Competitive landscape
 
-| Tool | What it is | Overlap | Snoop's angle |
-| --- | --- | --- | --- |
-| Onlook | Open-source visual editor for React that writes changes back to code; AI features included | Write-back, Tailwind and CSS Modules | Separate app vs. an npm package inside the project; no diagnosis layer |
-| react-rewrite | Overlay editor via local proxy; no AI; writes to source | Write-back, no-AI claim | Tailwind-centred, one page at a time, no component tree or issues engine |
-| Visualize Library | Zero-config component explorer with docgen props | Catalog, props | Read-only; no geometry, cascade or write-back |
-| AnyComp | Auto-registers components, Storybook-style browser | Catalog | No geometry or style analysis |
-| PropCreep Insight | Component tree and `components.json` with a static viewer | Manifest and viewer idea | Optional AI keys; read-only; low reach |
-| Storybook / Ladle | Component explorers driven by hand-written stories | Catalog | Stories required; no runtime style diagnosis |
+| Tool              | What it is                                                                                 | Overlap                              | Snoop's angle                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------ |
+| Onlook            | Open-source visual editor for React that writes changes back to code; AI features included | Write-back, Tailwind and CSS Modules | Separate app vs. an npm package inside the project; no diagnosis layer   |
+| react-rewrite     | Overlay editor via local proxy; no AI; writes to source                                    | Write-back, no-AI claim              | Tailwind-centred, one page at a time, no component tree or issues engine |
+| Visualize Library | Zero-config component explorer with docgen props                                           | Catalog, props                       | Read-only; no geometry, cascade or write-back                            |
+| AnyComp           | Auto-registers components, Storybook-style browser                                         | Catalog                              | No geometry or style analysis                                            |
+| PropCreep Insight | Component tree and `components.json` with a static viewer                                  | Manifest and viewer idea             | Optional AI keys; read-only; low reach                                   |
+| Storybook / Ladle | Component explorers driven by hand-written stories                                         | Catalog                              | Stories required; no runtime style diagnosis                             |
 
 **What nobody combined (as far as the research found):** a `/ui` route from an npm install, labelled geometry skeletons, one resolver across inline, Tailwind, global CSS and CSS modules, a rule-based issues engine, a static JSON manifest, and no required AI. The search was limited, so keep watching this space.
 
@@ -25,15 +25,15 @@ The working reference for building Snoop, a local-first inspector that scans a R
 
 ### Who uses it
 
-| Who | Situation | What Snoop does |
-| --- | --- | --- |
-| Developer joining a project | "What components exist here?" | Tree of every component, props, and where each is used |
-| Developer fixing a layout bug | "Why is this 13px and not 12px?" | Winning CSS rule, its file and line, and the cascade |
-| Designer reviewing the build | "Does this match the design?" | Labelled geometry, token names, and issues in plain words |
-| Tech lead on a growing app | "Our styles are getting messy." | Repeated hardcoded values, duplicate tokens, and a shared-library hint |
-| Team doing review | "Did this PR break any UI?" | `snoop check` in CI, plus a shareable report |
-| Solo builder or student | "I want to tweak a spacing without hunting through files." | Edit a value in `/ui` and the source file updates |
-| Legacy app cleanup | "Nobody knows what's dead." | Components never rendered or never imported |
+| Who                           | Situation                                                  | What Snoop does                                                        |
+| ----------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Developer joining a project   | "What components exist here?"                              | Tree of every component, props, and where each is used                 |
+| Developer fixing a layout bug | "Why is this 13px and not 12px?"                           | Winning CSS rule, its file and line, and the cascade                   |
+| Designer reviewing the build  | "Does this match the design?"                              | Labelled geometry, token names, and issues in plain words              |
+| Tech lead on a growing app    | "Our styles are getting messy."                            | Repeated hardcoded values, duplicate tokens, and a shared-library hint |
+| Team doing review             | "Did this PR break any UI?"                                | `snoop check` in CI, plus a shareable report                           |
+| Solo builder or student       | "I want to tweak a spacing without hunting through files." | Edit a value in `/ui` and the source file updates                      |
+| Legacy app cleanup            | "Nobody knows what's dead."                                | Components never rendered or never imported                            |
 
 ### Scope by release
 
@@ -52,6 +52,7 @@ Summarised from the Use Cases and Features doc.
 
 - Usage map and dead-component detection; states and variants view; providers option.
 - Cascade view, "affects N places" warnings, responsive width slider, light and dark preview.
+- **New rules: layout/proximity (element proximity), style/redundant-rules (duplicate CSS declarations).**
 - Remaining issue rules and the shared-library hint.
 - Write-back for inline, global CSS, CSS Modules and Tailwind, with preview, diff, undo, snap-to-token and extract-to-class.
 - `snoop check` for CI and an exportable report, built on zero-config health checks and geometry baselines; webpack and Next through `unplugin`.
@@ -74,17 +75,17 @@ Summarised from the Use Cases and Features doc.
 
 ### Packages
 
-| Package | Responsibility |
-| --- | --- |
-| `@snoop-ui/core` | Config, shared types, schema validation, event bus |
-| `@snoop-ui/scanner` | Component discovery, props, usage graph, content-hash cache |
-| `@snoop-ui/styles` | Style resolver for inline, Tailwind, global CSS and CSS modules; token table |
-| `@snoop-ui/rules` | Issues engine: rules that read the manifest and style data and emit diagnostics |
-| `@snoop-ui/runtime` | Small browser agent: measures rendered boxes, reads the cascade, catches render errors |
-| `@snoop-ui/writer` | Write-back: AST edits, diff, undo stack (v1) |
-| `@snoop-ui/vite-plugin`, `@snoop-ui/unplugin` | Serve `/ui`, inject the tagging transform, bridge browser and server |
-| `@snoop-ui/client` | The `/ui` dashboard (tree, panels, issues) |
-| `snoop-ui` | The CLI and the package users install: `scan`, `check`, `init` |
+| Package                                       | Responsibility                                                                         |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `@snoop-ui/core`                              | Config, shared types, schema validation, event bus                                     |
+| `@snoop-ui/scanner`                           | Component discovery, props, usage graph, content-hash cache                            |
+| `@snoop-ui/styles`                            | Style resolver for inline, Tailwind, global CSS and CSS modules; token table           |
+| `@snoop-ui/rules`                             | Issues engine: rules that read the manifest and style data and emit diagnostics        |
+| `@snoop-ui/runtime`                           | Small browser agent: measures rendered boxes, reads the cascade, catches render errors |
+| `@snoop-ui/writer`                            | Write-back: AST edits, diff, undo stack (v1)                                           |
+| `@snoop-ui/vite-plugin`, `@snoop-ui/unplugin` | Serve `/ui`, inject the tagging transform, bridge browser and server                   |
+| `@snoop-ui/client`                            | The `/ui` dashboard (tree, panels, issues)                                             |
+| `snoop-ui`                                    | The CLI and the package users install: `scan`, `check`, `init`                         |
 
 Start as a single package with internal folders and split into a monorepo when a boundary hurts. Splitting early costs more than it saves.
 
@@ -144,7 +145,7 @@ This mirrors how language servers report problems (range, severity, code, messag
 ### Config sketch
 
 ```ts
-import { defineConfig } from 'snoop-ui'
+import { defineConfig } from 'snoop-ui';
 
 export default defineConfig({
   include: ['src/**/*.{tsx,jsx}'],
@@ -152,7 +153,7 @@ export default defineConfig({
   providers: './snoop.providers.tsx',
   tolerance: { px: 1 },
   baseline: '.snoop/baseline.json',
-})
+});
 ```
 
 ## 4. Dependencies
@@ -161,19 +162,19 @@ Versions are intentionally omitted here: pin exact versions in the lockfile, tes
 
 ### Runtime dependencies
 
-| Dependency | Used for | Stage | Risk and fallback |
-| --- | --- | --- | --- |
-| `react-docgen-typescript` | Component names, props, types, defaults | MVP | Slow on very large TypeScript projects; cache results and fall back to `react-docgen` for plain JS |
-| `@babel/parser`, `@babel/traverse` | JSX parsing, tagging transform, skeleton tree | MVP | Stable and widely used; tagging must stay fast in dev |
-| `postcss`, `postcss-selector-parser`, `postcss-value-parser` | Parse CSS and CSS Modules, match selectors, read values | MVP | Mature; edge cases in nested CSS and preprocessors need fixtures |
-| `tailwindcss` (peer) | Map class names to values using the project's own theme | MVP | v3 reads a config file; v4 moved theme into CSS (`@theme`). Support both and verify against current docs |
-| `unplugin` | One plugin codebase for Vite, webpack, Rspack and esbuild | MVP (Vite), v1 (others) | Bundler API differences; Vite first, others by demand |
-| `ws` | Browser-to-server channel for measurements and edits | MVP | Small and stable; bind to `127.0.0.1` only |
-| `chokidar` | File watching for incremental re-scan | MVP | Use the bundler's watcher where available |
-| `axe-core` | Accessibility checks in the browser agent | v1 | Loaded only when the check is enabled to keep the agent small |
-| `recast` or `magic-string` | Edit source while preserving formatting | v1 | The core risk of write-back; every edit path needs round-trip tests |
-| `zod` (or similar) | Validate config, manifest and diagnostics | MVP | Keep it out of the browser bundle if size matters |
-| `cac` or `commander` | CLI argument parsing | MVP | Either is fine; pick one and stay |
+| Dependency                                                   | Used for                                                  | Stage                   | Risk and fallback                                                                                        |
+| ------------------------------------------------------------ | --------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `react-docgen-typescript`                                    | Component names, props, types, defaults                   | MVP                     | Slow on very large TypeScript projects; cache results and fall back to `react-docgen` for plain JS       |
+| `@babel/parser`, `@babel/traverse`                           | JSX parsing, tagging transform, skeleton tree             | MVP                     | Stable and widely used; tagging must stay fast in dev                                                    |
+| `postcss`, `postcss-selector-parser`, `postcss-value-parser` | Parse CSS and CSS Modules, match selectors, read values   | MVP                     | Mature; edge cases in nested CSS and preprocessors need fixtures                                         |
+| `tailwindcss` (peer)                                         | Map class names to values using the project's own theme   | MVP                     | v3 reads a config file; v4 moved theme into CSS (`@theme`). Support both and verify against current docs |
+| `unplugin`                                                   | One plugin codebase for Vite, webpack, Rspack and esbuild | MVP (Vite), v1 (others) | Bundler API differences; Vite first, others by demand                                                    |
+| `ws`                                                         | Browser-to-server channel for measurements and edits      | MVP                     | Small and stable; bind to `127.0.0.1` only                                                               |
+| `chokidar`                                                   | File watching for incremental re-scan                     | MVP                     | Use the bundler's watcher where available                                                                |
+| `axe-core`                                                   | Accessibility checks in the browser agent                 | v1                      | Loaded only when the check is enabled to keep the agent small                                            |
+| `recast` or `magic-string`                                   | Edit source while preserving formatting                   | v1                      | The core risk of write-back; every edit path needs round-trip tests                                      |
+| `zod` (or similar)                                           | Validate config, manifest and diagnostics                 | MVP                     | Keep it out of the browser bundle if size matters                                                        |
+| `cac` or `commander`                                         | CLI argument parsing                                      | MVP                     | Either is fine; pick one and stay                                                                        |
 
 ### Peer dependencies
 
@@ -245,7 +246,7 @@ Two layers answer: which rules style this element, and where do I edit?
 - Each rule is a small function over the manifest and style data that returns diagnostics. Rules are independent and individually switchable.
 - Every diagnostic has severity, confidence and, where unambiguous, a fix.
 - **MVP rules:** hardcoded value matches a token; hardcoded value near a token (nearest-number search); undefined variable with a did-you-mean (string distance).
-- **v1 rules:** duplicate token definitions, token overridden locally, global selector leaking in, missing required props, render errors, console errors, failed images, zero-size or overflowing elements, accessibility and contrast.
+- **v1 rules:** duplicate token definitions, token overridden locally, global selector leaking in, missing required props, render errors, console errors, failed images, zero-size or overflowing elements, accessibility and contrast, **layout/proximity (element proximity), style/redundant-rules (duplicate CSS declarations)**.
 - **Shared-library hint:** gated by an app-size score (component count and number of distinct hardcoded values), with user-configurable thresholds so small pages are never nagged.
 - Keep false alarms rare: measure the false-positive rate on the test corpus every release and treat a rise as a bug.
 - Reuse existing linters where they fit (for example Stylelint for generic CSS rules) and write custom rules only for what is unique to Snoop.
@@ -266,15 +267,15 @@ Two layers answer: which rules style this element, and where do I edit?
 
 ### 5.7 Testing strategy
 
-| Layer | Tests |
-| --- | --- |
-| Scanner | Golden-file tests: fixture project in, expected manifest out |
-| Resolver | Fixtures for each styling method, including Tailwind v3 and v4 |
-| Rules | One fixture per rule, with positive and negative cases |
-| Measurement | Parity tests comparing Snoop's numbers with the browser's own values |
-| Write-back | Round-trip tests: edit then diff must touch only the intended lines; undo must be byte-identical |
-| End to end | Playwright runs against the demo app and real-repo corpus |
-| Safety | Production build contains no Snoop code; no outbound network calls |
+| Layer       | Tests                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| Scanner     | Golden-file tests: fixture project in, expected manifest out                                     |
+| Resolver    | Fixtures for each styling method, including Tailwind v3 and v4                                   |
+| Rules       | One fixture per rule, with positive and negative cases                                           |
+| Measurement | Parity tests comparing Snoop's numbers with the browser's own values                             |
+| Write-back  | Round-trip tests: edit then diff must touch only the intended lines; undo must be byte-identical |
+| End to end  | Playwright runs against the demo app and real-repo corpus                                        |
+| Safety      | Production build contains no Snoop code; no outbound network calls                               |
 
 Maintain a **real-repo corpus** of 5 to 10 open-source React projects across Vite, Next and webpack. Run it on every release.
 
@@ -303,16 +304,16 @@ Maintain a **real-repo corpus** of 5 to 10 open-source React projects across Vit
 
 **AI features under consideration (later, opt-in)**
 
-| AI feature | Seen in | Difficulty | Fit |
-| --- | --- | --- | --- |
-| MCP server exposing `components.json` and diagnostics to the user's own assistant | Storybook 10.1 (experimental component manifest for Storybook MCP) | Easy | Cheapest first step; needs no AI inside Snoop |
-| Plain-language explanations of issues, for designers | Rare in competitors | Easy | Strong fit with the plain-language goal |
-| Proposed fixes for cases rules cannot handle (dynamic `clsx` classes, ambiguous rules) | Onlook | Medium | Fits if every proposal goes through diff, undo and rule validation |
-| Generated sample props and variants for components that cannot render yet | Rare | Medium | Directly addresses the sample-props problem |
-| Natural-language style edits mapped to token-aware changes | Onlook | Medium | Possible once write-back is solid |
-| Retry or repair when an edit fails to apply | Onlook (self-healing tool call) | Medium | Later |
-| Generated component tests | None found | Medium to hard | Fits the testing track in 5.12 |
-| Code coverage | Medium to hard | Reuse the test runner's coverage rather than building one | Later |
+| AI feature                                                                             | Seen in                                                            | Difficulty                                                | Fit                                                                |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------ |
+| MCP server exposing `components.json` and diagnostics to the user's own assistant      | Storybook 10.1 (experimental component manifest for Storybook MCP) | Easy                                                      | Cheapest first step; needs no AI inside Snoop                      |
+| Plain-language explanations of issues, for designers                                   | Rare in competitors                                                | Easy                                                      | Strong fit with the plain-language goal                            |
+| Proposed fixes for cases rules cannot handle (dynamic `clsx` classes, ambiguous rules) | Onlook                                                             | Medium                                                    | Fits if every proposal goes through diff, undo and rule validation |
+| Generated sample props and variants for components that cannot render yet              | Rare                                                               | Medium                                                    | Directly addresses the sample-props problem                        |
+| Natural-language style edits mapped to token-aware changes                             | Onlook                                                             | Medium                                                    | Possible once write-back is solid                                  |
+| Retry or repair when an edit fails to apply                                            | Onlook (self-healing tool call)                                    | Medium                                                    | Later                                                              |
+| Generated component tests                                                              | None found                                                         | Medium to hard                                            | Fits the testing track in 5.12                                     |
+| Code coverage                                                                          | Medium to hard                                                     | Reuse the test runner's coverage rather than building one | Later                                                              |
 
 Conditions whenever AI ships: a separate package, off by default, the user's own key or a local model, no code leaves the machine without an explicit opt-in, every output passes through the diff preview, undo and deterministic checks, and scanning and measuring stay deterministic.
 
@@ -328,16 +329,16 @@ Conditions whenever AI ships: a separate package, off by default, the user's own
 
 Snoop can test components without stories, because it already scans and measures every component. These are features for users' components, separate from Snoop's own test suite in 5.7.
 
-| Feature | Difficulty | Notes | Stage |
-| --- | --- | --- | --- |
-| Health checks per component: renders without error, no console errors, no accessibility violations (`axe-core`), no zero-size or overflowing elements | Easy to medium | Zero-config checks generated from the scan; run by `snoop check` in CI; needs a headless browser in CI (Playwright, optional) | v1 |
-| Run checks button in `/ui` with pass or fail per component | Easy | Comparable to Storybook's test widget, applied to health checks | v1 |
-| Geometry and style baselines: store measured sizes, spacing and resolved tokens per component and fail CI when they change beyond a tolerance | Medium | Compares numbers, not pixels, which avoids most flakiness from fonts and animation | v1 |
-| Pixel visual snapshots | Medium | Playwright plus an image diff, opt-in; flaky without pinned browsers and fonts | Later |
-| Run existing Storybook `play` functions and Testing Library tests | Medium | Reuses tests teams already have | Later |
-| Record and replay interactions | Hard | Needs a robust element-selection strategy | Later |
-| Test matchers for Vitest or Playwright, for example `expectNoSnoopIssues(Component)` | Medium | Lets existing suites assert on Snoop diagnostics | Later |
-| Code coverage | Medium to hard | Reuse the test runner's coverage rather than building one | Later |
+| Feature                                                                                                                                               | Difficulty     | Notes                                                                                                                         | Stage |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Health checks per component: renders without error, no console errors, no accessibility violations (`axe-core`), no zero-size or overflowing elements | Easy to medium | Zero-config checks generated from the scan; run by `snoop check` in CI; needs a headless browser in CI (Playwright, optional) | v1    |
+| Run checks button in `/ui` with pass or fail per component                                                                                            | Easy           | Comparable to Storybook's test widget, applied to health checks                                                               | v1    |
+| Geometry and style baselines: store measured sizes, spacing and resolved tokens per component and fail CI when they change beyond a tolerance         | Medium         | Compares numbers, not pixels, which avoids most flakiness from fonts and animation                                            | v1    |
+| Pixel visual snapshots                                                                                                                                | Medium         | Playwright plus an image diff, opt-in; flaky without pinned browsers and fonts                                                | Later |
+| Run existing Storybook `play` functions and Testing Library tests                                                                                     | Medium         | Reuses tests teams already have                                                                                               | Later |
+| Record and replay interactions                                                                                                                        | Hard           | Needs a robust element-selection strategy                                                                                     | Later |
+| Test matchers for Vitest or Playwright, for example `expectNoSnoopIssues(Component)`                                                                  | Medium         | Lets existing suites assert on Snoop diagnostics                                                                              | Later |
+| Code coverage                                                                                                                                         | Medium to hard | Reuse the test runner's coverage rather than building one                                                                     | Later |
 
 - Prefer numeric baselines over pixel diffs; they are cheaper and less flaky.
 - Store baselines in the repo (for example `.snoop/baselines.json`) so changes show up in code review.
@@ -347,21 +348,21 @@ Snoop can test components without stories, because it already scans and measures
 
 ### Docs site map
 
-| Section | Contents | Ships with |
-| --- | --- | --- |
-| Quickstart | Install, add the plugin, open `/ui`, in under 5 minutes | MVP |
-| Concepts | Manifest, diagnostics, confidence labels, baseline, dev-only model | MVP |
-| Styling guides | One page each: inline, Tailwind (v3 and v4), global CSS, CSS Modules; what is read, what is editable | MVP, expanded in v1 |
-| Rules reference | One page per rule using the template below | MVP, grows with rules |
-| CLI reference | `scan`, `check`, `init`, flags, exit codes | MVP, `check` in v1 |
-| Config reference | Every option with defaults and examples | MVP |
-| Schema reference | Manifest and diagnostic formats, versioning policy | MVP |
-| Editing guide | Safety model, preview, undo, what cannot be edited | v1 |
-| CI guide | Running `snoop check`, baselines, failing builds | v1 |
-| Troubleshooting | Plain-language errors and fixes (for example: couldn't find the source for an element) | MVP |
-| Security and privacy | What runs, what is written, what never leaves the machine | MVP |
-| Contributing | Setup, writing a rule, test fixtures | MVP |
-| Changelog and migration | Per release | Every release |
+| Section                 | Contents                                                                                             | Ships with            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- | --------------------- |
+| Quickstart              | Install, add the plugin, open `/ui`, in under 5 minutes                                              | MVP                   |
+| Concepts                | Manifest, diagnostics, confidence labels, baseline, dev-only model                                   | MVP                   |
+| Styling guides          | One page each: inline, Tailwind (v3 and v4), global CSS, CSS Modules; what is read, what is editable | MVP, expanded in v1   |
+| Rules reference         | One page per rule using the template below                                                           | MVP, grows with rules |
+| CLI reference           | `scan`, `check`, `init`, flags, exit codes                                                           | MVP, `check` in v1    |
+| Config reference        | Every option with defaults and examples                                                              | MVP                   |
+| Schema reference        | Manifest and diagnostic formats, versioning policy                                                   | MVP                   |
+| Editing guide           | Safety model, preview, undo, what cannot be edited                                                   | v1                    |
+| CI guide                | Running `snoop check`, baselines, failing builds                                                     | v1                    |
+| Troubleshooting         | Plain-language errors and fixes (for example: couldn't find the source for an element)               | MVP                   |
+| Security and privacy    | What runs, what is written, what never leaves the machine                                            | MVP                   |
+| Contributing            | Setup, writing a rule, test fixtures                                                                 | MVP                   |
+| Changelog and migration | Per release                                                                                          | Every release         |
 
 ### Rule page template
 
@@ -382,18 +383,19 @@ Snoop can test components without stories, because it already scans and measures
 
 ## 7. Risk register
 
-| Risk | Likelihood | Impact | Mitigation |
-| --- | --- | --- | --- |
-| React 19 source-location changes break click-to-source | Medium | High | Own Babel tagging attributes; test against React 18 and 19 |
-| Tailwind v4 CSS-first theme breaks the class resolver | Medium | High | Resolve through Tailwind's own APIs; fixtures for v3 and v4; verify against current docs |
-| Write-back mangles formatting or edits wrong lines | Medium | Very high | AST edits, round-trip tests, preview and undo, ship per styling method |
-| False alarms erode trust | High | High | Confidence labels, baseline, false-positive metric on the corpus |
-| Dynamic class names cannot be edited | High | Medium | Read-only label; document the limit |
-| Competitors (Onlook, react-rewrite) move into diagnosis | Medium | Medium | Lead with the issues engine and interoperability; stay fast and small |
-| Large repos make scans slow | Medium | Medium | Cache, incremental scans, worker processes, performance budget |
-| Server abused from a web page | Low | High | Localhost only, origin checks, per-session token on writes |
-| Name conflict or trademark issue with Snoop | Low | Medium | Check domain, GitHub org, npm scope and trademarks before publishing |
-| Single-maintainer burnout | Medium | High | Keep scope tight, document decisions, recruit contributors via rules |
+| Risk                                                    | Likelihood | Impact    | Mitigation                                                                               |
+| ------------------------------------------------------- | ---------- | --------- | ---------------------------------------------------------------------------------------- |
+| React 19 source-location changes break click-to-source  | Medium     | High      | Own Babel tagging attributes; test against React 18 and 19                               |
+| Tailwind v4 CSS-first theme breaks the class resolver   | Medium     | High      | Resolve through Tailwind's own APIs; fixtures for v3 and v4; verify against current docs |
+| **layout/proximity and style/redundant-rules false alarms** | Medium | Medium | Confidence labels, baseline, false-positive metric on the corpus |
+| Write-back mangles formatting or edits wrong lines      | Medium     | Very high | AST edits, round-trip tests, preview and undo, ship per styling method                   |
+| False alarms erode trust                                | High       | High      | Confidence labels, baseline, false-positive metric on the corpus                         |
+| Dynamic class names cannot be edited                    | High       | Medium    | Read-only label; document the limit                                                      |
+| Competitors (Onlook, react-rewrite) move into diagnosis | Medium     | Medium    | Lead with the issues engine and interoperability; stay fast and small                    |
+| Large repos make scans slow                             | Medium     | Medium    | Cache, incremental scans, worker processes, performance budget                           |
+| Server abused from a web page                           | Low        | High      | Localhost only, origin checks, per-session token on writes                               |
+| Name conflict or trademark issue with Snoop             | Low        | Medium    | Check domain, GitHub org, npm scope and trademarks before publishing                     |
+| Single-maintainer burnout                               | Medium     | High      | Keep scope tight, document decisions, recruit contributors via rules                     |
 
 **Added risks from the Storybook-style scope**
 
