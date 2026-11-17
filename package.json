@@ -63,7 +63,8 @@
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run bundle:size && pnpm run test:browser && pnpm run schemas && pnpm run publint && pnpm run docs:links && pnpm run licenses:check",
     "next:e2e": "node scripts/next-e2e.mjs",
     "next:e2e:turbo": "node scripts/next-e2e.mjs --turbo",
-    "next:prod-check": "node scripts/check-next-production.mjs"
+    "next:prod-check": "node scripts/check-next-production.mjs",
+    "verify:pack": "node scripts/verify-pack.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
