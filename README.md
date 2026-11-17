@@ -3,6 +3,10 @@
 </div>
 <br>
 
+[![Tests](https://img.shields.io/badge/tests-163-passing-green)](https://github.com/rubyaj24/snoop-ui/actions?query=workflow%3Atest)
+[![pnpm check](https://img.shields.io/badge/pnpm%20check-passing-brightgreen)](https://github.com/rubyaj24/snoop-ui/actions?query=workflow%3A%22pnpm+check%22)
+[![Version](https://img.shields.io/badge/version-0.1.1-brightgreen)](https://www.npmjs.com/package/@snoopui/adapter-next)
+
 **Swagger UI for your React components.** Install it, open `/ui`, and see what
 you shipped and what is wrong with it.
 
