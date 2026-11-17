@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { cac } from 'cac';
 import { readFileSync } from 'node:fs';
 import { relativePosix } from '@snoopui/core/utils/paths.js';
-import { initConfig } from './init.js';
+import { initConfig, injectNextLayout, NEXT_AGENT_PATH, DEFAULT_SNOOP_PORT } from './init.js';
 import { DEFAULT_MANIFEST_PATH, runScan } from './scan.js';
 
 // Built to dist/cli.js, so the package manifest is one level up.
@@ -27,10 +27,30 @@ cli
   .command('init', 'Create a snoop.config.ts file')
   .option('--force', 'Overwrite an existing config')
   .option('--cwd <path>', 'Project directory')
-  .action(async (options: InitCliOptions) => {
+  .option('--port <number>', 'Snoop server port for the agent script')
+  .action(async (options: InitCliOptions & { port?: string }) => {
     const cwd = resolve(options.cwd ?? process.cwd());
-    const result = await initConfig({ cwd, force: options.force });
-    console.log(`Created ${displayPath(cwd, result.path)}.`);
+    try {
+      const result = await initConfig({ cwd, force: options.force });
+      console.log(`Created ${displayPath(cwd, result.path)}.`);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    }
+
+    const port = options.port ? parseInt(options.port, 10) : undefined;
+    const layout = await injectNextLayout({ cwd, port });
+    if (layout.status === 'injected') {
+      console.log(`Added the dev-only Snoop agent script to ${displayPath(cwd, layout.path)}.`);
+    } else if (layout.status === 'already-present') {
+      console.log(`${displayPath(cwd, layout.path)} already includes the Snoop agent script.`);
+    } else if (layout.status === 'manual') {
+      const agentSrc = `http://127.0.0.1:${port ?? DEFAULT_SNOOP_PORT}${NEXT_AGENT_PATH}`;
+      console.log(
+        `${layout.reason} Add this inside <body> of ${displayPath(cwd, layout.path)}:\n` +
+          `  {process.env.NODE_ENV === 'development' && <script type="module" src="${agentSrc}" />}`,
+      );
+    }
   });
 
 cli

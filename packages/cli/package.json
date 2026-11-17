@@ -1,6 +1,6 @@
 {
   "name": "@snoopui/cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "type": "module",
   "description": "Snoop CLI - init, scan, check commands",
@@ -13,23 +13,28 @@
   "exports": {
     ".": {
       "types": "./dist/cli.d.ts",
-      "import": "./dist/cli.js"
+      "import": "./dist/cli.js",
+      "default": "./dist/cli.js"
     },
     "./src/cli/init.js": {
       "types": "./dist/cli/init.d.ts",
-      "import": "./dist/cli/init.js"
+      "import": "./dist/cli/init.js",
+      "default": "./dist/cli/init.js"
     },
     "./src/cli/init.ts": {
       "types": "./dist/cli/init.d.ts",
-      "import": "./dist/cli/init.js"
+      "import": "./dist/cli/init.js",
+      "default": "./dist/cli/init.js"
     },
     "./src/cli/scan.js": {
       "types": "./dist/cli/scan.d.ts",
-      "import": "./dist/cli/scan.js"
+      "import": "./dist/cli/scan.js",
+      "default": "./dist/cli/scan.js"
     },
     "./src/cli/scan.ts": {
       "types": "./dist/cli/scan.d.ts",
-      "import": "./dist/cli/scan.js"
+      "import": "./dist/cli/scan.js",
+      "default": "./dist/cli/scan.js"
     }
   },
   "files": [
@@ -47,7 +52,7 @@
     "pack:smoke": "node scripts/pack-smoke.mjs"
   },
   "dependencies": {
-    "@snoopui/core": "workspace:*",
+    "@snoopui/core": "0.1.1",
     "cac": "^7.1.0"
   },
   "devDependencies": {
@@ -58,5 +63,8 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.2",
     "vitest": "^5.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

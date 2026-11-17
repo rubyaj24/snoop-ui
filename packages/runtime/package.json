@@ -1,6 +1,6 @@
 {
   "name": "@snoopui/runtime",
-  "version": "0.1.0-beta.26",
+  "version": "0.1.1",
   "license": "MIT",
   "type": "module",
   "description": "Snoop browser runtime agent",
@@ -10,7 +10,8 @@
   "exports": {
     ".": {
       "types": "./dist/agent.d.ts",
-      "import": "./dist/agent.js"
+      "import": "./dist/agent.js",
+      "default": "./dist/agent.js"
     }
   },
   "files": [
@@ -26,6 +27,9 @@
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "^5.1.0",
-    "@snoopui/core": "workspace:*"
+    "@snoopui/core": "0.1.1"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

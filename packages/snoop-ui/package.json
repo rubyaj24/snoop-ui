@@ -1,6 +1,6 @@
 {
   "name": "snoop-ui",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "license": "MIT",
   "type": "module",
   "description": "A local, no-AI inspector for React apps. Installs the Snoop Vite plugin, the /ui dashboard, and the snoop CLI.",
@@ -12,11 +12,6 @@
     "tailwind",
     "inspector"
   ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/rubyaj24/snoop-ui.git",
-    "directory": "packages/snoop-ui"
-  },
   "homepage": "https://github.com/rubyaj24/snoop-ui#readme",
   "engines": {
     "node": ">=22.18.0"
@@ -28,11 +23,18 @@
   "exports": {
     ".": {
       "types": "./index.d.ts",
-      "import": "./index.js"
+      "import": "./index.js",
+      "default": "./index.js"
     },
     "./vite": {
       "types": "./vite.d.ts",
-      "import": "./vite.js"
+      "import": "./vite.js",
+      "default": "./vite.js"
+    },
+    "./next": {
+      "types": "./next.d.ts",
+      "import": "./next.js",
+      "default": "./next.js"
     },
     "./package.json": "./package.json"
   },
@@ -41,19 +43,23 @@
     "index.d.ts",
     "vite.js",
     "vite.d.ts",
+    "next.js",
+    "next.d.ts",
     "bin.js",
     "README.md"
   ],
   "dependencies": {
-    "@snoopui/adapter-vite": "workspace:*",
-    "@snoopui/cli": "workspace:*",
-    "@snoopui/core": "workspace:*"
+    "@snoopui/adapter-vite": "0.1.1",
+    "@snoopui/cli": "0.1.1",
+    "@snoopui/core": "0.1.1",
+    "@snoopui/adapter-next": "0.1.2"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0",
     "react-dom": "^18.3.0 || ^19.0.0",
     "tailwindcss": "^3.4.0 || ^4.0.0",
-    "vite": "^6.3.1 || ^7.0.0 || ^8.0.0"
+    "vite": "^6.3.1 || ^7.0.0 || ^8.0.0",
+    "next": "^15.0.0 || ^16.0.0"
   },
   "peerDependenciesMeta": {
     "tailwindcss": {
@@ -61,6 +67,12 @@
     },
     "vite": {
       "optional": true
+    },
+    "next": {
+      "optional": true
     }
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

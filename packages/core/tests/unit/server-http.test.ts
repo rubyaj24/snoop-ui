@@ -88,7 +88,17 @@ async function start(
     clientDir: clientDir ?? '',
   },
 ): Promise<string> {
-  const middleware = createSnoopMiddleware(options);
+  // First bind to port 0 to get a port, then create middleware with that port,
+  // then re-bind to the same port.
+  const tempServer = createServer();
+  await new Promise<void>((resolve) => tempServer.listen(0, '127.0.0.1', resolve));
+  const port = (tempServer.address() as AddressInfo).port;
+  tempServer.close();
+
+  const middleware = createSnoopMiddleware({
+    ...options,
+    serverHost: `127.0.0.1:${port}`,
+  });
 
   server = createServer((req, res) => {
     middleware(req, res, () => {
@@ -98,9 +108,8 @@ async function start(
     });
   });
 
-  await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve));
-  const address = server.address() as AddressInfo;
-  return `http://127.0.0.1:${address.port}`;
+  await new Promise<void>((resolve) => server?.listen(port, '127.0.0.1', resolve));
+  return `http://127.0.0.1:${port}`;
 }
 
 afterEach(async () => {
@@ -120,6 +129,52 @@ afterEach(async () => {
       .splice(0)
       .map((directory) => rm(directory, { recursive: true, force: true })),
   );
+});
+
+describe('createSnoopMiddleware CORS', () => {
+  const appOrigin = 'http://localhost:3000';
+
+  it('allows the session request from a listed origin only', async () => {
+    clientDir = await createClientDir();
+    const url = await start({
+      service: createService(),
+      clientDir,
+      allowedOrigins: [appOrigin],
+    });
+
+    const allowed = await fetch(`${url}/__snoop/session`, { headers: { Origin: appOrigin } });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get('access-control-allow-origin')).toBe(appOrigin);
+    expect(allowed.headers.get('vary')).toBe('Origin');
+
+    const rejected = await fetch(`${url}/__snoop/session`, {
+      headers: { Origin: 'http://evil.example' },
+    });
+    expect(rejected.headers.get('access-control-allow-origin')).toBeNull();
+
+    const none = await fetch(`${url}/__snoop/session`);
+    expect(none.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('answers preflight with Private Network Access for a listed origin', async () => {
+    clientDir = await createClientDir();
+    const url = await start({ service: createService(), clientDir, allowedOrigins: [appOrigin] });
+
+    const ok = await fetch(`${url}/__snoop/session`, {
+      method: 'OPTIONS',
+      headers: { Origin: appOrigin, 'Access-Control-Request-Private-Network': 'true' },
+    });
+    expect(ok.status).toBe(204);
+    expect(ok.headers.get('access-control-allow-origin')).toBe(appOrigin);
+    expect(ok.headers.get('access-control-allow-private-network')).toBe('true');
+
+    const denied = await fetch(`${url}/__snoop/session`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'http://evil.example' },
+    });
+    expect(denied.status).toBe(403);
+    expect(denied.headers.get('access-control-allow-origin')).toBeNull();
+  });
 });
 
 describe('createSnoopMiddleware', () => {
