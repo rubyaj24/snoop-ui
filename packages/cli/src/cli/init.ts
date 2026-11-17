@@ -58,10 +58,24 @@ function isAlreadyExists(error: unknown): boolean {
 }
 
 /** Path marker used to detect an existing agent tag, whatever its host and port. */
-const NEXT_AGENT_PATH = '/__snoop/agent.js';
-/** Absolute URL of the Snoop server's agent (default port 4123, bound to 127.0.0.1). */
-export const NEXT_AGENT_SRC = `http://127.0.0.1:4123${NEXT_AGENT_PATH}`;
-const NEXT_AGENT_TAG = `{process.env.NODE_ENV === 'development' && <script type="module" src="${NEXT_AGENT_SRC}" />}`;
+export const NEXT_AGENT_PATH = '/__snoop/agent.js';
+/** Default Snoop server port. */
+export const DEFAULT_SNOOP_PORT = 4123;
+
+interface LayoutOptions {
+  cwd?: string;
+  /** Snoop server port. Defaults to 4123. */
+  port?: number;
+}
+
+/**
+ * Builds the agent script tag with the given port.
+ */
+function buildAgentTag(port: number): string {
+  const agentSrc = `http://127.0.0.1:${port}${NEXT_AGENT_PATH}`;
+  return `{process.env.NODE_ENV === 'development' && <script type="module" src="${agentSrc}" />}`;
+}
+
 const LAYOUT_CANDIDATES = [
   'app/layout.tsx',
   'app/layout.jsx',
@@ -78,16 +92,22 @@ export type NextLayoutResult =
 /**
  * Adds a dev-only agent script tag to a Next.js App Router root layout.
  * Edits the file only when it has exactly one `<body>` tag and no marker yet.
+ * Reads the port from snoop.config.ts if available, otherwise uses 4123.
  */
-export async function injectNextLayout(options: { cwd?: string } = {}): Promise<NextLayoutResult> {
+export async function injectNextLayout(options: LayoutOptions = {}): Promise<NextLayoutResult> {
   const cwd = resolve(options.cwd ?? process.cwd());
   if (!(await hasNextDependency(cwd))) return { status: 'not-next' };
+
+  // Read port from snoop.config.ts if available
+  const port = (await getSnoopPort(cwd)) ?? options.port ?? DEFAULT_SNOOP_PORT;
+  const NEXT_AGENT_TAG = buildAgentTag(port);
 
   for (const candidate of LAYOUT_CANDIDATES) {
     const path = resolve(cwd, candidate);
     if (!(await exists(path))) continue;
 
     const source = await readFile(path, 'utf8');
+    // Check for any existing agent script with any port
     if (source.includes(NEXT_AGENT_PATH)) return { status: 'already-present', path };
 
     const matches = [...source.matchAll(/<body\b[^>]*>/g)];
@@ -106,6 +126,21 @@ export async function injectNextLayout(options: { cwd?: string } = {}): Promise<
   }
 
   return { status: 'no-layout' };
+}
+
+async function getSnoopPort(cwd: string): Promise<number | undefined> {
+  const configPath = resolve(cwd, 'snoop.config.ts');
+  if (!(await exists(configPath))) return undefined;
+
+  try {
+    const source = await readFile(configPath, 'utf8');
+    // Parse the port from the config file
+    const match = source.match(/port\s*:\s*(\d+)/);
+    if (match && match[1]) return parseInt(match[1], 10);
+  } catch {
+    // Ignore parse errors
+  }
+  return undefined;
 }
 
 async function hasNextDependency(cwd: string): Promise<boolean> {
