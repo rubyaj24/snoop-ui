@@ -1,7 +1,9 @@
 import type { Manifest } from '../schema/manifest.js';
 import type { StyleIndex } from '../schema/styles.js';
-import type { ResolvedConfig } from '../schema/config.js';
+import type { ResolvedConfig, RuleSetting } from '../schema/config.js';
 import type { Diagnostic } from '../schema/diagnostics.js';
+import type { MeasuredElement, Rect } from '../runtime/protocol.js';
+import { parseSourceLocation } from '../scanner/containment.js';
 
 export type RuleName =
   | 'token/hardcoded-match'
@@ -10,29 +12,15 @@ export type RuleName =
   | 'layout/proximity'
   | 'style/redundant-rules';
 
-export interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  top: number;
-  left: number;
-  right: number;
-  bottom: number;
-}
-
-export interface MeasuredElement {
-  /** `file:line:col` taken from the `data-snoop-src` attribute. */
-  src: string;
-  tag: string;
-  rect: Rect;
-}
+/** A rule can be toggled or given a one-off severity by a caller. */
+export type RuleOverride = boolean | RuleSetting;
 
 export interface RuleContext {
   manifest: Manifest;
   styleIndex: StyleIndex;
   config: ResolvedConfig;
-  measuredElements: MeasuredElement[];
+  /** Present only when the dashboard supplies live measurements. */
+  measuredElements?: MeasuredElement[];
 }
 
 export interface RuleResult {
@@ -49,73 +37,86 @@ export const RULE_NAMES: RuleName[] = [
   'style/redundant-rules',
 ];
 
+/**
+ * Rules are independent functions over the manifest, style index, and optional
+ * measurements. `snoop.config.ts` supplies the default severity; an explicit
+ * override from a caller wins. `'off'` always disables a rule.
+ */
 export function createRulesEngine(
   context: RuleContext,
-  enabled: Partial<Record<RuleName, boolean>> = {},
+  overrides: Partial<Record<RuleName, RuleOverride>> = {},
 ): RuleResult {
-  const allDiagnostics: Diagnostic[] = [];
+  const diagnostics: Diagnostic[] = [];
 
-  // Hardcoded token match
-  if (enabled['token/hardcoded-match'] !== false) {
-    allDiagnostics.push(...runHardcodedTokenMatch(context).diagnostics);
+  for (const rule of RULES) {
+    diagnostics.push(...runRule(context, rule, overrides));
   }
 
-  // Near token match
-  if (enabled['token/near-match'] !== false) {
-    allDiagnostics.push(...runNearTokenMatch(context).diagnostics);
+  return { diagnostics };
+}
+
+const RULES: Array<{ name: RuleName; run: Rule }> = [
+  { name: 'token/hardcoded-match', run: runHardcodedTokenMatch },
+  { name: 'token/near-match', run: runNearTokenMatch },
+  { name: 'token/undefined-var', run: runUndefinedCssVar },
+  { name: 'layout/proximity', run: runLayoutProximity },
+  { name: 'style/redundant-rules', run: runRedundantRules },
+];
+
+function runRule(
+  context: RuleContext,
+  rule: (typeof RULES)[number],
+  overrides: Partial<Record<RuleName, RuleOverride>>,
+): Diagnostic[] {
+  const override = overrides[rule.name];
+  const configured = context.config.rules[rule.name];
+
+  if (override === false || override === 'off' || configured === 'off') {
+    return [];
   }
 
-  // Undefined CSS variable
-  if (enabled['token/undefined-var'] !== false) {
-    allDiagnostics.push(...runUndefinedCssVar(context).diagnostics);
+  const severity = typeof override === 'string' ? override : configured;
+  const diagnostics = rule.run(context).diagnostics;
+
+  if (!severity) {
+    return diagnostics;
   }
 
-  // Layout proximity
-  if (enabled['layout/proximity'] !== false) {
-    allDiagnostics.push(...runLayoutProximity(context).diagnostics);
-  }
-
-  // Redundant style rules
-  if (enabled['style/redundant-rules'] !== false) {
-    allDiagnostics.push(...runRedundantRules(context).diagnostics);
-  }
-
-  return { diagnostics: allDiagnostics };
+  return diagnostics.map((diagnostic) => ({ ...diagnostic, severity }));
 }
 
 function runHardcodedTokenMatch(context: RuleContext): RuleResult {
   const { manifest, styleIndex } = context;
   const diagnostics: Diagnostic[] = [];
 
-  const tokenValues = new Map<string, string>(); // value -> token name
+  const tokenValues = new Map<string, string>();
   for (const [token, value] of Object.entries(manifest.tokens)) {
     tokenValues.set(normalizeTokenValue(value), token);
   }
 
   for (const rule of styleIndex.rules) {
     for (const declaration of rule.declarations) {
+      // A token definition is the source of truth, not a use.
       if (declaration.property.startsWith('--')) continue;
 
       if (isLengthOrColor(declaration.value)) {
         const normalized = normalizeTokenValue(declaration.value);
         const token = tokenValues.get(normalized);
 
-        if (token) {
-          if (!declaration.value.includes('var(')) {
-            diagnostics.push({
-              code: 'token/hardcoded-match',
-              severity: 'warning',
-              confidence: 'EXTRACTED',
-              file: rule.file,
-              range: {
-                start: { line: declaration.line, col: declaration.col },
-                end: { line: declaration.line, col: declaration.col + declaration.value.length },
-              },
-              message: `${declaration.property}: ${declaration.value} matches token ${token} (${normalized}).`,
-              fix: { kind: 'replace', text: `var(${token})` },
-              fingerprint: `token/hardcoded-match:${rule.file}:${declaration.property}:${normalized}`,
-            });
-          }
+        if (token && !declaration.value.includes('var(')) {
+          diagnostics.push({
+            code: 'token/hardcoded-match',
+            severity: 'warning',
+            confidence: 'EXTRACTED',
+            file: rule.file,
+            range: {
+              start: { line: declaration.line, col: declaration.col },
+              end: { line: declaration.line, col: declaration.col + declaration.value.length },
+            },
+            message: `${declaration.property}: ${declaration.value} matches token ${token} (${normalized}).`,
+            fix: { kind: 'replace', text: `var(${token})` },
+            fingerprint: `token/hardcoded-match:${rule.file}:${declaration.property}:${normalized}`,
+          });
         }
       }
     }
@@ -145,16 +146,17 @@ function runNearTokenMatch(context: RuleContext): RuleResult {
 
   for (const rule of styleIndex.rules) {
     for (const declaration of rule.declarations) {
+      // A token definition is the source of truth, not a use.
       if (declaration.property.startsWith('--')) continue;
 
       const parsed = parseLength(declaration.value);
-      if (!parsed) continue;
-
-      if (declaration.value.includes('var(')) continue;
+      if (!parsed || declaration.value.includes('var(')) continue;
 
       for (const token of tokenLengths) {
         if (parsed.unit !== token.unit) continue;
 
+        // The tolerance is in pixels. Units without a fixed pixel size cannot
+        // be compared this way.
         const pixelsPerUnit = PIXELS_PER_UNIT[parsed.unit];
         if (pixelsPerUnit === undefined) continue;
 
@@ -229,6 +231,102 @@ function runUndefinedCssVar(context: RuleContext): RuleResult {
   return { diagnostics };
 }
 
+/**
+ * Detect CSS rules with identical declaration blocks. Reports the later rule
+ * so the first occurrence stays the source of truth.
+ */
+function runRedundantRules(context: RuleContext): RuleResult {
+  const diagnostics: Diagnostic[] = [];
+  const declarationMap = new Map<string, { file: string }>();
+
+  for (const rule of context.styleIndex.rules) {
+    if (rule.declarations.length === 0) continue;
+
+    const normalizedDecls = rule.declarations
+      .map((declaration) => `${declaration.property}:${declaration.value}`)
+      .sort()
+      .join('||');
+
+    const existing = declarationMap.get(normalizedDecls);
+    if (existing) {
+      diagnostics.push({
+        code: 'style/redundant-rules',
+        severity: 'info',
+        confidence: 'EXTRACTED',
+        file: rule.file,
+        range: {
+          start: { line: rule.line, col: rule.col },
+          end: { line: rule.line, col: rule.col + rule.selector.length },
+        },
+        message: `Redundant CSS rule at ${rule.file}: similar declarations found at ${existing.file}. Consider merging.`,
+        fingerprint: `style/redundant-rules:${rule.file}:${normalizedDecls}`,
+      });
+    } else {
+      declarationMap.set(normalizedDecls, { file: rule.file });
+    }
+  }
+
+  return { diagnostics };
+}
+
+/**
+ * Flag nearby measured elements whose rectangles do not contain one another.
+ * A baseline fingerprint excludes pixel distances so ordinary layout shifts do
+ * not resurface a known issue.
+ */
+function runLayoutProximity(context: RuleContext): RuleResult {
+  const diagnostics: Diagnostic[] = [];
+  const tolerance = context.config.layoutProximity?.px ?? 10;
+  const elements = context.measuredElements ?? [];
+
+  for (let i = 0; i < elements.length; i++) {
+    for (let j = i + 1; j < elements.length; j++) {
+      const first = elements[i];
+      const second = elements[j];
+      if (!first || !second) continue;
+
+      if (rectContains(first.rect, second.rect) || rectContains(second.rect, first.rect)) {
+        continue;
+      }
+
+      const horizontalGap = edgeGap(first.rect, second.rect, 'left', 'right');
+      const verticalGap = edgeGap(first.rect, second.rect, 'top', 'bottom');
+      const horizontalOverlap = overlap(first.rect, second.rect, 'left', 'right');
+      const verticalOverlap = overlap(first.rect, second.rect, 'top', 'bottom');
+
+      const horizontalClose = horizontalGap <= tolerance && verticalOverlap > 0;
+      const verticalClose = verticalGap <= tolerance && horizontalOverlap > 0;
+      const cornerClose =
+        horizontalGap <= tolerance &&
+        verticalGap <= tolerance &&
+        horizontalOverlap <= 0 &&
+        verticalOverlap <= 0;
+
+      if (!horizontalClose && !verticalClose && !cornerClose) continue;
+
+      const location = parseSourceLocation(first.src);
+      if (!location) continue;
+
+      const proximityType = cornerClose ? 'corner' : horizontalClose ? 'horizontal' : 'vertical';
+
+      diagnostics.push({
+        code: 'layout/proximity',
+        severity: 'info',
+        confidence: 'INFERRED',
+        file: location.file,
+        range: {
+          start: { line: location.line, col: location.col },
+          end: { line: location.line, col: location.col + 1 },
+        },
+        message: `Elements ${first.tag} and ${second.tag} are ${proximityType} proximity (${horizontalGap}px / ${verticalGap}px). Consider adding spacing.`,
+        fingerprint: `layout/proximity:${first.src}:${second.src}:${proximityType}`,
+      });
+    }
+  }
+
+  return { diagnostics };
+}
+
 /** Absolute pixel size of one unit, assuming the browser default 16 px root. */
 const PIXELS_PER_UNIT: Partial<Record<string, number>> = {
   px: 1,
@@ -244,10 +342,7 @@ function isLengthOrColor(value: string): boolean {
   if (/^[\d.]+\s*(px|rem|em|ch|ex|vw|vh|vmin|vmax|cm|mm|in|pt|pc)$/i.test(trimmed)) {
     return true;
   }
-  if (/^(#[0-9a-f]{3,8}|rgb\(|rgba\(|hsl\(|hsla\()/i.test(trimmed)) {
-    return true;
-  }
-  return false;
+  return /^(#[0-9a-f]{3,8}|rgb\(|rgba\(|hsl\(|hsla\()/i.test(trimmed);
 }
 
 function parseLength(value: string): { unit: string; numeric: number } | null {
@@ -300,95 +395,29 @@ function levenshteinDistance(a: string, b: string): number {
   return matrix[b.length]![a.length]!;
 }
 
-/**
- * Detect CSS rules with identical declaration blocks.
- * Reports when multiple rules define the same styles, suggesting they could be merged.
- */
-function runRedundantRules(context: RuleContext): RuleResult {
-  const { styleIndex, config } = context;
-  const diagnostics: Diagnostic[] = [];
-
-  // Build a map of normalized declaration sets to rule files
-  const declarationMap: Map<string, { file: string; declarations: (typeof styleIndex.rules)[0] }> =
-    new Map();
-
-  for (const rule of styleIndex.rules) {
-    // Normalize declarations: sort by property name, create a key
-    const normalizedDecls = rule.declarations
-      .map((d) => `${d.property}:${d.value}`)
-      .sort()
-      .join('||');
-
-    const existing = declarationMap.get(normalizedDecls);
-    if (existing) {
-      // We have a duplicate - report the second occurrence
-      diagnostics.push({
-        code: 'style/redundant-rules',
-        severity: 'info',
-        confidence: 'EXTRACTED',
-        file: rule.file,
-        range: {
-          start: { line: rule.line ?? 0, col: rule.col ?? 0 },
-          end: { line: rule.line ?? 0, col: rule.col ?? declaration.value.length },
-        },
-        message: `Redundant CSS rule at ${rule.file}: similar declarations found at ${existing.file}. Consider merging.`,
-        fingerprint: `style/redundant-rules:${rule.file}:${normalizedDecls}`,
-      });
-    } else {
-      declarationMap.set(normalizedDecls, { file: rule.file, declarations: rule.declarations });
-    }
-  }
-
-  return { diagnostics };
+function edgeGap(
+  first: Rect,
+  second: Rect,
+  start: 'left' | 'top',
+  end: 'right' | 'bottom',
+): number {
+  return Math.max(0, Math.max(first[start] - second[end], second[start] - first[end]));
 }
 
-/**
- * Check measured elements for proximity issues.
- * Reports when elements are closer than the configured pixel tolerance.
- */
-function runLayoutProximity(context: RuleContext): RuleResult {
-  const { measuredElements, config } = context;
-  const diagnostics: Diagnostic[] = [];
-  const tolerance = config.layoutProximity?.px ?? 10; // default 10px tolerance
+function overlap(
+  first: Rect,
+  second: Rect,
+  start: 'left' | 'top',
+  end: 'right' | 'bottom',
+): number {
+  return Math.min(first[end], second[end]) - Math.max(first[start], second[start]);
+}
 
-  // Build a map of element positions for comparison
-  const elements: MeasuredElement[] = measuredElements;
-
-  // Compare each pair of elements for horizontal/vertical proximity
-  for (let i = 0; i < elements.length; i++) {
-    for (let j = i + 1; j < elements.length; j++) {
-      const el1 = elements[i];
-      const el2 = elements[j];
-
-      // Calculate horizontal overlap/ proximity
-      const horizontalDist = Math.abs(el1.rect.left - el2.rect.left);
-      const verticalDist = Math.abs(el1.rect.top - el2.rect.top);
-
-      // Check if elements are within tolerance of each other
-      if (horizontalDist <= tolerance || verticalDist <= tolerance) {
-        // Determine the type of proximity
-        const proximityType =
-          horizontalDist <= tolerance && verticalDist <= tolerance
-            ? 'corner'
-            : horizontalDist <= tolerance
-              ? 'horizontal'
-              : 'vertical';
-
-        diagnostics.push({
-          code: 'layout/proximity',
-          severity: 'info',
-          confidence: 'INFERRED',
-          file: el1.src,
-          range: {
-            start: { line: 0, col: 0 },
-            end: { line: 0, col: 0 },
-          },
-          message: `Elements ${el1.tag} and ${el2.tag} are ${proximityType} proximity (${horizontalDist}px / ${verticalDist}px). Consider adding spacing.`,
-          fingerprint: `layout/proximity:${el1.src}:${el2.src}:${horizontalDist}:${verticalDist}`,
-        });
-      }
-    }
-  }
-
-  return { diagnostics };
+function rectContains(outer: Rect, inner: Rect): boolean {
+  return (
+    outer.left <= inner.left &&
+    outer.top <= inner.top &&
+    outer.right >= inner.right &&
+    outer.bottom >= inner.bottom
+  );
 }

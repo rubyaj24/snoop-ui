@@ -56,35 +56,12 @@ export async function extractTailwindTheme(cwd: string): Promise<TailwindThemeRe
     return { tokens: {}, found: false, errors: [] };
   }
 
+  const jiti = createJiti(import.meta.url, { interopDefault: true });
+  let userConfig: unknown;
+
   try {
-    const require = createRequire(resolve(cwd, 'package.json'));
-    const resolveConfig = require('tailwindcss/resolveConfig') as (config: unknown) => {
-      theme: Record<string, unknown>;
-    };
-    const defaultConfig = require('tailwindcss/defaultConfig') as unknown;
-
-    const jiti = createJiti(import.meta.url, { interopDefault: true });
     const loaded = (await jiti.import(configFile)) as unknown;
-    const userConfig = isRecord(loaded) && 'default' in loaded ? loaded.default : loaded;
-
-    const resolved = resolveConfig(userConfig);
-    const defaults = resolveConfig(defaultConfig);
-    const tokens: Record<string, string> = {};
-
-    for (const [category, prefix] of Object.entries(CATEGORY_PREFIXES)) {
-      const projectValues = flattenCategory(resolved.theme[category]);
-      const defaultValues = flattenCategory(defaults.theme[category]);
-
-      for (const [path, value] of projectValues) {
-        if (defaultValues.get(path) === value) {
-          continue;
-        }
-
-        tokens[`${prefix}-${tokenName(path)}`] = value;
-      }
-    }
-
-    return { tokens, found: true, errors: [] };
+    userConfig = isRecord(loaded) && 'default' in loaded ? loaded.default : loaded;
   } catch (error) {
     return {
       tokens: {},
@@ -101,6 +78,84 @@ export async function extractTailwindTheme(cwd: string): Promise<TailwindThemeRe
       ],
     };
   }
+
+  // Try to load Tailwind v3 modules (resolveConfig, defaultConfig)
+  let resolveConfig: ((config: unknown) => { theme: Record<string, unknown> }) | undefined;
+  let defaultConfig: unknown;
+
+  try {
+    const require = createRequire(resolve(cwd, 'package.json'));
+    resolveConfig = loadTailwindModule<
+      (config: unknown) => {
+        theme: Record<string, unknown>;
+      }
+    >(require, 'tailwindcss/resolveConfig');
+    defaultConfig = loadTailwindModule<unknown>(require, 'tailwindcss/defaultConfig');
+  } catch {
+    // Tailwind v4 doesn't export resolveConfig/defaultConfig
+    // Theme values come from CSS @theme variables (handled by CSS parser)
+  }
+
+  if (resolveConfig && defaultConfig) {
+    try {
+      const resolved = resolveConfig(userConfig);
+      const defaults = resolveConfig(defaultConfig);
+      const tokens: Record<string, string> = {};
+
+      for (const [category, prefix] of Object.entries(CATEGORY_PREFIXES)) {
+        const projectValues = flattenCategory(resolved.theme[category]);
+        const defaultValues = flattenCategory(defaults.theme[category]);
+
+        for (const [path, value] of projectValues) {
+          if (defaultValues.get(path) === value) {
+            continue;
+          }
+
+          tokens[tokenKey(prefix, path)] = value;
+        }
+      }
+
+      return { tokens, found: true, errors: [] };
+    } catch {
+      // Fall through to fallback
+    }
+  }
+
+  // Tailwind v4 or fallback: extract from extended theme config
+  const fallbackTokens = extractExtendedThemeTokens(userConfig);
+  if (Object.keys(fallbackTokens).length > 0) {
+    return { tokens: fallbackTokens, found: true, errors: [] };
+  }
+
+  return {
+    tokens: {},
+    found: true,
+    errors: [
+      {
+        code: 'style/tailwind',
+        file: toRelative(cwd, configFile),
+        message: sanitizeMessage('Could not resolve the Tailwind theme', cwd),
+      },
+    ],
+  };
+}
+
+function extractExtendedThemeTokens(config: unknown): Record<string, string> {
+  if (!isRecord(config) || !isRecord(config.theme) || !isRecord(config.theme.extend)) {
+    return {};
+  }
+
+  const tokens: Record<string, string> = {};
+
+  for (const [category, prefix] of Object.entries(CATEGORY_PREFIXES)) {
+    const extended = flattenCategory(config.theme.extend[category]);
+
+    for (const [path, value] of extended) {
+      tokens[tokenKey(prefix, path)] = value;
+    }
+  }
+
+  return tokens;
 }
 
 function flattenCategory(value: unknown): Map<string, string> {
@@ -124,7 +179,13 @@ function flatten(value: unknown, path: string[], result: Map<string, string>): v
 
   if (typeof value === 'object') {
     for (const [key, child] of Object.entries(value)) {
-      flatten(child, [...path, key], result);
+      // Tailwind uses `DEFAULT` for the value of a category entry. Keep the
+      // parent path so the token name does not end in a dangling `--color-`.
+      if (key === 'DEFAULT' && !Array.isArray(child) && typeof child !== 'object') {
+        flatten(child, path, result);
+      } else {
+        flatten(child, [...path, key], result);
+      }
     }
     return;
   }
@@ -132,6 +193,11 @@ function flatten(value: unknown, path: string[], result: Map<string, string>): v
   if (typeof value === 'string' || typeof value === 'number') {
     result.set(path.join('.'), String(value));
   }
+}
+
+function tokenKey(prefix: string, path: string): string {
+  const name = tokenName(path);
+  return name ? `${prefix}-${name}` : prefix;
 }
 
 function tokenName(path: string): string {
@@ -146,6 +212,22 @@ function tokenName(path: string): string {
     )
     .filter((part) => part.length > 0)
     .join('-');
+}
+
+function loadTailwindModule<T>(require: NodeRequire, subpath: string): T {
+  try {
+    return require(subpath) as T;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED'
+    ) {
+      return require(`${subpath}.js`) as T;
+    }
+
+    throw error;
+  }
 }
 
 function toRelative(cwd: string, file: string): string {

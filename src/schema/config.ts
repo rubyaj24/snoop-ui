@@ -26,6 +26,12 @@ export const ConfigSchema = z.object({
       px: z.number().nonnegative(),
     })
     .default({ px: 1 }),
+  /** Minimum non-overlapping gap between measured elements, in pixels. */
+  layoutProximity: z
+    .object({
+      px: z.number().nonnegative(),
+    })
+    .default({ px: 10 }),
   baseline: z.string().default('.snoop/baseline.json'),
   basePath: z.string().startsWith('/').default('/ui'),
   appUrl: z.string().default('/'),

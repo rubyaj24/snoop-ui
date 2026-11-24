@@ -26,13 +26,13 @@
     "snoop": "./packages/cli/dist/cli.js"
   },
   "dependencies": {
-    "@snoopui/core": "workspace:*",
-    "@snoopui/runtime": "workspace:*",
-    "@snoopui/adapter-vite": "workspace:*",
     "@snoopui/adapter-next": "workspace:*",
     "@snoopui/adapter-remix": "workspace:*",
     "@snoopui/adapter-tanstack": "workspace:*",
+    "@snoopui/adapter-vite": "workspace:*",
     "@snoopui/cli": "workspace:*",
+    "@snoopui/core": "workspace:*",
+    "@snoopui/runtime": "workspace:*",
     "@snoopui/unplugin": "workspace:*"
   },
   "scripts": {
@@ -47,6 +47,8 @@
     "build:cli": "pnpm --filter @snoopui/cli run build",
     "dev": "pnpm --filter @snoopui/core run dev & pnpm --filter @snoopui/adapter-vite run dev",
     "test": "pnpm -r run test",
+    "test:inspector": "vitest run tests/unit/client-tree.test.ts tests/unit/client-insights.test.ts",
+    "test:coverage": "pnpm --filter @snoopui/core exec vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json --coverage.reporter=html --coverage.reporter=clover && pnpm --filter @snoopui/adapter-next exec vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json --coverage.reporter=html --coverage.reporter=clover",
     "test:watch": "pnpm -r run test:watch",
     "test:browser": "pnpm --filter @snoopui/core run test:browser",
     "typecheck": "pnpm -r run typecheck",
@@ -60,7 +62,7 @@
     "pack:smoke": "node scripts/pack-smoke.mjs",
     "publint": "npx publint",
     "attw": "npx attw --pack . --profile esm-only",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run bundle:size && pnpm run test:browser && pnpm run schemas && pnpm run publint && pnpm run docs:links && pnpm run licenses:check",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run test:inspector && pnpm run test:coverage && pnpm run build && pnpm run bundle:size && pnpm run test:browser && pnpm run schemas && pnpm run publint && pnpm run docs:links && pnpm run licenses:check",
     "next:e2e": "node scripts/next-e2e.mjs",
     "next:e2e:turbo": "node scripts/next-e2e.mjs --turbo",
     "next:prod-check": "node scripts/check-next-production.mjs",
@@ -76,6 +78,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
+    "@vitest/coverage-v8": "5.1.0",
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^16.5.0",

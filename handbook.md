@@ -48,11 +48,15 @@ Summarised from the Use Cases and Features doc.
 - Static `components.json` manifest. Plus a read-only static viewer: the same client in read-only mode, with no live measurement or editing.
 - Dev-only, localhost-only, no AI in the core install, plain-language errors.
 
+**0.2 stabilization**
+
+- Complete docs, coverage reports, and hardening for the shipped scanner, rules, protocol, Tailwind resolver, inspector, and Next adapter.
+- Two read-only rules pulled forward from v1: `layout/proximity` (measured element proximity) and `style/redundant-rules` (duplicate CSS declarations). Neither adds write-back.
+
 **v1**
 
 - Usage map and dead-component detection; states and variants view; providers option.
 - Cascade view, "affects N places" warnings, responsive width slider, light and dark preview.
-- **New rules: layout/proximity (element proximity), style/redundant-rules (duplicate CSS declarations).**
 - Remaining issue rules and the shared-library hint.
 - Write-back for inline, global CSS, CSS Modules and Tailwind, with preview, diff, undo, snap-to-token and extract-to-class.
 - `snoop check` for CI and an exportable report, built on zero-config health checks and geometry baselines; webpack and Next through `unplugin`.
@@ -246,7 +250,8 @@ Two layers answer: which rules style this element, and where do I edit?
 - Each rule is a small function over the manifest and style data that returns diagnostics. Rules are independent and individually switchable.
 - Every diagnostic has severity, confidence and, where unambiguous, a fix.
 - **MVP rules:** hardcoded value matches a token; hardcoded value near a token (nearest-number search); undefined variable with a did-you-mean (string distance).
-- **v1 rules:** duplicate token definitions, token overridden locally, global selector leaking in, missing required props, render errors, console errors, failed images, zero-size or overflowing elements, accessibility and contrast, **layout/proximity (element proximity), style/redundant-rules (duplicate CSS declarations)**.
+- **0.2 rules:** layout/proximity (measured element proximity) and style/redundant-rules (duplicate CSS declarations), pulled forward from v1 as read-only diagnostics.
+- **v1 rules:** duplicate token definitions, token overridden locally, global selector leaking in, missing required props, render errors, console errors, failed images, zero-size or overflowing elements, accessibility and contrast.
 - **Shared-library hint:** gated by an app-size score (component count and number of distinct hardcoded values), with user-configurable thresholds so small pages are never nagged.
 - Keep false alarms rare: measure the false-positive rate on the test corpus every release and treat a rise as a bug.
 - Reuse existing linters where they fit (for example Stylelint for generic CSS rules) and write custom rules only for what is unique to Snoop.
@@ -383,19 +388,19 @@ Snoop can test components without stories, because it already scans and measures
 
 ## 7. Risk register
 
-| Risk                                                    | Likelihood | Impact    | Mitigation                                                                               |
-| ------------------------------------------------------- | ---------- | --------- | ---------------------------------------------------------------------------------------- |
-| React 19 source-location changes break click-to-source  | Medium     | High      | Own Babel tagging attributes; test against React 18 and 19                               |
-| Tailwind v4 CSS-first theme breaks the class resolver   | Medium     | High      | Resolve through Tailwind's own APIs; fixtures for v3 and v4; verify against current docs |
-| **layout/proximity and style/redundant-rules false alarms** | Medium | Medium | Confidence labels, baseline, false-positive metric on the corpus |
-| Write-back mangles formatting or edits wrong lines      | Medium     | Very high | AST edits, round-trip tests, preview and undo, ship per styling method                   |
-| False alarms erode trust                                | High       | High      | Confidence labels, baseline, false-positive metric on the corpus                         |
-| Dynamic class names cannot be edited                    | High       | Medium    | Read-only label; document the limit                                                      |
-| Competitors (Onlook, react-rewrite) move into diagnosis | Medium     | Medium    | Lead with the issues engine and interoperability; stay fast and small                    |
-| Large repos make scans slow                             | Medium     | Medium    | Cache, incremental scans, worker processes, performance budget                           |
-| Server abused from a web page                           | Low        | High      | Localhost only, origin checks, per-session token on writes                               |
-| Name conflict or trademark issue with Snoop             | Low        | Medium    | Check domain, GitHub org, npm scope and trademarks before publishing                     |
-| Single-maintainer burnout                               | Medium     | High      | Keep scope tight, document decisions, recruit contributors via rules                     |
+| Risk                                                        | Likelihood | Impact    | Mitigation                                                                               |
+| ----------------------------------------------------------- | ---------- | --------- | ---------------------------------------------------------------------------------------- |
+| React 19 source-location changes break click-to-source      | Medium     | High      | Own Babel tagging attributes; test against React 18 and 19                               |
+| Tailwind v4 CSS-first theme breaks the class resolver       | Medium     | High      | Resolve through Tailwind's own APIs; fixtures for v3 and v4; verify against current docs |
+| **layout/proximity and style/redundant-rules false alarms** | Medium     | Medium    | Confidence labels, baseline, false-positive metric on the corpus                         |
+| Write-back mangles formatting or edits wrong lines          | Medium     | Very high | AST edits, round-trip tests, preview and undo, ship per styling method                   |
+| False alarms erode trust                                    | High       | High      | Confidence labels, baseline, false-positive metric on the corpus                         |
+| Dynamic class names cannot be edited                        | High       | Medium    | Read-only label; document the limit                                                      |
+| Competitors (Onlook, react-rewrite) move into diagnosis     | Medium     | Medium    | Lead with the issues engine and interoperability; stay fast and small                    |
+| Large repos make scans slow                                 | Medium     | Medium    | Cache, incremental scans, worker processes, performance budget                           |
+| Server abused from a web page                               | Low        | High      | Localhost only, origin checks, per-session token on writes                               |
+| Name conflict or trademark issue with Snoop                 | Low        | Medium    | Check domain, GitHub org, npm scope and trademarks before publishing                     |
+| Single-maintainer burnout                                   | Medium     | High      | Keep scope tight, document decisions, recruit contributors via rules                     |
 
 **Added risks from the Storybook-style scope**
 
