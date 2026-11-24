@@ -31,6 +31,7 @@ in the rendered app.
 - Elements are compared using their measured rectangles from the runtime agent
 
 Proximity types detected:
+
 - **corner**: Both horizontal and vertical distance within tolerance
 - **horizontal**: Only horizontal distance within tolerance
 - **vertical**: Only vertical distance within tolerance
