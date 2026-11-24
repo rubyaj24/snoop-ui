@@ -46,6 +46,7 @@ export const RULE_NAMES: RuleName[] = [
   'token/near-match',
   'token/undefined-var',
   'layout/proximity',
+  'style/redundant-rules',
 ];
 
 export function createRulesEngine(
