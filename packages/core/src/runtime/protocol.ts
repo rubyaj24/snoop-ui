@@ -90,6 +90,7 @@ export interface RelayEnvelope {
   payload: RelayPayload;
 }
 
+/** Reject malformed messages at the bridge instead of crashing either side. */
 export function isAgentMessage(value: unknown): value is AgentMessage {
   if (!isRecord(value) || typeof value.kind !== 'string') {
     return false;
@@ -97,12 +98,17 @@ export function isAgentMessage(value: unknown): value is AgentMessage {
 
   switch (value.kind) {
     case 'ready':
-    case 'presence':
-    case 'elements':
-    case 'detail':
-    case 'click':
-    case 'hover':
       return true;
+    case 'presence':
+      return typeof value.connected === 'boolean';
+    case 'elements':
+      return isArray(value.elements, isMeasuredElement);
+    case 'detail':
+      return isElementDetail(value.detail);
+    case 'click':
+      return isNonEmptyString(value.src);
+    case 'hover':
+      return value.src === null || isNonEmptyString(value.src);
     default:
       return false;
   }
@@ -117,7 +123,9 @@ export function isDashboardMessage(value: unknown): value is DashboardMessage {
     case 'measure':
     case 'inspect':
     case 'isolate':
+      return typeof value.enabled === 'boolean';
     case 'select':
+      return isArray(value.srcs, isNonEmptyString) && isOptionalBoolean(value.reveal);
     case 'sync':
       return true;
     default:
@@ -130,7 +138,7 @@ export function isRelayEnvelope(value: unknown): value is RelayEnvelope {
     isRecord(value) &&
     value.type === 'relay' &&
     isRecord(value.payload) &&
-    typeof value.payload.kind === 'string'
+    (isAgentMessage(value.payload) || isDashboardMessage(value.payload))
   );
 }
 
@@ -140,4 +148,79 @@ export function parseRole(value: string | null | undefined): BridgeRole {
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function isElementDetail(value: unknown): value is ElementDetail {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.src) &&
+    isNonEmptyString(value.tag) &&
+    isRect(value.rect) &&
+    isStringRecord(value.style) &&
+    isArray(value.classes, isNonEmptyString) &&
+    isStringRecord(value.inlineStyle) &&
+    isArray(value.matchedRules, isMatchedRule)
+  );
+}
+
+function isRect(value: unknown): value is Rect {
+  return (
+    isRecord(value) &&
+    isNumber(value.x) &&
+    isNumber(value.y) &&
+    isNumber(value.width) &&
+    isNumber(value.height) &&
+    isNumber(value.top) &&
+    isNumber(value.left) &&
+    isNumber(value.right) &&
+    isNumber(value.bottom)
+  );
+}
+
+function isMeasuredElement(value: unknown): value is MeasuredElement {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.src) &&
+    isNonEmptyString(value.tag) &&
+    isRect(value.rect)
+  );
+}
+
+function isMatchedRule(value: unknown): value is MatchedRule {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.selector) &&
+    isNumber(value.order) &&
+    isArray(value.atRules, isNonEmptyString) &&
+    isArray(value.declarations, isMatchedDeclaration)
+  );
+}
+
+function isMatchedDeclaration(value: unknown): value is MatchedDeclaration {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.property) &&
+    typeof value.value === 'string' &&
+    typeof value.important === 'boolean'
+  );
+}
+
+function isArray<T>(value: unknown, guard: (item: unknown) => item is T): value is T[] {
+  return Array.isArray(value) && value.every(guard);
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.values(value).every((item) => typeof item === 'string');
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isOptionalBoolean(value: unknown): boolean {
+  return value === undefined || typeof value === 'boolean';
 }

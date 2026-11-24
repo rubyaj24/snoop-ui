@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,5 +63,131 @@ describe('extractTailwindTheme', () => {
     expect(result.tokens).toEqual({});
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0]?.code).toBe('style/tailwind');
+  });
+});
+
+async function createTailwindProject(
+  config: string,
+  options: { defaultExportMap?: boolean; fakeModules?: boolean; throwResolveConfig?: boolean } = {},
+): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), 'snoop-tailwind-fake-'));
+  temporaryDirectories.push(directory);
+
+  await writeFile(join(directory, 'package.json'), '{"type":"commonjs"}\n', 'utf8');
+  await writeFile(join(directory, 'tailwind.config.cjs'), config, 'utf8');
+
+  if (options.fakeModules) {
+    const packageDir = join(directory, 'node_modules', 'tailwindcss');
+    await mkdir(packageDir, { recursive: true });
+    await writeFile(
+      join(packageDir, 'package.json'),
+      options.defaultExportMap
+        ? '{"name":"tailwindcss","version":"3.4.0","type":"commonjs","exports":{"./resolveConfig.js":"./resolveConfig.js","./defaultConfig.js":"./defaultConfig.js"}}\n'
+        : '{"name":"tailwindcss","version":"3.4.0","type":"commonjs"}\n',
+      'utf8',
+    );
+    await writeFile(
+      join(packageDir, 'resolveConfig.js'),
+      options.throwResolveConfig
+        ? "module.exports = () => { throw new Error('resolveConfig unavailable'); };\n"
+        : 'module.exports = (config) => ({ theme: config.theme });\n',
+      'utf8',
+    );
+    await writeFile(
+      join(packageDir, 'defaultConfig.js'),
+      `module.exports = {
+  theme: {
+    colors: { canvas: '#ffffff' },
+    borderRadius: { DEFAULT: '2px' },
+    fontFamily: { sans: ['system-ui'] },
+  },
+};
+`,
+      'utf8',
+    );
+  }
+
+  return directory;
+}
+
+describe('extractTailwindTheme theme resolution', () => {
+  it('keeps only values changed from the Tailwind default theme', async () => {
+    const directory = await createTailwindProject(
+      `module.exports = {
+  theme: {
+    colors: { brand: '#123456', canvas: '#ffffff' },
+    borderRadius: { DEFAULT: '4px' },
+    fontFamily: { sans: ['Inter', 'sans-serif'] },
+  },
+};
+`,
+      { fakeModules: true },
+    );
+
+    const result = await extractTailwindTheme(directory);
+
+    expect(result).toEqual({
+      found: true,
+      errors: [],
+      tokens: {
+        '--color-brand': '#123456',
+        '--radius': '4px',
+        '--font-sans': 'Inter, sans-serif',
+      },
+    });
+  });
+
+  it('falls back to a theme extend when resolveConfig is blocked by exports', async () => {
+    const directory = await createTailwindProject(
+      `module.exports = {
+  theme: {
+    extend: {
+      spacing: { gutter: '1.25rem' },
+      fontWeight: { strong: 700 },
+    },
+  },
+};
+`,
+      { fakeModules: true, defaultExportMap: true, throwResolveConfig: true },
+    );
+
+    const result = await extractTailwindTheme(directory);
+
+    expect(result).toEqual({
+      found: true,
+      errors: [],
+      tokens: {
+        '--spacing-gutter': '1.25rem',
+        '--font-weight-strong': '700',
+      },
+    });
+  });
+
+  it('reads extended theme values when resolveConfig cannot resolve the theme', async () => {
+    const directory = await createTailwindProject(
+      `module.exports = {
+  theme: {
+    extend: {
+      colors: { brand: '#abcdef' },
+      screens: { tablet: '640px' },
+      lineHeight: { relaxed: 1.5 },
+    },
+  },
+};
+`,
+      { fakeModules: true, throwResolveConfig: true },
+    );
+
+    const result = await extractTailwindTheme(directory);
+
+    expect(result).toEqual({
+      found: true,
+      errors: [],
+      tokens: {
+        '--color-brand': '#abcdef',
+        '--breakpoint-tablet': '640px',
+        '--leading-relaxed': '1.5',
+      },
+    });
   });
 });

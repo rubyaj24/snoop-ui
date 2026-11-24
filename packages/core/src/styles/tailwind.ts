@@ -111,7 +111,7 @@ export async function extractTailwindTheme(cwd: string): Promise<TailwindThemeRe
             continue;
           }
 
-          tokens[`${prefix}-${tokenName(path)}`] = value;
+          tokens[tokenKey(prefix, path)] = value;
         }
       }
 
@@ -151,7 +151,7 @@ function extractExtendedThemeTokens(config: unknown): Record<string, string> {
     const extended = flattenCategory(config.theme.extend[category]);
 
     for (const [path, value] of extended) {
-      tokens[`${prefix}-${tokenName(path)}`] = value;
+      tokens[tokenKey(prefix, path)] = value;
     }
   }
 
@@ -179,7 +179,13 @@ function flatten(value: unknown, path: string[], result: Map<string, string>): v
 
   if (typeof value === 'object') {
     for (const [key, child] of Object.entries(value)) {
-      flatten(child, [...path, key], result);
+      // Tailwind uses `DEFAULT` for the value of a category entry. Keep the
+      // parent path so the token name does not end in a dangling `--color-`.
+      if (key === 'DEFAULT' && !Array.isArray(child) && typeof child !== 'object') {
+        flatten(child, path, result);
+      } else {
+        flatten(child, [...path, key], result);
+      }
     }
     return;
   }
@@ -187,6 +193,11 @@ function flatten(value: unknown, path: string[], result: Map<string, string>): v
   if (typeof value === 'string' || typeof value === 'number') {
     result.set(path.join('.'), String(value));
   }
+}
+
+function tokenKey(prefix: string, path: string): string {
+  const name = tokenName(path);
+  return name ? `${prefix}-${name}` : prefix;
 }
 
 function tokenName(path: string): string {

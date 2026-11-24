@@ -26,22 +26,25 @@ in the rendered app.
 
 ## When it fires
 
-- Two measured elements have horizontal distance ≤ tolerance OR vertical distance ≤ tolerance
-- The default tolerance is 10px (configurable via `layoutProximity.px` in `snoop.config.ts`)
+- Two measured elements have an edge gap ≤ tolerance on one axis and overlap on
+  the other, and their rectangles do not contain one another
+- Diagonally adjacent rectangles with small gaps on both axes are reported as
+  `corner` proximity
+- The default gap is 10px (configurable via `layoutProximity.px` in `snoop.config.ts`)
 - Elements are compared using their measured rectangles from the runtime agent
 
 Proximity types detected:
 
-- **corner**: Both horizontal and vertical distance within tolerance
-- **horizontal**: Only horizontal distance within tolerance
-- **vertical**: Only vertical distance within tolerance
+- **corner**: Both horizontal and vertical gaps are within tolerance
+- **horizontal**: Only the horizontal gap is within tolerance
+- **vertical**: Only the vertical gap is within tolerance
 
 ## When it deliberately does not fire
 
-- Elements are separated by more than the configured tolerance
-- The layout tolerance is set to 0 or a very large value
+- The rectangles are separated by more than the configured tolerance on both axes
+- One measured rectangle contains the other (nested elements are expected)
 - Fewer than 2 measured elements exist in the app
-- Elements are from different components that are not rendered simultaneously
+- A static scan has no measured elements
 
 ## Severity and confidence
 
@@ -76,6 +79,6 @@ export default defineConfig({
   "confidence": "INFERRED",
   "file": "src/App.tsx",
   "message": "Elements Button and Button are horizontal proximity (8px / 0px). Consider adding spacing.",
-  "fingerprint": "layout/proximity:src/App.tsx:src/Button.tsx:8:0"
+  "fingerprint": "layout/proximity:src/App.tsx:4:2:src/Button.tsx:9:2:horizontal"
 }
 ```

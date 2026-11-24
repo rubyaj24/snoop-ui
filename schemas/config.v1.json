@@ -51,6 +51,22 @@
       ],
       "additionalProperties": false
     },
+    "layoutProximity": {
+      "default": {
+        "px": 10
+      },
+      "type": "object",
+      "properties": {
+        "px": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "px"
+      ],
+      "additionalProperties": false
+    },
     "baseline": {
       "default": ".snoop/baseline.json",
       "type": "string"
@@ -90,6 +106,7 @@
     "exclude",
     "tokens",
     "tolerance",
+    "layoutProximity",
     "baseline",
     "basePath",
     "appUrl",

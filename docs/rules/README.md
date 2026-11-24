@@ -9,8 +9,13 @@ rules: {
   'token/hardcoded-match': 'warning',
   'token/near-match': 'info',
   'token/undefined-var': 'error',
+  'layout/proximity': 'off',
+  'style/redundant-rules': 'info',
 }
 ```
+
+`layout/proximity` only produces findings when the dashboard supplies measured
+elements; a static `snoop scan` never fires it.
 
 Set a rule to `'off'` to disable it. The available severities are `error`,
 `warning`, `info`, and `off`.
@@ -43,10 +48,14 @@ will add new fingerprints to the file.
 
 ## Rule list
 
-| Code                    | Purpose                                        | Severity | Confidence |
-| ----------------------- | ---------------------------------------------- | -------- | ---------- |
-| `token/hardcoded-match` | A hardcoded value exactly matches a token      | warning  | EXTRACTED  |
-| `token/near-match`      | A length value is close to a token             | info     | INFERRED   |
-| `token/undefined-var`   | A `var(--name)` references an unknown variable | error    | INFERRED   |
+| Code                    | Purpose                                             | Severity | Confidence |
+| ----------------------- | --------------------------------------------------- | -------- | ---------- |
+| `token/hardcoded-match` | A hardcoded value exactly matches a token           | warning  | EXTRACTED  |
+| `token/near-match`      | A length value is close to a token                  | info     | INFERRED   |
+| `token/undefined-var`   | A `var(--name)` references an unknown variable      | error    | INFERRED   |
+| `layout/proximity`      | Two measured elements sit closer than the gap limit | info     | INFERRED   |
+| `style/redundant-rules` | Two CSS rules declare the same styles               | info     | EXTRACTED  |
 
-See each rule's page for details.
+See [layout/proximity](layout/proximity.md) and
+[style/redundant-rules](style/redundant-rules.md) for the added rules, or the
+token rule pages for the original three.
