@@ -687,6 +687,56 @@ ul {
   font-weight: 600;
 }
 
+.toolbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+}
+
+.nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
+}
+
+.nav-btn:hover:not(:disabled) {
+  background: var(--action-tint);
+  color: var(--text-accent);
+}
+
+.nav-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.nav-url {
+  flex: 1;
+  max-width: 400px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  font-family: var(--font-mono);
+  outline: none;
+  transition: border-color 0.1s, box-shadow 0.1s;
+}
+
+.nav-url:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--action-tint);
+}
+
 .toolbar-controls {
   display: flex;
   align-items: center;

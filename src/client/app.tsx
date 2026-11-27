@@ -103,6 +103,21 @@ const Icons = {
       <path d="M6 13.5H10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   ),
+  back: (
+    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
+      <path d="M10 4L6 8L10 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  forward: (
+    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
+      <path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  refresh: (
+    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
+      <path d="M8 3C10.2 3 12 4.8 12 7C12 8.2 11.2 9.2 10 9.7V14M8 3L4 6L4 3.5M8 21C5.8 21 4 19.2 4 17C4 15.8 4.8 14.8 6 14.3V9M8 21L12 18L12 19.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
 };
 
 export function App() {
@@ -134,6 +149,77 @@ export function App() {
   const isolateRef = useRef(false);
   // Set by a tree click so the next `select` also recentres the preview.
   const pendingReveal = useRef(false);
+
+  // Iframe navigation
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [iframeUrl, setIframeUrl] = useState<string>('');
+  const [iframeHistory, setIframeHistory] = useState<string[]>([]);
+  const [iframeHistoryIndex, setIframeHistoryIndex] = useState<number>(-1);
+
+  const navigateIframe = useCallback((url: string) => {
+    const iframe = iframeRef.current;
+    if (iframe && url) {
+      iframe.src = url;
+      // Update history
+      if (url !== iframeHistory[iframeHistoryIndex]) {
+        const newHistory = iframeHistory.slice(0, iframeHistoryIndex + 1);
+        newHistory.push(url);
+        setIframeHistory(newHistory);
+        setIframeHistoryIndex(newHistory.length - 1);
+      }
+      setIframeUrl(url);
+    }
+  }, [iframeHistory, iframeHistoryIndex]);
+
+  const goBack = useCallback(() => {
+    if (iframeHistoryIndex > 0) {
+      const newIndex = iframeHistoryIndex - 1;
+      const url = iframeHistory[newIndex];
+      setIframeHistoryIndex(newIndex);
+      setIframeUrl(url);
+      const iframe = iframeRef.current;
+      if (iframe) iframe.src = url;
+    }
+  }, [iframeHistory, iframeHistoryIndex]);
+
+  const goForward = useCallback(() => {
+    if (iframeHistoryIndex < iframeHistory.length - 1) {
+      const newIndex = iframeHistoryIndex + 1;
+      const url = iframeHistory[newIndex];
+      setIframeHistoryIndex(newIndex);
+      setIframeUrl(url);
+      const iframe = iframeRef.current;
+      if (iframe) iframe.src = url;
+    }
+  }, [iframeHistory, iframeHistoryIndex]);
+
+  const refreshIframe = useCallback(() => {
+    const iframe = iframeRef.current;
+    if (iframe && iframe.src) {
+      iframe.src = iframe.src;
+    }
+  }, []);
+
+  const handleIframeLoad = useCallback(() => {
+    const iframe = iframeRef.current;
+    if (iframe) {
+      try {
+        const url = iframe.contentWindow?.location.href;
+        if (url && url !== iframeUrl) {
+          setIframeUrl(url);
+          // Update history if this is a new navigation
+          if (iframeHistory[iframeHistoryIndex] !== url) {
+            const newHistory = iframeHistory.slice(0, iframeHistoryIndex + 1);
+            newHistory.push(url);
+            setIframeHistory(newHistory);
+            setIframeHistoryIndex(newHistory.length - 1);
+          }
+        }
+      } catch {
+        // Cross-origin, can't read URL
+      }
+    }
+  }, [iframeUrl, iframeHistory, iframeHistoryIndex]);
 
   const applySnapshot = useCallback((next: ScanSnapshot) => {
     setSnapshot((current) => {
@@ -687,6 +773,50 @@ export function App() {
                     Source
                   </button>
                 </div>
+                <div class="toolbar-nav">
+                  <button
+                    type="button"
+                    class="nav-btn"
+                    aria-label="Back"
+                    disabled={iframeHistoryIndex <= 0}
+                    onClick={goBack}
+                    title="Back"
+                  >
+                    {Icons.back}
+                  </button>
+                  <button
+                    type="button"
+                    class="nav-btn"
+                    aria-label="Forward"
+                    disabled={iframeHistoryIndex >= iframeHistory.length - 1}
+                    onClick={goForward}
+                    title="Forward"
+                  >
+                    {Icons.forward}
+                  </button>
+                  <button
+                    type="button"
+                    class="nav-btn"
+                    aria-label="Refresh"
+                    onClick={refreshIframe}
+                    title="Refresh"
+                  >
+                    {Icons.refresh}
+                  </button>
+                  <input
+                    type="url"
+                    class="nav-url"
+                    value={iframeUrl || (session?.appUrl ?? '')}
+                    placeholder="Enter URL and press Enter"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        navigateIframe(e.currentTarget.value);
+                      }
+                    }}
+                    onChange={(e) => setIframeUrl(e.target.value)}
+                    aria-label="Page URL"
+                  />
+                </div>
                 <div class="toolbar-controls">
                   <button
                     type="button"
@@ -746,7 +876,13 @@ export function App() {
 
               <div class="live-canvas">
                 {session ? (
-                  <iframe class="preview-frame" title="Live app preview" src={session.appUrl} />
+                  <iframe
+                    ref={iframeRef}
+                    class="preview-frame"
+                    title="Live app preview"
+                    src={iframeUrl || session.appUrl}
+                    onLoad={handleIframeLoad}
+                  />
                 ) : (
                   <div class="canvas-empty">Loading preview…</div>
                 )}
