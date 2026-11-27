@@ -55,7 +55,54 @@ async function run(options: AgentOptions): Promise<void> {
     observer: undefined,
     listening: false,
     isolateEnabled: false,
+    axeCore: null,
   };
+
+  // Intercept console.error to attach to nearest snoop-tagged element
+  const originalConsoleError = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    originalConsoleError(...args);
+    const message = args.map(String).join(' ');
+    // Find the nearest element with data-snoop-src
+    const target = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+    const sourceEl = target?.closest('[data-snoop-src]');
+    if (sourceEl) {
+      const existing = sourceEl.getAttribute('data-snoop-console-error');
+      const combined = existing ? `${existing}\n${message}` : message;
+      sourceEl.setAttribute('data-snoop-console-error', combined);
+    }
+  };
+
+  // Mark error boundaries
+  if (typeof window !== 'undefined' && typeof window.ErrorEvent !== 'undefined') {
+    window.addEventListener('error', (event) => {
+      const sourceEl = event.target instanceof Element
+        ? event.target.closest('[data-snoop-src]')
+        : null;
+      if (sourceEl) {
+        sourceEl.setAttribute('data-snoop-error-boundary', 'true');
+      }
+    }, true);
+  }
+
+  // Lazy-load axe-core on demand from known URL
+  async function ensureAxeCore(): Promise<{ run: Function } | null> {
+    if (state.axeCore) return state.axeCore;
+    try {
+      // Fetch axe-core from known URL and evaluate it
+      const response = await fetch('/__snoop/axe-core.js');
+      if (!response.ok) {
+        return null;
+      }
+      const code = await response.text();
+      // eslint-disable-next-line no-new-func
+      const axeModule = new Function('return ' + code)();
+      state.axeCore = axeModule.default ?? axeModule;
+      return state.axeCore;
+    } catch {
+      return null;
+    }
+  }
 
   function send(message: AgentMessage): void {
     const socket = state.socket;
@@ -76,16 +123,38 @@ async function run(options: AgentOptions): Promise<void> {
     send({ kind: 'elements', elements });
   }
 
-  function sendDetail(src: string): void {
+  async function sendDetail(src: string): Promise<void> {
     const element = findElementBySource(src);
     if (!element) {
       return;
     }
 
     const detail = describeElement(element, window);
-    if (detail) {
-      send({ kind: 'detail', detail });
+    if (!detail) {
+      return;
     }
+
+    // Run axe-core if available (for a11y/axe rule)
+    const axe = await ensureAxeCore();
+    if (axe) {
+      try {
+        const results = await axe.run(element, {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'best-practice'] },
+          resultTypes: ['violations'],
+        });
+        if (results.violations.length > 0) {
+          detail.axeViolations = results.violations.map((v: { id: string; description: string; impact: string }) => ({
+            id: v.id,
+            message: v.description,
+            impact: v.impact,
+          }));
+        }
+      } catch {
+        // Ignore axe errors
+      }
+    }
+
+    send({ kind: 'detail', detail });
   }
 
   function ensureOverlay(): Overlay {
@@ -240,7 +309,7 @@ async function run(options: AgentOptions): Promise<void> {
     });
   }
 
-  function handleDashboardMessage(message: DashboardMessage): void {
+  async function handleDashboardMessage(message: DashboardMessage): Promise<void> {
     switch (message.kind) {
       case 'measure': {
         state.measureEnabled = message.enabled;
@@ -277,7 +346,7 @@ async function run(options: AgentOptions): Promise<void> {
         const first = message.srcs[0];
         if (first) {
           showSelected(message.srcs);
-          sendDetail(first);
+          await sendDetail(first);
 
           if (message.reveal) {
             reveal(first);
@@ -310,7 +379,7 @@ async function run(options: AgentOptions): Promise<void> {
 
         const first = state.selectedSrcs[0];
         if (first) {
-          sendDetail(first);
+          await sendDetail(first);
         }
 
         break;
@@ -355,7 +424,7 @@ async function run(options: AgentOptions): Promise<void> {
         (payload as { type?: unknown }).type === 'relay' &&
         isDashboardMessage((payload as { payload?: unknown }).payload)
       ) {
-        handleDashboardMessage((payload as { payload: DashboardMessage }).payload);
+        void handleDashboardMessage((payload as { payload: DashboardMessage }).payload);
       }
     });
 
@@ -392,6 +461,7 @@ interface State {
   observer: MutationObserver | undefined;
   listening: boolean;
   isolateEnabled: boolean;
+  axeCore: { run: Function } | null;
 }
 
 async function fetchToken(endpoint: string): Promise<string | undefined> {

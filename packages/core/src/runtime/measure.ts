@@ -83,10 +83,30 @@ export function collectMeasuredElements(doc: Document, view: Window): MeasuredEl
       continue;
     }
 
+    const tag = element.tagName.toLowerCase();
+    const rect = toRect(element.getBoundingClientRect());
+
+    // Collect console.error calls in this element's subtree
+    const consoleErrors: string[] = [];
+    const errorElements = element.querySelectorAll('[data-snoop-console-error]');
+    for (const errEl of errorElements) {
+      const msg = errEl.getAttribute('data-snoop-console-error');
+      if (msg) consoleErrors.push(msg);
+    }
+
+    // Check if this is an error boundary that caught an error
+    const errorBoundary = element.hasAttribute('data-snoop-error-boundary');
+
+    // For images, capture naturalWidth (0 means failed load)
+    const naturalWidth = tag === 'img' ? (element as HTMLImageElement).naturalWidth : undefined;
+
     measured.push({
       src,
-      tag: element.tagName.toLowerCase(),
-      rect: toRect(element.getBoundingClientRect()),
+      tag,
+      rect,
+      consoleErrors: consoleErrors.length > 0 ? consoleErrors : undefined,
+      naturalWidth,
+      errorBoundary,
     });
   }
 
@@ -112,6 +132,10 @@ export function describeElement(element: Element, view: Window): ElementDetail |
     }
   }
 
+  // Collect computed colors for contrast calculation
+  const computedColor = computed.getPropertyValue('color') || undefined;
+  const computedBackgroundColor = computed.getPropertyValue('background-color') || undefined;
+
   return {
     src,
     tag: element.tagName.toLowerCase(),
@@ -120,6 +144,8 @@ export function describeElement(element: Element, view: Window): ElementDetail |
     classes: classNames(element),
     inlineStyle: collectInlineStyle(element),
     matchedRules: collectMatchedRules(element, documentOf(element, view)),
+    computedColor,
+    computedBackgroundColor,
   };
 }
 

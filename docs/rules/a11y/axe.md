@@ -1,0 +1,78 @@
+# a11y/axe
+
+## Summary
+
+Reports accessibility violations detected by [axe-core](https://github.com/dequelabs/axe-core) on the selected element.
+
+## Category
+
+Accessibility
+
+## Severity
+
+`off` by default (configurable to `warning` or `error`)
+
+## What it detects
+
+axe-core violations on the selected element, including but not limited to:
+
+- **Missing labels**: `<input>`, `<select>`, `<textarea>` without associated `<label>`
+- **Low contrast**: Text below WCAG thresholds (complements `a11y/contrast`)
+- **Missing alt text**: `<img>` without `alt` attribute
+- **Keyboard accessibility**: Elements with `role="button"` but no keyboard handlers
+- **ARIA issues**: Invalid roles, missing required attributes
+- **Focus management**: Missing focus indicators, tab order issues
+- **Landmarks**: Missing `<main>`, `<nav>`, `<header>`, `<footer>`
+
+## Why it matters
+
+axe-core is the industry-standard accessibility engine used by:
+
+- Microsoft Accessibility Insights
+- Google Lighthouse
+- axe DevTools browser extension
+- Major enterprise accessibility programs
+
+Running axe in Snoop catches issues during development, not in audit.
+
+## Fix
+
+Fix each violation per axe-core's guidance. Common fixes:
+
+- Add `<label for="id">` or wrap input in `<label>`
+- Add `alt` to images, use `alt=""` for decorative
+- Add `onKeyDown` for `role="button"` elements
+- Fix ARIA attribute usage
+- Ensure proper heading hierarchy
+
+## Confidence
+
+`INFERRED` — reported by axe-core, but false positives can occur in complex apps.
+
+## Requirements
+
+- Enable in config: `'a11y/axe': 'warning'`
+- Agent lazy-loads axe-core (~1.4 MB) on first detail request
+- Runs on the selected element only (not full page)
+
+## Baseline support
+
+```json
+{
+  "a11y/axe": ["src/Form.tsx:20:missing-label", "src/Button.tsx:5:role-button-no-keyboard"]
+}
+```
+
+## Configuration
+
+```ts
+export default defineConfig({
+  rules: {
+    'a11y/axe': 'warning', // 'off' by default
+  },
+});
+```
+
+## Performance note
+
+axe-core adds ~1.4 MB to the agent bundle (lazy-loaded). The agent only loads it when the dashboard requests element detail with this rule enabled.

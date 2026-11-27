@@ -16,11 +16,29 @@
       "exportName": "default",
       "loc": {
         "start": {
-          "line": 11,
+          "line": 15,
           "col": 16
         },
         "end": {
-          "line": 41,
+          "line": 65,
+          "col": 2
+        }
+      },
+      "props": []
+    },
+    {
+      "id": "cmp:src/components/AxeDemo.tsx#AxeDemo",
+      "kind": "component",
+      "name": "AxeDemo",
+      "file": "src/components/AxeDemo.tsx",
+      "exportName": "AxeDemo",
+      "loc": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 34,
           "col": 2
         }
       },
@@ -127,6 +145,24 @@
       ]
     },
     {
+      "id": "cmp:src/components/ConsoleErrorDemo.tsx#ConsoleErrorDemo",
+      "kind": "component",
+      "name": "ConsoleErrorDemo",
+      "file": "src/components/ConsoleErrorDemo.tsx",
+      "exportName": "ConsoleErrorDemo",
+      "loc": {
+        "start": {
+          "line": 18,
+          "col": 8
+        },
+        "end": {
+          "line": 31,
+          "col": 2
+        }
+      },
+      "props": []
+    },
+    {
       "id": "cmp:src/components/ContrastDemo.tsx#ContrastDemo",
       "kind": "component",
       "name": "ContrastDemo",
@@ -187,6 +223,54 @@
       ]
     },
     {
+      "id": "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo",
+      "kind": "component",
+      "name": "MissingRequiredPropDemo",
+      "file": "src/components/MissingRequiredPropDemo.tsx",
+      "exportName": "MissingRequiredPropDemo",
+      "loc": {
+        "start": {
+          "line": 22,
+          "col": 8
+        },
+        "end": {
+          "line": 35,
+          "col": 2
+        }
+      },
+      "props": []
+    },
+    {
+      "id": "cmp:src/components/MissingRequiredPropDemo.tsx#RequiredPropComponent",
+      "kind": "component",
+      "name": "RequiredPropComponent",
+      "file": "src/components/MissingRequiredPropDemo.tsx",
+      "exportName": "RequiredPropComponent",
+      "loc": {
+        "start": {
+          "line": 7,
+          "col": 8
+        },
+        "end": {
+          "line": 20,
+          "col": 2
+        }
+      },
+      "props": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": false,
+          "defaultValue": "'User'"
+        },
+        {
+          "name": "userId",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
       "id": "cmp:src/components/OverflowDemo.tsx#OverflowDemo",
       "kind": "component",
       "name": "OverflowDemo",
@@ -199,6 +283,24 @@
         },
         "end": {
           "line": 9,
+          "col": 2
+        }
+      },
+      "props": []
+    },
+    {
+      "id": "cmp:src/components/RenderErrorDemo.tsx#RenderErrorDemo",
+      "kind": "component",
+      "name": "RenderErrorDemo",
+      "file": "src/components/RenderErrorDemo.tsx",
+      "exportName": "RenderErrorDemo",
+      "loc": {
+        "start": {
+          "line": 41,
+          "col": 8
+        },
+        "end": {
+          "line": 57,
           "col": 2
         }
       },
@@ -260,6 +362,12 @@
   "edges": [
     {
       "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/AxeDemo.tsx#AxeDemo",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
       "to": "cmp:src/components/Badge.tsx#Badge",
       "relation": "renders",
       "confidence": "EXTRACTED"
@@ -273,6 +381,12 @@
     {
       "from": "cmp:src/App.tsx#App",
       "to": "cmp:src/components/Card.tsx#Card",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/ConsoleErrorDemo.tsx#ConsoleErrorDemo",
       "relation": "renders",
       "confidence": "EXTRACTED"
     },
@@ -296,7 +410,19 @@
     },
     {
       "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
       "to": "cmp:src/components/OverflowDemo.tsx#OverflowDemo",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/RenderErrorDemo.tsx#RenderErrorDemo",
       "relation": "renders",
       "confidence": "EXTRACTED"
     },
@@ -309,6 +435,12 @@
     {
       "from": "cmp:src/App.tsx#App",
       "to": "cmp:src/components/ZeroSizeDemo.tsx#ZeroSizeDemo",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo",
+      "to": "cmp:src/components/MissingRequiredPropDemo.tsx#RequiredPropComponent",
       "relation": "renders",
       "confidence": "EXTRACTED"
     }
