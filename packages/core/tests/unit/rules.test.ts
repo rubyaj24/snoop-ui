@@ -3,7 +3,12 @@ import { ConfigSchema } from '../../src/schema/config.js';
 import { ManifestSchema } from '../../src/schema/manifest.js';
 import { StyleIndexSchema } from '../../src/schema/styles.js';
 import type { MeasuredElement, Rect } from '../../src/runtime/protocol.js';
-import { createRulesEngine, RULE_NAMES, type RuleContext } from '../../src/rules/index.js';
+import {
+  createRulesEngine,
+  RULE_NAMES,
+  type RuleContext,
+  type RuleOverride,
+} from '../../src/rules/index.js';
 
 function rect(left: number, top: number, width = 40, height = 20): Rect {
   return {
@@ -73,13 +78,36 @@ describe('RULE_NAMES', () => {
       'token/undefined-var',
       'layout/proximity',
       'style/redundant-rules',
+      'token/duplicate',
+      'token/overridden',
+      'selector/leak',
+      'prop/missing-required',
+      'render/error',
+      'console/error',
+      'image/failed',
+      'layout/zero-size',
+      'layout/overflow',
+      'a11y/contrast',
+      'a11y/axe',
     ]);
   });
 });
 
 describe('createRulesEngine', () => {
   it('reports token problems with stable fingerprints', () => {
-    const result = createRulesEngine(context());
+    const result = createRulesEngine(context(), {
+      'token/duplicate': 'off',
+      'token/overridden': 'off',
+      'selector/leak': 'off',
+      'prop/missing-required': 'off',
+      'render/error': 'off',
+      'console/error': 'off',
+      'image/failed': 'off',
+      'layout/zero-size': 'off',
+      'layout/overflow': 'off',
+      'a11y/contrast': 'off',
+      'a11y/axe': 'off',
+    });
 
     expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
       'token/hardcoded-match',
@@ -102,7 +130,20 @@ describe('createRulesEngine', () => {
       message: expect.stringContaining('Did you mean --color-ink-2?'),
     });
 
-    const shifted = createRulesEngine(context({ line: 40 }));
+    const overrides: Partial<Record<string, RuleOverride>> = {
+      'token/duplicate': 'off',
+      'token/overridden': 'off',
+      'selector/leak': 'off',
+      'prop/missing-required': 'off',
+      'render/error': 'off',
+      'console/error': 'off',
+      'image/failed': 'off',
+      'layout/zero-size': 'off',
+      'layout/overflow': 'off',
+      'a11y/contrast': 'off',
+      'a11y/axe': 'off',
+    };
+    const shifted = createRulesEngine(context({ line: 40 }), overrides);
     expect(shifted.diagnostics.map((diagnostic) => diagnostic.fingerprint)).toEqual(
       result.diagnostics.map((diagnostic) => diagnostic.fingerprint),
     );
@@ -135,6 +176,17 @@ describe('createRulesEngine', () => {
           rules: {
             'token/hardcoded-match': 'error',
             'token/near-match': 'off',
+            'token/duplicate': 'off',
+            'token/overridden': 'off',
+            'selector/leak': 'off',
+            'prop/missing-required': 'off',
+            'render/error': 'off',
+            'console/error': 'off',
+            'image/failed': 'off',
+            'layout/zero-size': 'off',
+            'layout/overflow': 'off',
+            'a11y/contrast': 'off',
+            'a11y/axe': 'off',
           },
         },
       }),
@@ -187,12 +239,23 @@ describe('createRulesEngine', () => {
       'token/hardcoded-match': false,
       'token/near-match': false,
       'token/undefined-var': false,
+      'token/duplicate': false,
+      'token/overridden': false,
+      'selector/leak': false,
+      'prop/missing-required': false,
+      'render/error': false,
+      'console/error': false,
+      'image/failed': false,
+      'layout/zero-size': false,
+      'layout/overflow': false,
+      'a11y/contrast': false,
+      'a11y/axe': false,
     }).diagnostics;
 
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0]).toMatchObject({
       code: 'style/redundant-rules',
-      severity: 'info',
+      severity: 'warning',
       confidence: 'EXTRACTED',
       file: 'src/button.css',
       message: expect.stringContaining('src/app.css'),
@@ -223,6 +286,17 @@ describe('createRulesEngine', () => {
       'token/near-match': false,
       'token/undefined-var': false,
       'style/redundant-rules': false,
+      'token/duplicate': false,
+      'token/overridden': false,
+      'selector/leak': false,
+      'prop/missing-required': false,
+      'render/error': false,
+      'console/error': false,
+      'image/failed': false,
+      'layout/zero-size': false,
+      'layout/overflow': false,
+      'a11y/contrast': false,
+      'a11y/axe': false,
     }).diagnostics;
 
     expect(near.map((diagnostic) => diagnostic.message)).toEqual([
@@ -275,6 +349,17 @@ describe('layout/proximity corner case', () => {
       'token/near-match': false,
       'token/undefined-var': false,
       'style/redundant-rules': false,
+      'token/duplicate': false,
+      'token/overridden': false,
+      'selector/leak': false,
+      'prop/missing-required': false,
+      'render/error': false,
+      'console/error': false,
+      'image/failed': false,
+      'layout/zero-size': false,
+      'layout/overflow': false,
+      'a11y/contrast': false,
+      'a11y/axe': false,
     }).diagnostics;
 
     expect(diagnostics).toHaveLength(1);

@@ -35,7 +35,26 @@ export const ConfigSchema = z.object({
   baseline: z.string().default('.snoop/baseline.json'),
   basePath: z.string().startsWith('/').default('/ui'),
   appUrl: z.string().default('/'),
-  rules: z.record(z.string(), RuleSettingSchema).default({}),
+  rules: z.record(z.string(), RuleSettingSchema).default({
+    // 0.1 rules
+    'token/hardcoded-match': 'warning',
+    'token/near-match': 'info',
+    'token/undefined-var': 'error',
+    'layout/proximity': 'info',
+    'style/redundant-rules': 'warning',
+    // 0.3 rules (read-only, pulled from v1)
+    'token/duplicate': 'warning',
+    'token/overridden': 'warning',
+    'selector/leak': 'info',
+    'prop/missing-required': 'warning',
+    'render/error': 'error',
+    'console/error': 'error',
+    'image/failed': 'warning',
+    'layout/zero-size': 'warning',
+    'layout/overflow': 'info',
+    'a11y/contrast': 'warning',
+    'a11y/axe': 'off',
+  }),
   editor: z.string().optional(),
 });
 export type SnoopConfig = z.input<typeof ConfigSchema>;
