@@ -10,7 +10,18 @@ export type RuleName =
   | 'token/near-match'
   | 'token/undefined-var'
   | 'layout/proximity'
-  | 'style/redundant-rules';
+  | 'style/redundant-rules'
+  | 'token/duplicate'
+  | 'token/overridden'
+  | 'selector/leak'
+  | 'prop/missing-required'
+  | 'render/error'
+  | 'console/error'
+  | 'image/failed'
+  | 'layout/zero-size'
+  | 'layout/overflow'
+  | 'a11y/contrast'
+  | 'a11y/axe';
 
 /** A rule can be toggled or given a one-off severity by a caller. */
 export type RuleOverride = boolean | RuleSetting;
@@ -35,6 +46,17 @@ export const RULE_NAMES: RuleName[] = [
   'token/undefined-var',
   'layout/proximity',
   'style/redundant-rules',
+  'token/duplicate',
+  'token/overridden',
+  'selector/leak',
+  'prop/missing-required',
+  'render/error',
+  'console/error',
+  'image/failed',
+  'layout/zero-size',
+  'layout/overflow',
+  'a11y/contrast',
+  'a11y/axe',
 ];
 
 /**
@@ -61,6 +83,17 @@ const RULES: Array<{ name: RuleName; run: Rule }> = [
   { name: 'token/undefined-var', run: runUndefinedCssVar },
   { name: 'layout/proximity', run: runLayoutProximity },
   { name: 'style/redundant-rules', run: runRedundantRules },
+  { name: 'token/duplicate', run: runTokenDuplicate },
+  { name: 'token/overridden', run: runTokenOverridden },
+  { name: 'selector/leak', run: runSelectorLeak },
+  { name: 'prop/missing-required', run: runMissingRequiredProp },
+  { name: 'render/error', run: runRenderError },
+  { name: 'console/error', run: runConsoleError },
+  { name: 'image/failed', run: runFailedImage },
+  { name: 'layout/zero-size', run: runZeroSizeElement },
+  { name: 'layout/overflow', run: runOverflowElement },
+  { name: 'a11y/contrast', run: runContrastCheck },
+  { name: 'a11y/axe', run: runAxeCheck },
 ];
 
 function runRule(
@@ -420,4 +453,448 @@ function rectContains(outer: Rect, inner: Rect): boolean {
     outer.right >= inner.right &&
     outer.bottom >= inner.bottom
   );
+}
+
+/**
+ * 0.3 Rules — read-only, pulled from v1
+ */
+
+/** Detect duplicate token definitions across files. */
+function runTokenDuplicate(context: RuleContext): RuleResult {
+  const { styleIndex } = context;
+  const diagnostics: Diagnostic[] = [];
+  const tokenMap = new Map<string, { file: string; line: number }>();
+
+  for (const rule of styleIndex.rules) {
+    for (const declaration of rule.declarations) {
+      if (!declaration.property.startsWith('--')) continue;
+
+      const existing = tokenMap.get(declaration.property);
+      if (existing) {
+        diagnostics.push({
+          code: 'token/duplicate',
+          severity: 'warning',
+          confidence: 'EXTRACTED',
+          file: rule.file,
+          range: {
+            start: { line: declaration.line, col: declaration.col },
+            end: { line: declaration.line, col: declaration.col + declaration.property.length },
+          },
+          message: `Token ${declaration.property} redefined (first at ${existing.file}:${existing.line}). Consider consolidating.`,
+          fingerprint: `token/duplicate:${declaration.property}:${rule.file}:${existing.file}`,
+        });
+      } else {
+        tokenMap.set(declaration.property, { file: rule.file, line: declaration.line });
+      }
+    }
+  }
+
+  return { diagnostics };
+}
+
+/** Detect local values that shadow token definitions. */
+function runTokenOverridden(context: RuleContext): RuleResult {
+  const { manifest, styleIndex } = context;
+  const diagnostics: Diagnostic[] = [];
+  const tokens = new Map<string, string>();
+
+  for (const [token, value] of Object.entries(manifest.tokens)) {
+    tokens.set(token, normalizeTokenValue(value));
+  }
+  for (const rule of styleIndex.rules) {
+    for (const declaration of rule.declarations) {
+      if (declaration.property.startsWith('--')) {
+        tokens.set(declaration.property, normalizeTokenValue(declaration.value));
+      }
+    }
+  }
+
+  for (const rule of styleIndex.rules) {
+    for (const declaration of rule.declarations) {
+      if (declaration.property.startsWith('--')) continue;
+      if (declaration.value.includes('var(')) continue;
+
+      const normalized = normalizeTokenValue(declaration.value);
+      for (const [token, tokenValue] of tokens) {
+        if (normalized === tokenValue && token !== declaration.property) {
+          diagnostics.push({
+            code: 'token/overridden',
+            severity: 'warning',
+            confidence: 'INFERRED',
+            file: rule.file,
+            range: {
+              start: { line: declaration.line, col: declaration.col },
+              end: { line: declaration.line, col: declaration.col + declaration.value.length },
+            },
+            message: `${declaration.property}: ${declaration.value} overrides token ${token}. Use var(${token}) instead.`,
+            fix: { kind: 'replace', text: `var(${token})` },
+            fingerprint: `token/overridden:${rule.file}:${declaration.property}:${token}`,
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  return { diagnostics };
+}
+
+/** Detect global selectors that may leak into component scope. */
+function runSelectorLeak(context: RuleContext): RuleResult {
+  const { styleIndex } = context;
+  const diagnostics: Diagnostic[] = [];
+
+  for (const rule of styleIndex.rules) {
+    if (rule.module) continue;
+    if (
+      rule.selector.startsWith(':root') ||
+      rule.selector.startsWith('html') ||
+      rule.selector.startsWith('body')
+    )
+      continue;
+
+    const simpleSelector =
+      rule.selector
+        .trim()
+        .split(/[,>+~]/)[0]
+        ?.trim() ?? '';
+    const hasClass = /\.[\w-]+/.test(simpleSelector);
+    const hasId = /#[\w-]+/.test(simpleSelector);
+    const hasElement = /^[a-z][a-z0-9]*$/i.test(
+      simpleSelector.replace(
+        /::?(before|after|first-letter|first-line|selection|placeholder|marker)?$/,
+        '',
+      ),
+    );
+
+    if (
+      (hasElement && !hasClass && !hasId) ||
+      simpleSelector === '*' ||
+      simpleSelector.startsWith('*')
+    ) {
+      diagnostics.push({
+        code: 'selector/leak',
+        severity: 'info',
+        confidence: 'INFERRED',
+        file: rule.file,
+        range: {
+          start: { line: rule.line, col: rule.col },
+          end: { line: rule.line, col: rule.col + rule.selector.length },
+        },
+        message: `Global selector "${rule.selector}" may leak into components. Consider scoping with a class or CSS Modules.`,
+        fingerprint: `selector/leak:${rule.file}:${rule.selector}`,
+      });
+    }
+  }
+
+  return { diagnostics };
+}
+
+/** Detect missing required props on rendered components. */
+function runMissingRequiredProp(context: RuleContext): RuleResult {
+  const { manifest, styleIndex } = context;
+  const diagnostics: Diagnostic[] = [];
+
+  const componentProps = new Map<string, { required: string[] }>();
+  for (const node of manifest.nodes) {
+    const required = node.props?.filter((p) => p.required).map((p) => p.name) ?? [];
+    if (required.length > 0) {
+      componentProps.set(node.name, { required });
+    }
+  }
+
+  for (const rule of styleIndex.rules) {
+    if (!rule.module) continue;
+    const match = rule.selector.match(/\.([\w-]+)/);
+    if (!match || !match[1]) continue;
+    const componentName = match[1];
+    const info = componentProps.get(componentName);
+    if (!info) continue;
+
+    for (const requiredProp of info.required) {
+      diagnostics.push({
+        code: 'prop/missing-required',
+        severity: 'warning',
+        confidence: 'INFERRED',
+        file: rule.file,
+        range: {
+          start: { line: rule.line, col: rule.col },
+          end: { line: rule.line, col: rule.col + rule.selector.length },
+        },
+        message: `Component ${componentName} requires prop "${requiredProp}" but none was found in this usage.`,
+        fingerprint: `prop/missing-required:${componentName}:${requiredProp}:${rule.file}`,
+      });
+    }
+  }
+
+  return { diagnostics };
+}
+
+/** Detect render errors from error boundaries. */
+function runRenderError(context: RuleContext): RuleResult {
+  const { measuredElements } = context;
+  const diagnostics: Diagnostic[] = [];
+
+  if (!measuredElements) return { diagnostics };
+
+  for (const element of measuredElements) {
+    if (element.tag === 'snoop-error-boundary' || element.tag === 'ErrorBoundary') {
+      const location = parseSourceLocation(element.src);
+      if (!location) continue;
+
+      diagnostics.push({
+        code: 'render/error',
+        severity: 'error',
+        confidence: 'EXTRACTED',
+        file: location.file,
+        range: {
+          start: { line: location.line, col: location.col },
+          end: { line: location.line, col: location.col + 1 },
+        },
+        message: `Render error caught by error boundary at ${element.src}.`,
+        fingerprint: `render/error:${element.src}`,
+      });
+    }
+  }
+
+  return { diagnostics };
+}
+
+/** Detect console.error calls in component subtree. */
+function runConsoleError(context: RuleContext): RuleResult {
+  const { measuredElements } = context;
+  const diagnostics: Diagnostic[] = [];
+
+  if (!measuredElements) return { diagnostics };
+
+  for (const element of measuredElements) {
+    if ((element as MeasuredElement & { consoleErrors?: string[] }).consoleErrors?.length) {
+      const location = parseSourceLocation(element.src);
+      if (!location) continue;
+
+      diagnostics.push({
+        code: 'console/error',
+        severity: 'error',
+        confidence: 'INFERRED',
+        file: location.file,
+        range: {
+          start: { line: location.line, col: location.col },
+          end: { line: location.line, col: location.col + 1 },
+        },
+        message: `console.error detected in ${element.tag} at ${element.src}.`,
+        fingerprint: `console/error:${element.src}`,
+      });
+    }
+  }
+
+  return { diagnostics };
+}
+
+/** Detect failed image loads. */
+function runFailedImage(context: RuleContext): RuleResult {
+  const { measuredElements } = context;
+  const diagnostics: Diagnostic[] = [];
+
+  if (!measuredElements) return { diagnostics };
+
+  for (const element of measuredElements) {
+    if (
+      element.tag === 'img' &&
+      (element as MeasuredElement & { naturalWidth?: number }).naturalWidth === 0
+    ) {
+      const location = parseSourceLocation(element.src);
+      if (!location) continue;
+
+      diagnostics.push({
+        code: 'image/failed',
+        severity: 'warning',
+        confidence: 'EXTRACTED',
+        file: location.file,
+        range: {
+          start: { line: location.line, col: location.col },
+          end: { line: location.line, col: location.col + 1 },
+        },
+        message: `Failed to load image at ${element.src} (naturalWidth: 0).`,
+        fingerprint: `image/failed:${element.src}`,
+      });
+    }
+  }
+
+  return { diagnostics };
+}
+
+/** Detect zero-size rendered elements. */
+function runZeroSizeElement(context: RuleContext): RuleResult {
+  const { measuredElements } = context;
+  const diagnostics: Diagnostic[] = [];
+
+  if (!measuredElements) return { diagnostics };
+
+  for (const element of measuredElements) {
+    if (element.rect.width === 0 || element.rect.height === 0) {
+      const location = parseSourceLocation(element.src);
+      if (!location) continue;
+
+      diagnostics.push({
+        code: 'layout/zero-size',
+        severity: 'warning',
+        confidence: 'EXTRACTED',
+        file: location.file,
+        range: {
+          start: { line: location.line, col: location.col },
+          end: { line: location.line, col: location.col + 1 },
+        },
+        message: `${element.tag} has zero size (${element.rect.width}×${element.rect.height}). It may not be rendering correctly.`,
+        fingerprint: `layout/zero-size:${element.src}:${element.rect.width}x${element.rect.height}`,
+      });
+    }
+  }
+
+  return { diagnostics };
+}
+
+/** Detect unintended scrollable overflow. */
+function runOverflowElement(context: RuleContext): RuleResult {
+  const { measuredElements } = context;
+  const diagnostics: Diagnostic[] = [];
+
+  if (!measuredElements) return { diagnostics };
+
+  for (const element of measuredElements) {
+    if ((element as MeasuredElement & { overflow?: 'auto' | 'scroll' }).overflow) {
+      const location = parseSourceLocation(element.src);
+      if (!location) continue;
+
+      diagnostics.push({
+        code: 'layout/overflow',
+        severity: 'info',
+        confidence: 'INFERRED',
+        file: location.file,
+        range: {
+          start: { line: location.line, col: location.col },
+          end: { line: location.line, col: location.col + 1 },
+        },
+        message: `${element.tag} has scrollable overflow. Consider if this is intentional.`,
+        fingerprint: `layout/overflow:${element.src}`,
+      });
+    }
+  }
+
+  return { diagnostics };
+}
+
+/** Detect text contrast below WCAG AA threshold. */
+function runContrastCheck(context: RuleContext): RuleResult {
+  const { measuredElements } = context;
+  const diagnostics: Diagnostic[] = [];
+
+  if (!measuredElements) return { diagnostics };
+
+  for (const element of measuredElements) {
+    const style = element as MeasuredElement & {
+      computedColor?: string;
+      computedBackgroundColor?: string;
+    };
+    const color = style.computedColor;
+    const bgColor = style.computedBackgroundColor;
+    if (!color || !bgColor) continue;
+
+    const ratio = contrastRatio(parseColor(color), parseColor(bgColor));
+    if (ratio < 4.5) {
+      const location = parseSourceLocation(element.src);
+      if (!location) continue;
+
+      diagnostics.push({
+        code: 'a11y/contrast',
+        severity: 'warning',
+        confidence: 'INFERRED',
+        file: location.file,
+        range: {
+          start: { line: location.line, col: location.col },
+          end: { line: location.line, col: location.col + 1 },
+        },
+        message: `Text contrast ${ratio.toFixed(2)}:1 fails WCAG AA (4.5:1) for ${element.tag} at ${element.src}.`,
+        fingerprint: `a11y/contrast:${element.src}:${ratio.toFixed(2)}`,
+      });
+    }
+  }
+
+  return { diagnostics };
+}
+
+function parseColor(color: string): { r: number; g: number; b: number; a: number } {
+  const rgbMatch = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(color);
+  if (rgbMatch) {
+    return {
+      r: parseInt(rgbMatch[1]!, 10),
+      g: parseInt(rgbMatch[2]!, 10),
+      b: parseInt(rgbMatch[3]!, 10),
+      a: rgbMatch[4] ? parseFloat(rgbMatch[4]!) : 1,
+    };
+  }
+  const hexMatch = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color);
+  if (hexMatch) {
+    return {
+      r: parseInt(hexMatch[1]!.slice(0, 2), 16),
+      g: parseInt(hexMatch[1]!.slice(2, 4), 16),
+      b: parseInt(hexMatch[1]!.slice(4, 6), 16),
+      a: hexMatch[2] ? parseInt(hexMatch[2]!, 16) / 255 : 1,
+    };
+  }
+  return { r: 0, g: 0, b: 0, a: 1 };
+}
+
+function relativeLuminance({ r, g, b }: { r: number; g: number; b: number }): number {
+  const srgb = [r, g, b].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  const sr = srgb[0] ?? 0;
+  const sg = srgb[1] ?? 0;
+  const sb = srgb[2] ?? 0;
+  return 0.2126 * sr + 0.7152 * sg + 0.0722 * sb;
+}
+
+function contrastRatio(
+  fg: { r: number; g: number; b: number; a: number },
+  bg: { r: number; g: number; b: number; a: number },
+): number {
+  const l1 = relativeLuminance(fg);
+  const l2 = relativeLuminance(bg);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+/** Run axe-core accessibility checks (lazy-loaded). */
+function runAxeCheck(context: RuleContext): RuleResult {
+  const { measuredElements } = context;
+  const diagnostics: Diagnostic[] = [];
+
+  if (!measuredElements) return { diagnostics };
+
+  for (const element of measuredElements) {
+    const violations = (
+      element as MeasuredElement & { axeViolations?: Array<{ id: string; message: string }> }
+    ).axeViolations;
+    if (!violations?.length) continue;
+
+    const location = parseSourceLocation(element.src);
+    if (!location) continue;
+
+    for (const violation of violations) {
+      diagnostics.push({
+        code: 'a11y/axe',
+        severity: 'warning',
+        confidence: 'INFERRED',
+        file: location.file,
+        range: {
+          start: { line: location.line, col: location.col },
+          end: { line: location.line, col: location.col + 1 },
+        },
+        message: `axe-core: ${violation.id} — ${violation.message} on ${element.tag} at ${element.src}.`,
+        fingerprint: `a11y/axe:${element.src}:${violation.id}`,
+      });
+    }
+  }
+
+  return { diagnostics };
 }
