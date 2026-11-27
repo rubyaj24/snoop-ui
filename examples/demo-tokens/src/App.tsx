@@ -11,6 +11,10 @@ import { ZeroSizeDemo } from './components/ZeroSizeDemo';
 import { OverflowDemo } from './components/OverflowDemo';
 import { ContrastDemo } from './components/ContrastDemo';
 import { FailedImageDemo } from './components/FailedImageDemo';
+import { MissingRequiredPropDemo } from './components/MissingRequiredPropDemo';
+import { RenderErrorDemo } from './components/RenderErrorDemo';
+import { ConsoleErrorDemo } from './components/ConsoleErrorDemo';
+import { AxeDemo } from './components/AxeDemo';
 
 export default function App() {
   return (
@@ -62,6 +66,44 @@ export default function App() {
       >
         <ContrastDemo />
         <FailedImageDemo />
+      </Card>
+
+      <TokenDuplicateDemo />
+
+      <Card
+        eyebrow="0.3 Layout Rules"
+        title="Zero-size & Overflow"
+        actions={<Button variant="ghost">Inspect</Button>}
+      >
+        <ZeroSizeDemo />
+        <OverflowDemo />
+      </Card>
+
+      <Card
+        eyebrow="0.3 Accessibility"
+        title="Contrast & Failed Image"
+        actions={<Button variant="ghost">Inspect</Button>}
+      >
+        <ContrastDemo />
+        <FailedImageDemo />
+      </Card>
+
+      <Card
+        eyebrow="0.3 Component Rules"
+        title="Missing Required Prop & Render Error"
+        actions={<Button variant="ghost">Inspect</Button>}
+      >
+        <MissingRequiredPropDemo />
+        <RenderErrorDemo />
+      </Card>
+
+      <Card
+        eyebrow="0.3 Runtime Rules"
+        title="Console Error & Accessibility (axe)"
+        actions={<Button variant="ghost">Inspect</Button>}
+      >
+        <ConsoleErrorDemo />
+        <AxeDemo />
       </Card>
 
     </Layout>

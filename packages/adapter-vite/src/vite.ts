@@ -9,6 +9,50 @@ import { createSnoopWebSocket } from '@snoopui/core/server/ws.js';
 import { shouldTagFile, tagSource } from '@snoopui/core/runtime/tagging.js';
 import { toPosixPath } from '@snoopui/core/utils/paths.js';
 
+const AXE_CORE_URL = '/__snoop/axe-core.js';
+
+/**
+ * Vite plugin to serve the axe-core module at a known URL.
+ * The agent fetches it as text and evaluates it to avoid virtual module
+ * resolution issues with dynamic imports.
+ */
+function createAxeCorePlugin(): Plugin {
+  let axeCoreCode: string | null = null;
+
+  return {
+    name: 'snoop:axe-core',
+    enforce: 'pre',
+    async buildStart() {
+      // Pre-load axe-core so we can serve it in dev
+      try {
+        const axeModule = await import('axe-core');
+        const axe = axeModule.default ?? axeModule;
+        // Serialize as a self-executing module that can be evaluated
+        axeCoreCode = `export default ${JSON.stringify(axe, (key, value) =>
+          typeof value === 'function' ? value.toString() : value,
+        )};`;
+      } catch {
+        axeCoreCode = null;
+      }
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url === AXE_CORE_URL) {
+          if (axeCoreCode) {
+            res.setHeader('Content-Type', 'application/javascript');
+            res.end(axeCoreCode);
+          } else {
+            res.statusCode = 404;
+            res.end('axe-core not available');
+          }
+          return;
+        }
+        next();
+      });
+    },
+  };
+}
+
 export interface SnoopPluginOptions {
   /**
    * Where the dashboard is served. Defaults to the config value (`/ui`).
@@ -50,165 +94,170 @@ export function resolveServerHost(server: ViteDevServer): string {
   return `${formatted}:${server.config.server.port ?? 5173}`;
 }
 
-export function snoop(options: SnoopPluginOptions = {}): Plugin {
+export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
   let dispose: (() => void) | undefined;
   let root = process.cwd();
 
-  return {
-    name: 'snoop-ui',
-    apply: 'serve',
-    // The tagging transform has to see the original JSX, before the React
-    // plugin compiles it away.
-    enforce: 'pre',
+  const axeCorePlugin = createAxeCorePlugin();
 
-    configResolved(config) {
-      root = config.root;
-    },
+  return [
+    axeCorePlugin,
+    {
+      name: 'snoop-ui',
+      apply: 'serve',
+      // The tagging transform has to see the original JSX, before the React
+      // plugin compiles it away.
+      enforce: 'pre',
 
-    resolveId(id) {
-      if (id === VIRTUAL_AGENT_ID || id === RESOLVED_AGENT_ID) {
-        return RESOLVED_AGENT_ID;
-      }
-
-      return undefined;
-    },
-
-    load(id) {
-      if (id === RESOLVED_AGENT_ID) {
-        return loadAgentModule();
-      }
-
-      return undefined;
-    },
-
-    transform: {
-      order: 'pre',
-      handler(code, id) {
-        return transformSource(code, id, root);
+      configResolved(config) {
+        root = config.root;
       },
-    },
 
-    // The agent script has to be injected before Vite's own HTML transform
-    // runs. Only then does Vite rewrite the inline module into a proxied
-    // module request, which is what makes `virtual:snoop-agent` resolve.
-    transformIndexHtml: {
-      order: 'pre',
-      handler() {
-        if (options.runtime === false) {
-          return [];
+      resolveId(id) {
+        if (id === VIRTUAL_AGENT_ID || id === RESOLVED_AGENT_ID) {
+          return RESOLVED_AGENT_ID;
         }
 
-        return [
-          {
-            tag: 'script',
-            attrs: { type: 'module' },
-            children: `import '${VIRTUAL_AGENT_ID}';`,
-            injectTo: 'body' as const,
-          },
-        ];
+        return undefined;
       },
-    },
 
-    async configureServer(server) {
-      const cwd = server.config.root;
-      const config = await loadConfig({ cwd });
-      const basePath = normalizeBasePath(options.basePath ?? config.basePath);
-      const appUrl = options.appUrl ?? config.appUrl;
-      const clientDir = options.clientDir ?? findClientDir();
+      load(id) {
+        if (id === RESOLVED_AGENT_ID) {
+          return loadAgentModule();
+        }
 
-      const service = createScanService({
-        cwd,
-        include: config.include,
-        exclude: config.exclude,
-        tokens: config.tokens,
-        ...(options.cache !== undefined ? { cache: options.cache } : {}),
-        resolveCssModules: (files) => resolveCssModules(server, files),
-        onError(error) {
-          server.config.logger.error(
-            `[snoop] scan failed: ${error instanceof Error ? error.message : String(error)}`,
-          );
+        return undefined;
+      },
+
+      transform: {
+        order: 'pre',
+        handler(code, id) {
+          return transformSource(code, id, root);
         },
-      });
+      },
 
-      const bridge = createSnoopWebSocket({ service });
+      // The agent script has to be injected before Vite's own HTML transform
+      // runs. Only then does Vite rewrite the inline module into a proxied
+      // module request, which is what makes `virtual:snoop-agent` resolve.
+      transformIndexHtml: {
+        order: 'pre',
+        handler() {
+          if (options.runtime === false) {
+            return [];
+          }
 
-      server.middlewares.use(
-        createSnoopMiddleware({
-          service,
-          clientDir,
-          basePath,
-          appUrl,
-          ...(config.editor ? { editor: config.editor } : {}),
-          agents: bridge,
-          serverHost: resolveServerHost(server),
-        }),
-      );
+          return [
+            {
+              tag: 'script',
+              attrs: { type: 'module' },
+              children: `import '${VIRTUAL_AGENT_ID}';`,
+              injectTo: 'body' as const,
+            },
+          ];
+        },
+      },
 
-      const onUpgrade = (
-        req: Parameters<typeof bridge.handleUpgrade>[0],
-        socket: Parameters<typeof bridge.handleUpgrade>[1],
-        head: Buffer,
-      ) => {
-        bridge.handleUpgrade(req, socket, head);
-      };
+      async configureServer(server) {
+        const cwd = server.config.root;
+        const config = await loadConfig({ cwd });
+        const basePath = normalizeBasePath(options.basePath ?? config.basePath);
+        const appUrl = options.appUrl ?? config.appUrl;
+        const clientDir = options.clientDir ?? findClientDir();
 
-      server.httpServer?.on('upgrade', onUpgrade);
+        const service = createScanService({
+          cwd,
+          include: config.include,
+          exclude: config.exclude,
+          tokens: config.tokens,
+          ...(options.cache !== undefined ? { cache: options.cache } : {}),
+          resolveCssModules: (files) => resolveCssModules(server, files),
+          onError(error) {
+            server.config.logger.error(
+              `[snoop] scan failed: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          },
+        });
 
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const scheduleRefresh = () => {
-        if (timer) {
-          clearTimeout(timer);
-        }
+        const bridge = createSnoopWebSocket({ service });
 
-        timer = setTimeout(() => {
-          timer = undefined;
+        server.middlewares.use(
+          createSnoopMiddleware({
+            service,
+            clientDir,
+            basePath,
+            appUrl,
+            ...(config.editor ? { editor: config.editor } : {}),
+            agents: bridge,
+            serverHost: resolveServerHost(server),
+          }),
+        );
+
+        const onUpgrade = (
+          req: Parameters<typeof bridge.handleUpgrade>[0],
+          socket: Parameters<typeof bridge.handleUpgrade>[1],
+          head: Buffer,
+        ) => {
+          bridge.handleUpgrade(req, socket, head);
+        };
+
+        server.httpServer?.on('upgrade', onUpgrade);
+
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const scheduleRefresh = () => {
+          if (timer) {
+            clearTimeout(timer);
+          }
+
+          timer = setTimeout(() => {
+            timer = undefined;
+            void service.refresh();
+          }, 120);
+        };
+
+        const onFileChange = (_event: string, file: string) => {
+          if (shouldRefresh(file, cwd)) {
+            scheduleRefresh();
+          }
+        };
+
+        server.watcher.on('all', onFileChange);
+
+        dispose = () => {
+          if (timer) {
+            clearTimeout(timer);
+            timer = undefined;
+          }
+
+          server.watcher.off('all', onFileChange);
+          server.httpServer?.off('upgrade', onUpgrade);
+          bridge.close();
+          service.dispose();
+        };
+
+        server.httpServer?.once('close', () => {
+          dispose?.();
+          dispose = undefined;
+        });
+
+        warnIfExposed(server);
+
+        // `transformRequest` (used for CSS Modules) needs the plugin container to
+        // be fully ready. Defer the first scan until the server is listening.
+        if (server.httpServer?.listening) {
           void service.refresh();
-        }, 120);
-      };
-
-      const onFileChange = (_event: string, file: string) => {
-        if (shouldRefresh(file, cwd)) {
-          scheduleRefresh();
+        } else if (server.httpServer) {
+          server.httpServer.once('listening', () => void service.refresh());
+        } else {
+          void service.refresh();
         }
-      };
+      },
 
-      server.watcher.on('all', onFileChange);
-
-      dispose = () => {
-        if (timer) {
-          clearTimeout(timer);
-          timer = undefined;
-        }
-
-        server.watcher.off('all', onFileChange);
-        server.httpServer?.off('upgrade', onUpgrade);
-        bridge.close();
-        service.dispose();
-      };
-
-      server.httpServer?.once('close', () => {
+      closeBundle() {
         dispose?.();
         dispose = undefined;
-      });
-
-      warnIfExposed(server);
-
-      // `transformRequest` (used for CSS Modules) needs the plugin container to
-      // be fully ready. Defer the first scan until the server is listening.
-      if (server.httpServer?.listening) {
-        void service.refresh();
-      } else if (server.httpServer) {
-        server.httpServer.once('listening', () => void service.refresh());
-      } else {
-        void service.refresh();
-      }
+      },
     },
-
-    closeBundle() {
-      dispose?.();
-      dispose = undefined;
-    },
-  };
+  ];
 }
 
 function transformSource(code: string, id: string, root: string) {

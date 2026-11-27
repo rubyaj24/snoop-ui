@@ -55,7 +55,16 @@ will add new fingerprints to the file.
 | `token/undefined-var`   | A `var(--name)` references an unknown variable      | error    | INFERRED   |
 | `layout/proximity`      | Two measured elements sit closer than the gap limit | info     | INFERRED   |
 | `style/redundant-rules` | Two CSS rules declare the same styles               | info     | EXTRACTED  |
+| `token/duplicate`       | Same token defined in multiple files                | warning  | EXTRACTED  |
+| `token/overridden`      | Local value shadows a design token                  | warning  | INFERRED   |
+| `selector/leak`         | Global CSS selector may leak into components        | info     | INFERRED   |
+| `prop/missing-required` | Component rendered without required prop            | warning  | INFERRED   |
+| `render/error`          | Error boundary caught a render error                | error    | EXTRACTED  |
+| `console/error`         | `console.error` in component subtree                | error    | INFERRED   |
+| `image/failed`          | `<img>` failed to load                              | warning  | EXTRACTED  |
+| `layout/zero-size`      | Rendered element has 0×0 rect                       | warning  | EXTRACTED  |
+| `layout/overflow`       | Unintended scrollable overflow                      | info     | INFERRED   |
+| `a11y/contrast`         | Text contrast below WCAG AA (4.5:1)                 | warning  | INFERRED   |
+| `a11y/axe`              | axe-core accessibility violations                   | off      | INFERRED   |
 
-See [layout/proximity](layout/proximity.md) and
-[style/redundant-rules](style/redundant-rules.md) for the added rules, or the
-token rule pages for the original three.
+See individual rule pages for details.

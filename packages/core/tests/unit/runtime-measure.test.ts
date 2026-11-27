@@ -46,6 +46,10 @@ class FakeElement {
     return this.matchSelectors.has(selector);
   }
 
+  querySelectorAll(_selector: string): FakeElement[] {
+    return [];
+  }
+
   getBoundingClientRect(): FakeRect {
     return this.rect;
   }
@@ -144,6 +148,9 @@ describe('collectMeasuredElements', () => {
           right: 110,
           bottom: 70,
         },
+        consoleErrors: undefined,
+        naturalWidth: undefined,
+        errorBoundary: false,
       },
     ]);
   });

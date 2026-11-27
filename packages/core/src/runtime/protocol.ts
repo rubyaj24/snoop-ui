@@ -28,6 +28,12 @@ export interface MeasuredElement {
   src: string;
   tag: string;
   rect: Rect;
+  /** console.error calls captured in this component's subtree. */
+  consoleErrors?: string[];
+  /** For <img> elements: naturalWidth (0 means failed load). */
+  naturalWidth?: number;
+  /** True if this element is an error boundary that caught an error. */
+  errorBoundary?: boolean;
 }
 
 export interface MatchedDeclaration {
@@ -59,6 +65,12 @@ export interface ElementDetail {
   inlineStyle: Record<string, string>;
   /** Stylesheet rules that match the element, in document order. */
   matchedRules: MatchedRule[];
+  /** Computed text color for contrast calculation. */
+  computedColor?: string;
+  /** Computed background color for contrast calculation. */
+  computedBackgroundColor?: string;
+  /** axe-core violations found on this element. */
+  axeViolations?: Array<{ id: string; message: string; impact: string }>;
 }
 
 /** Messages sent by the runtime agent to the dashboard. */
@@ -159,7 +171,20 @@ function isElementDetail(value: unknown): value is ElementDetail {
     isStringRecord(value.style) &&
     isArray(value.classes, isNonEmptyString) &&
     isStringRecord(value.inlineStyle) &&
-    isArray(value.matchedRules, isMatchedRule)
+    isArray(value.matchedRules, isMatchedRule) &&
+    (value.computedColor === undefined || typeof value.computedColor === 'string') &&
+    (value.computedBackgroundColor === undefined ||
+      typeof value.computedBackgroundColor === 'string') &&
+    (value.axeViolations === undefined || isArray(value.axeViolations, isAxeViolation))
+  );
+}
+
+function isAxeViolation(value: unknown): value is { id: string; message: string; impact: string } {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.message) &&
+    isNonEmptyString(value.impact)
   );
 }
 
@@ -182,7 +207,10 @@ function isMeasuredElement(value: unknown): value is MeasuredElement {
     isRecord(value) &&
     isNonEmptyString(value.src) &&
     isNonEmptyString(value.tag) &&
-    isRect(value.rect)
+    isRect(value.rect) &&
+    (value.consoleErrors === undefined || isArray(value.consoleErrors, isNonEmptyString)) &&
+    (value.naturalWidth === undefined || typeof value.naturalWidth === 'number') &&
+    (value.errorBoundary === undefined || typeof value.errorBoundary === 'boolean')
   );
 }
 
