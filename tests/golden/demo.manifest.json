@@ -1,8 +1,8 @@
 {
   "version": 1,
   "tokens": {
-    "--color-accent": "#2f6feb",
-    "--color-canvas": "#f8f7f4",
+    "--color-accent": "#1e5fd8",
+    "--color-canvas": "#f0eef5",
     "--color-ink": "#1f2933",
     "--color-muted": "#667085",
     "--color-surface": "#ffffff"
@@ -16,11 +16,11 @@
       "exportName": "default",
       "loc": {
         "start": {
-          "line": 7,
+          "line": 11,
           "col": 16
         },
         "end": {
-          "line": 26,
+          "line": 41,
           "col": 2
         }
       },
@@ -127,6 +127,42 @@
       ]
     },
     {
+      "id": "cmp:src/components/ContrastDemo.tsx#ContrastDemo",
+      "kind": "component",
+      "name": "ContrastDemo",
+      "file": "src/components/ContrastDemo.tsx",
+      "exportName": "ContrastDemo",
+      "loc": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 17,
+          "col": 2
+        }
+      },
+      "props": []
+    },
+    {
+      "id": "cmp:src/components/FailedImageDemo.tsx#FailedImageDemo",
+      "kind": "component",
+      "name": "FailedImageDemo",
+      "file": "src/components/FailedImageDemo.tsx",
+      "exportName": "FailedImageDemo",
+      "loc": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 11,
+          "col": 2
+        }
+      },
+      "props": []
+    },
+    {
       "id": "cmp:src/components/Layout.tsx#Layout",
       "kind": "component",
       "name": "Layout",
@@ -149,6 +185,24 @@
           "required": true
         }
       ]
+    },
+    {
+      "id": "cmp:src/components/OverflowDemo.tsx#OverflowDemo",
+      "kind": "component",
+      "name": "OverflowDemo",
+      "file": "src/components/OverflowDemo.tsx",
+      "exportName": "OverflowDemo",
+      "loc": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 9,
+          "col": 2
+        }
+      },
+      "props": []
     },
     {
       "id": "cmp:src/components/Stat.tsx#Stat",
@@ -183,6 +237,24 @@
           "required": true
         }
       ]
+    },
+    {
+      "id": "cmp:src/components/ZeroSizeDemo.tsx#ZeroSizeDemo",
+      "kind": "component",
+      "name": "ZeroSizeDemo",
+      "file": "src/components/ZeroSizeDemo.tsx",
+      "exportName": "ZeroSizeDemo",
+      "loc": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 9,
+          "col": 2
+        }
+      },
+      "props": []
     }
   ],
   "edges": [
@@ -206,13 +278,37 @@
     },
     {
       "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/ContrastDemo.tsx#ContrastDemo",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/FailedImageDemo.tsx#FailedImageDemo",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
       "to": "cmp:src/components/Layout.tsx#Layout",
       "relation": "renders",
       "confidence": "EXTRACTED"
     },
     {
       "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/OverflowDemo.tsx#OverflowDemo",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
       "to": "cmp:src/components/Stat.tsx#Stat",
+      "relation": "renders",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "from": "cmp:src/App.tsx#App",
+      "to": "cmp:src/components/ZeroSizeDemo.tsx#ZeroSizeDemo",
       "relation": "renders",
       "confidence": "EXTRACTED"
     }

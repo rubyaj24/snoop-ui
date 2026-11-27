@@ -1,12 +1,8 @@
-import styles from '../tokens.module.css';
+import styles from '../styles.css';
 
 export function OverflowDemo() {
   return (
-    <div>
-      <p>
-        This container has <code>overflow: auto</code> with content larger than
-        the container — unintended scrollable overflow:
-      </p>
+    <div style={{ marginTop: 'var(--space-4)' }}>
       <div
         style={{
           width: '200px',
@@ -20,10 +16,6 @@ export function OverflowDemo() {
           Wide/tall content forces scrollbars
         </div>
       </div>
-      <p className={styles['demo-hardcoded']}>
-        Snoop reports <strong>layout/overflow</strong> for elements with
-        scrollable overflow that may not be intentional.
-      </p>
     </div>
   );
 }

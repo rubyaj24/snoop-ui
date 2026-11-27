@@ -5,6 +5,12 @@
  * Pixel values are unique across tokens on purpose, so a hardcoded value can
  * only match one token.
  */
+
+:root {
+  /* DUPLICATE: --color-accent redefined below — triggers token/duplicate */
+  /* DUPLICATE: --space-4 redefined below — triggers token/duplicate */
+}
+
 :root {
   --color-canvas: #faf9ff;
   --color-surface: #ffffff;
@@ -103,4 +109,37 @@ body {
   .stat-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ==========================================================================
+   0.3 Rule Triggers
+   ========================================================================== */
+
+/* Duplicate token definitions — triggers token/duplicate */
+:root {
+  --color-accent: #6b2fff;
+  --space-4: 15px;
+}
+
+/* OVERRIDDEN: hardcoded values matching tokens — triggers token/overridden */
+.demo-hardcoded {
+  color: #713fff;    /* matches --color-accent */
+  padding: 16px;     /* matches --space-4 */
+  margin: 24px;      /* matches --space-6 */
+}
+
+/* Global leaky selectors — triggers selector/leak */
+button {
+  font-family: inherit;
+}
+
+.card {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
 }
