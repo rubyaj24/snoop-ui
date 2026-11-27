@@ -566,6 +566,46 @@ ul {
   color: var(--text-accent);
 }
 
+.usage-runtime {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.runtime-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+.runtime-badge.live {
+  background: var(--success-tint, #e6f7ee);
+  color: var(--success, #1a7f37);
+}
+
+.runtime-badge.not-live {
+  background: var(--warning-tint, #fff4e6);
+  color: var(--warning, #b54708);
+}
+
+.usage-route {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  padding: 2px 6px;
+  background: var(--bg);
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+
 .muted-note {
   padding: 8px 12px;
   font-size: 12px;
