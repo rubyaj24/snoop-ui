@@ -49,10 +49,10 @@
     "README.md"
   ],
   "dependencies": {
-    "@snoopui/adapter-vite": "0.1.1",
-    "@snoopui/cli": "0.1.1",
-    "@snoopui/core": "0.1.1",
-    "@snoopui/adapter-next": "0.1.2"
+    "@snoopui/adapter-vite": "workspace:*",
+    "@snoopui/cli": "workspace:*",
+    "@snoopui/core": "workspace:*",
+    "@snoopui/adapter-next": "workspace:*"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0",

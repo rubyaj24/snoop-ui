@@ -52,7 +52,7 @@
     "pack:smoke": "node scripts/pack-smoke.mjs"
   },
   "dependencies": {
-    "@snoopui/core": "0.1.1",
+    "@snoopui/core": "workspace:*",
     "cac": "^7.1.0"
   },
   "devDependencies": {

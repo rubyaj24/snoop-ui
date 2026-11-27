@@ -36,6 +36,20 @@ const VIRTUAL_AGENT_ID = 'virtual:snoop-agent';
 const RESOLVED_AGENT_ID = `\0${VIRTUAL_AGENT_ID}`;
 const MISSING_AGENT_MODULE = `console.warn('[snoop] The runtime agent bundle is missing. Run \`pnpm build\` in the Snoop package.');`;
 
+/**
+ * The dev server can listen on a port chosen by Vite or the CLI. The middleware
+ * needs that exact host:port for its DNS rebinding check.
+ */
+export function resolveServerHost(server: ViteDevServer): string {
+  const configured = server.config.server.host;
+  const host =
+    typeof configured === 'string' && configured !== '0.0.0.0' && configured !== '::'
+      ? configured
+      : '127.0.0.1';
+  const formatted = host.includes(':') ? `[${host}]` : host;
+  return `${formatted}:${server.config.server.port ?? 5173}`;
+}
+
 export function snoop(options: SnoopPluginOptions = {}): Plugin {
   let dispose: (() => void) | undefined;
   let root = process.cwd();
@@ -126,6 +140,7 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin {
           appUrl,
           ...(config.editor ? { editor: config.editor } : {}),
           agents: bridge,
+          serverHost: resolveServerHost(server),
         }),
       );
 

@@ -1,13 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import {
-  mkdtempSync,
-  rmSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-  renameSync,
-  mkdirSync,
-} from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -36,7 +28,9 @@ for (const pkg of publishablePackages) {
   const pkgPath = join(root, pkg);
   console.log(`\n📦 Packing ${pkg}...`);
 
-  const result = spawnSync('npm', ['pack'], {
+  // pnpm publish rewrites workspace:* dependencies to concrete versions, so
+  // use pnpm pack here to inspect the tarball users actually receive.
+  const result = spawnSync('pnpm', ['pack', '--pack-destination', '/tmp/snoop-pack', '--json'], {
     cwd: pkgPath,
     encoding: 'utf8',
     stdio: 'pipe',
@@ -49,23 +43,17 @@ for (const pkg of publishablePackages) {
     continue;
   }
 
-  // Find the tarball in the package directory
-  const files = readdirSync(pkgPath).filter((f) => f.endsWith('.tgz'));
-  if (files.length === 0) {
-    console.error(`❌ No tarball found for ${pkg}`);
+  const packed = JSON.parse(result.stdout);
+  const info = Array.isArray(packed) ? packed[0] : packed;
+  const destPath = info.filename;
+  if (!destPath) {
+    console.error(`❌ No tarball reported for ${pkg}`);
     hasError = true;
     continue;
   }
 
-  const tarball = files[0];
-  const srcPath = join(pkgPath, tarball);
-  const destPath = join('/tmp/snoop-pack', tarball);
-
-  // Move tarball to common directory
-  renameSync(srcPath, destPath);
-
   tarballs.push({ pkg, path: destPath });
-  console.log(`✅ Packed: ${tarball}`);
+  console.log(`✅ Packed: ${destPath}`);
 }
 
 // Step 2: Check each tarball for workspace: or link: dependencies
@@ -135,6 +123,7 @@ if (!hasError) {
 
   if (installResult.status !== 0) {
     console.error('❌ pnpm install failed:');
+    console.error(installResult.stdout);
     console.error(installResult.stderr);
     hasError = true;
   } else {

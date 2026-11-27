@@ -48,9 +48,9 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@snoopui/unplugin": "0.1.1",
-    "@snoopui/core": "0.1.1",
-    "@snoopui/runtime": "0.1.1"
+    "@snoopui/unplugin": "workspace:*",
+    "@snoopui/core": "workspace:*",
+    "@snoopui/runtime": "workspace:*"
   },
   "peerDependencies": {
     "vite": "^6.3.1 || ^7.0.0 || ^8.0.0"

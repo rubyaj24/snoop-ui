@@ -27,7 +27,7 @@
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "^5.1.0",
-    "@snoopui/core": "0.1.1"
+    "@snoopui/core": "workspace:*"
   },
   "publishConfig": {
     "access": "public"
