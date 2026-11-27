@@ -532,6 +532,25 @@ export function App() {
   const parents = selected ? (index?.renderedBy.get(selected.id) ?? []) : [];
   const usageCount = parents.length;
   const usageLabel = `Used in ${usageCount} ${usageCount === 1 ? 'place' : 'places'}`;
+
+  // Check if component is currently rendered in the iframe
+  const isCurrentlyRendered = selected
+    ? elements.some((el) => el.src.startsWith(selected.loc?.file ?? ''))
+    : false;
+
+  // Get the current iframe route/page
+  const currentRoute = useMemo(() => {
+    try {
+      const iframe = iframeRef.current;
+      if (iframe?.contentWindow?.location) {
+        const url = new URL(iframe.contentWindow.location.href);
+        return url.pathname + url.search;
+      }
+    } catch {
+      // Cross-origin or not loaded
+    }
+    return 'unknown';
+  }, [elements.length]); // Recompute when elements change
   const issueTotal = allDiagnostics.length;
   const selectedIssues = selectedDiagnostics.length;
   const primaryIssue = selectedDiagnostics[0];
@@ -720,6 +739,18 @@ export function App() {
                       ? 'Not rendered by another component'
                       : ''}
                 </span>
+                {selected && (
+                  <div class="usage-runtime">
+                    {isCurrentlyRendered ? (
+                      <>
+                        <span class="runtime-badge live">● Live on this page</span>
+                        <span class="usage-route">({currentRoute})</span>
+                      </>
+                    ) : (
+                      <span class="runtime-badge not-live">○ Not on current page</span>
+                    )}
+                  </div>
+                )}
               </div>
             </aside>
 
