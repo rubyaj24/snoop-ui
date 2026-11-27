@@ -23,8 +23,8 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@snoopui/adapter-vite": "0.1.1",
-    "@snoopui/core": "0.1.1",
+    "@snoopui/adapter-vite": "workspace:*",
+    "@snoopui/core": "workspace:*",
     "zod": "^4.6.7"
   },
   "peerDependencies": {

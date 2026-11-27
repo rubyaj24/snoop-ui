@@ -1,7 +1,17 @@
 {
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [],
+  "fixed": [
+    [
+      "snoop-ui",
+      "@snoopui/adapter-next",
+      "@snoopui/adapter-vite",
+      "@snoopui/cli",
+      "@snoopui/core",
+      "@snoopui/runtime",
+      "@snoopui/unplugin"
+    ]
+  ],
   "linked": [],
   "access": "public",
   "baseBranch": "master",

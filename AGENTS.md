@@ -24,17 +24,16 @@ WebSocket bridge, M3 tagging, runtime measurement, overlay, and click-to-source,
 M4 style resolver and provenance, and M5 rules, diagnostics, and baseline are
 complete. M6 is the final MVP milestone; keep changes minimal and reviewable.
 
-Current milestone plan:
+Post-MVP 0.x milestone plan (read-only features, no write-back):
 
-- M0: scaffold, schemas, config loader, CLI/plugin skeleton, CI
-- M1: scanner, CLI `init`/`scan`, demo fixtures
-- M2: Vite plugin, `/ui` shell, manifest API, WebSocket bridge
-- M3: tagging, runtime measurement, overlay, click-to-source
-- M4: style resolver and provenance
-- M5: rules, diagnostics, baseline
-- M6: docs, hardening, release dry run
+- 0.3: rules depth — all v1 read-only rules (`token/duplicate`, `token/overridden`, `selector/leak`, `prop/missing-required`, `render/error`, `console/error`, `image/failed`, `layout/zero-size`, `layout/overflow`, `a11y/contrast`, `a11y/axe`)
+- 0.4: usage map & dead code — renders/imports graphs, dead components, unused exports, cluster view
+- 0.5: states & variants panel — runtime props, variants, pseudo-state toggle, media-query slider
+- 0.6: cascade & impact — cascade view, "affects N places", token dependency graph, snapshot diff
+- 0.7: providers & preview — config providers, responsive slider, light/dark toggle, snapshot export, static viewer
+- 0.8: integrations & CI — `snoop check`, baseline CI, geometry/style baselines, `unplugin`, Next via `unplugin`, Storybook reader, MCP server (opt-in), HTML report
 
-M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP.
+M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP. 0.1–0.8 is the read-only inspector; v1 adds write-back.
 
 ## 3. Non-negotiable principles
 
@@ -59,7 +58,7 @@ M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP.
 
 ## 4. MVP scope
 
-### In scope
+### In scope (0.1–0.8 read-only inspector)
 
 - One `snoop-ui` npm wrapper package, Vite first, React 18/19, dev-only
 - Component discovery, props, usage graph, content-hash cache
@@ -67,29 +66,27 @@ M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP.
 - Iframe preview with in-app overlay and a pop-out fallback
 - Tagging transform and runtime measurement
 - Style provenance for inline styles, global CSS, CSS Modules, Tailwind v3/v4
-- Five read-only rules: hardcoded token match, near token match (lengths only),
-  undefined CSS variable with did-you-mean, measured layout proximity, and
-  redundant CSS rules
+- **All read-only rules (0.1–0.8):**
+  - MVP: hardcoded token match, near token match (lengths only), undefined CSS variable with did-you-mean, measured layout proximity, redundant CSS rules
+  - 0.3: `token/duplicate`, `token/overridden`, `selector/leak`, `prop/missing-required`, `render/error`, `console/error`, `image/failed`, `layout/zero-size`, `layout/overflow`, `a11y/contrast`, `a11y/axe`
 - Severity, confidence, baseline
 - `snoop init` and `snoop scan`
 - Manifest and diagnostic JSON schemas, Markdown docs
+- **0.4:** Usage map, dead components, unused exports, cluster view (`/ui/usage`)
+- **0.5:** States & variants panel, pseudo-state toggle, media-query slider
+- **0.6:** Cascade view, "affects N places", token dependency graph, snapshot diff
+- **0.7:** Providers config, responsive width slider, light/dark toggle, snapshot export, static viewer (`snoop report`)
+- **0.8:** `snoop check` CLI, baseline CI, geometry/style baselines, `unplugin` package, Next via `unplugin`, Storybook reader, MCP server (opt-in), HTML report
 - Safety, performance, bundle, and packaging gates
 
-### Out of scope for the MVP
+### Out of scope for 0.1–0.8 (v1 or later)
 
 - Write-back, diff, undo, token snapping (v1)
-- `snoop check` and CI gating (v1)
-- Next.js beyond the `snoop-ui/next` dev adapter (explicitly directed by the maintainer), webpack, Rspack, esbuild, full `unplugin` integration (v1)
-- axe/accessibility, contrast, render errors, console errors, failed images,
-  overflow, zero-size checks (v1)
-- Isolated component previews, providers registry, Storybook integration
-- CSS-in-JS source provenance (CSSOM values may still be shown; provenance is
-  labelled unknown)
+- CSS-in-JS source provenance (CSSOM values may still be shown; provenance is labelled unknown)
 - Shadow DOM
 - AI, Figma, telemetry, cloud features
 - A full documentation site
 - Playwright `--measure` in core
-- A full static viewer
 
 ## 5. Locked decisions
 

@@ -39,7 +39,7 @@ The working reference for building Snoop, a local-first inspector that scans a R
 
 Summarised from the Use Cases and Features doc.
 
-**MVP**
+**MVP (0.1)**
 
 - Auto-scan with no setup; component tree with search; props table.
 - Skeleton and box-model geometry, with measured sizes that match browser DevTools.
@@ -53,18 +53,76 @@ Summarised from the Use Cases and Features doc.
 - Complete docs, coverage reports, and hardening for the shipped scanner, rules, protocol, Tailwind resolver, inspector, and Next adapter.
 - Two read-only rules pulled forward from v1: `layout/proximity` (measured element proximity) and `style/redundant-rules` (duplicate CSS declarations). Neither adds write-back.
 
-**v1**
+**0.3 rules depth**
 
-- Usage map and dead-component detection; states and variants view; providers option.
-- Cascade view, "affects N places" warnings, responsive width slider, light and dark preview.
-- Remaining issue rules and the shared-library hint.
-- Write-back for inline, global CSS, CSS Modules and Tailwind, with preview, diff, undo, snap-to-token and extract-to-class.
-- `snoop check` for CI and an exportable report, built on zero-config health checks and geometry baselines; webpack and Next through `unplugin`.
+- All remaining read-only rules pulled from v1:
+  - `token/duplicate` — same token defined twice
+  - `token/overridden` — local value shadows token
+  - `selector/leak` — global selector bleeds into component
+  - `prop/missing-required` — component rendered without required prop
+  - `render/error` — error boundary caught
+  - `console/error` — `console.error` in component subtree
+  - `image/failed` — `<img>` failed to load
+  - `layout/zero-size` — rendered element has 0×0 rect
+  - `layout/overflow` — scrollable overflow not intended
+  - `a11y/contrast` — text contrast below threshold (lazy `axe-core`)
+  - `a11y/axe` — any `axe-core` violation (lazy `axe-core`)
+- All read-only: severity, confidence, baseline, fix preview.
+
+**0.4 usage map & dead code**
+
+- Renders graph (who renders what) from existing `renders` edges
+- Imports graph (cross-module) from existing `imports` edges
+- Dead components: exported, never reached from entry points
+- Unused exports: barrel files, dead re-exports
+- Cluster view: components grouped by usage frequency
+- New `/ui/usage` panel + manifest fields `usageMap`, `deadComponents`.
+
+**0.5 states & variants panel**
+
+- Declared props table from `react-docgen` (already scanned)
+- Runtime prop values: actual props seen during session
+- Variants: group by prop combinations that produce different class/style output
+- Pseudo-state toggle: `:hover`, `:focus`, `:disabled`, `:active` — re-measure on demand
+- Media-query slider: test `@media` breakpoints in the iframe.
+
+**0.6 cascade & impact**
+
+- Cascade view: for a selected element, every matching rule in specificity order with source links
+- “Affects N places”: for a token/rule, count downstream elements that inherit it
+- Token dependency graph: which components use which tokens
+- Diff view: compare two snapshots (local vs CI baseline).
+
+**0.7 providers & preview polish**
+
+- Providers option in config: wrap iframe in `<ThemeProvider>`, `<Router>`, etc.
+- Responsive width slider: CSS `width` on iframe, instant re-measure
+- Light/dark toggle: inject `prefers-color-scheme` or data attr
+- Snapshot export: one JSON with all measurements, provenance, diagnostics
+- Static viewer (single HTML): `snoop report` opens export without dev server.
+
+**0.8 integrations & CI**
+
+- `snoop check` CLI: runs rules against manifest, exits non-zero
+- Baseline in CI: compare diagnostics to committed baseline, fail on new
+- Geometry/style baselines: store measured sizes/tokens; fail CI on drift > tolerance
+- `unplugin` package: Vite, webpack, Rspack, esbuild from one codebase
+- Next.js via `unplugin`: replaces `snoop-ui/next`, works in App + Pages Router
+- Storybook reader: parse CSF files as data, show in component tree — never execute stories
+- MCP server (opt-in): expose manifest + diagnostics to local assistant; no AI in core
+- Exportable HTML report: `snoop scan --report` → single file for tickets/design review.
+
+**v1 (write-back)**
+
+- Edit inline, global CSS, CSS Modules, Tailwind with AST edits, diff, undo stack
+- Snap-to-token on edit, extract-to-class, auto-fix on `snoop check --fix`
+- Interactive token rename across files
 
 **Later**
 
-- Figma comparison and token sync (separate opt-in package), CSS-in-JS, annotated screenshots and comments, new-component builder.
-- Storybook-style features: reading existing stories, a controls panel, an actions log, generated docs pages, interaction tests, local visual snapshots, module and API mocking, an add-on API, and a hosted static component site (see section 5.11).
+- Figma comparison and token sync (separate opt-in package), CSS-in-JS provenance
+- Annotated screenshots and comments, new-component builder
+- Storybook-style features: controls panel, actions log, generated docs, interaction tests, local visual snapshots, module/API mocking, add-on API, hosted static component site
 
 ## 2. Product principles
 
