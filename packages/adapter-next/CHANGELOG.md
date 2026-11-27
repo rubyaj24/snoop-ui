@@ -1,5 +1,14 @@
 # @snoopui/adapter-next
 
+## 0.2.0
+
+### Patch Changes
+
+- Updated dependencies [b83d17d]
+- Updated dependencies [4fe52c2]
+  - @snoopui/core@0.2.0
+  - @snoopui/adapter-vite@0.2.0
+
 ## 0.1.2
 
 ### Patch Changes

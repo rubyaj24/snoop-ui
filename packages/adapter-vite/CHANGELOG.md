@@ -1,5 +1,16 @@
 # @snoopui/adapter-vite
 
+## 0.2.0
+
+### Patch Changes
+
+- 4fe52c2: Pass the Vite dev server's actual host and port to the Snoop middleware so the
+  DNS rebinding check accepts requests when Vite runs on a non-default port.
+- Updated dependencies [b83d17d]
+  - @snoopui/core@0.2.0
+  - @snoopui/runtime@0.2.0
+  - @snoopui/unplugin@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
