@@ -3,6 +3,10 @@ import { Button } from './components/Button';
 import { Card } from './components/Card';
 import { Layout } from './components/Layout';
 import { Stat } from './components/Stat';
+import { ZeroSizeDemo } from './components/ZeroSizeDemo';
+import { OverflowDemo } from './components/OverflowDemo';
+import { ContrastDemo } from './components/ContrastDemo';
+import { FailedImageDemo } from './components/FailedImageDemo';
 
 export default function App() {
   return (
@@ -21,6 +25,17 @@ export default function App() {
           </Button>
         </div>
       </Card>
+
+      <Card title="0.3 Layout Rules" className="mt-4">
+        <ZeroSizeDemo />
+        <OverflowDemo />
+      </Card>
+
+      <Card title="0.3 Accessibility" className="mt-4">
+        <ContrastDemo />
+        <FailedImageDemo />
+      </Card>
+
     </Layout>
   );
 }

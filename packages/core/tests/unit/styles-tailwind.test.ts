@@ -26,8 +26,8 @@ describe('extractTailwindTheme', () => {
     expect(result.found).toBe(true);
     expect(result.errors).toEqual([]);
     expect(result.tokens).toMatchObject({
-      '--color-accent': '#2f6feb',
-      '--color-canvas': '#f8f7f4',
+      '--color-accent': '#1e5fd8',
+      '--color-canvas': '#f0eef5',
       '--color-ink': '#1f2933',
       '--color-muted': '#667085',
       '--color-surface': '#ffffff',
