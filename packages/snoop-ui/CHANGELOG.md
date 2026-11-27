@@ -1,5 +1,15 @@
 # snoop-ui
 
+## 0.3.0
+
+### Patch Changes
+
+- Updated dependencies [1389edd]
+  - @snoopui/core@0.3.0
+  - @snoopui/adapter-next@0.3.0
+  - @snoopui/adapter-vite@0.3.0
+  - @snoopui/cli@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes
