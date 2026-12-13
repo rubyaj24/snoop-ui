@@ -23,19 +23,21 @@ export default defineConfig({
 
 ## Options
 
-| Option               | Default                                      | Purpose                                                               |
-| -------------------- | -------------------------------------------- | --------------------------------------------------------------------- |
-| `include`            | `src/**/*.{jsx,tsx}`                         | Files to scan for components                                          |
-| `exclude`            | build output, tests, stories, `node_modules` | Files to skip                                                         |
-| `tokens`             | all scanned CSS                              | Extra token files; CSS custom properties are discovered anyway        |
-| `tolerance.px`       | `1`                                          | Near-match tolerance for length values                                |
-| `layoutProximity.px` | `10`                                         | Minimum gap between measured elements before `layout/proximity` fires |
-| `baseline`           | `.snoop/baseline.json`                       | Known-issue fingerprints                                              |
-| `basePath`           | `/ui`                                        | Dashboard path; change it if your app owns `/ui`                      |
-| `appUrl`             | `/`                                          | App URL loaded in the dashboard iframe                                |
-| `rules`              | rule defaults                                | Per-rule `off`, `info`, `warning`, or `error`                         |
-| `editor`             | system default                               | Optional editor link template                                         |
-| `providers`          | unset                                        | Reserved for post-MVP isolated previews; not used by the MVP          |
+| Option               | Default                                        | Purpose                                                                                                              |
+| -------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `include`            | `src/**/*.{jsx,tsx}`                           | Files to scan for components                                                                                         |
+| `exclude`            | build output, tests, stories, `node_modules`   | Files to skip                                                                                                        |
+| `tokens`             | all scanned CSS                                | Extra token files; CSS custom properties are discovered anyway                                                       |
+| `tolerance.px`       | `1`                                            | Near-match tolerance for length values                                                                               |
+| `layoutProximity.px` | `10`                                           | Minimum gap between measured elements before `layout/proximity` fires                                                |
+| `baseline`           | `.snoop/baseline.json`                         | Known-issue fingerprints                                                                                             |
+| `basePath`           | `/ui`                                          | Dashboard path; change it if your app owns `/ui`                                                                     |
+| `appUrl`             | `/`                                            | App URL loaded in the dashboard iframe                                                                               |
+| `rules`              | rule defaults                                  | Per-rule `off`, `info`, `warning`, or `error`                                                                        |
+| `extractCandidate`   | see the rule page                              | Thresholds and page globs for [`component/extract-candidate`](rules/component/extract-candidate.md)                  |
+| `sweep`              | `{ routes: [], maxRoutes: 20, settleMs: 800 }` | Route sweep: routes to measure (each starts with `/`), the route cap (max 100), and settle time in ms (100 to 10000) |
+| `editor`             | system default                                 | Optional editor link template                                                                                        |
+| `providers`          | unset                                          | Reserved for post-MVP isolated previews; not used by the MVP                                                         |
 
 ## Editor links
 

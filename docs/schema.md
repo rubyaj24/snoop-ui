@@ -40,6 +40,16 @@ The default output is `.snoop/manifest.json`.
 }
 ```
 
+Three more fields describe usage (all default to empty in older manifests):
+
+- `usageMap`: component id to the sorted ids of every component that renders it,
+  directly or transitively. Self renders are ignored, and components with no
+  renderers have no entry.
+- `deadComponents`: `{ id, name, file, exportName? }` for exported components
+  that nothing renders or references. Entry points are exempt.
+- `unusedExports`: `{ file, exportName, reason }` where `reason` is `unused`,
+  `re-export`, or `barrel-file`.
+
 Manifest output is deterministic: arrays are sorted, paths use POSIX separators,
 IDs are stable, and no timestamps are included. Per-file failures are recorded
 instead of aborting the scan:

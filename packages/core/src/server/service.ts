@@ -1,8 +1,16 @@
 import { randomBytes } from 'node:crypto';
+import {
+  ConfigSchema,
+  type ExtractCandidateConfig,
+  type ResolvedConfig,
+} from '../schema/config.js';
 import type { Manifest } from '../schema/manifest.js';
 import { MANIFEST_VERSION, STYLE_INDEX_VERSION } from '../schema/version.js';
 import type { StyleIndex } from '../schema/styles.js';
 import type { DiagnosticsFile } from '../schema/diagnostics.js';
+import type { Diagnostic } from '../schema/diagnostics.js';
+import type { MeasuredElement } from '../runtime/protocol.js';
+import { runMeasuredRules } from '../rules/index.js';
 import { scanProject, type ScanStats } from '../scanner/index.js';
 import { sanitizeMessage } from '../utils/paths.js';
 
@@ -26,6 +34,9 @@ export interface ScanServiceOptions {
   include?: string[];
   exclude?: string[];
   tokens?: string[];
+  extractCandidate?: Partial<ExtractCandidateConfig>;
+  /** Resolved config used for rule severity in `getMeasuredDiagnostics`. */
+  config?: ResolvedConfig;
   cache?: boolean;
   resolveCssModules?: (files: string[]) => Promise<Record<string, Record<string, string>>>;
   onError?: (error: unknown) => void;
@@ -37,6 +48,11 @@ export interface ScanService {
   getSnapshot(): ScanSnapshot;
   getStyles(): StyleIndex;
   getDiagnostics(): DiagnosticsFile;
+  /**
+   * Run only the measured rules over elements measured on one route. Pure
+   * compute: nothing is written to disk or merged into the manifest.
+   */
+  getMeasuredDiagnostics(elements: MeasuredElement[]): Diagnostic[];
   refresh(): Promise<ScanSnapshot>;
   subscribe(listener: (snapshot: ScanSnapshot) => void): () => void;
   dispose(): void;
@@ -49,6 +65,10 @@ export function emptyManifest(): Manifest {
     nodes: [],
     edges: [],
     errors: [],
+    usageMap: {},
+    deadComponents: [],
+    unusedExports: [],
+    jsxBlocks: [],
   };
 }
 
@@ -131,6 +151,8 @@ export function createScanService(options: ScanServiceOptions): ScanService {
           ...(options.include ? { include: options.include } : {}),
           ...(options.exclude ? { exclude: options.exclude } : {}),
           ...(options.tokens ? { tokens: options.tokens } : {}),
+          ...(options.extractCandidate ? { extractCandidate: options.extractCandidate } : {}),
+          ...(options.config ? { rules: options.config.rules } : {}),
           ...(options.resolveCssModules ? { resolveCssModules: options.resolveCssModules } : {}),
           ...(options.cache !== undefined ? { cache: options.cache } : {}),
         });
@@ -180,6 +202,13 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     getSnapshot: () => snapshot,
     getStyles: () => styles,
     getDiagnostics: () => diagnostics,
+    getMeasuredDiagnostics: (elements) =>
+      runMeasuredRules({
+        manifest: snapshot.manifest,
+        styleIndex: styles,
+        config: options.config ?? ConfigSchema.parse({}),
+        measuredElements: elements,
+      }).diagnostics,
     refresh: run,
     subscribe(listener) {
       listeners.add(listener);

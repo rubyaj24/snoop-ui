@@ -445,5 +445,301 @@
       "confidence": "EXTRACTED"
     }
   ],
-  "errors": []
+  "errors": [],
+  "usageMap": {
+    "cmp:src/components/AxeDemo.tsx#AxeDemo": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/Badge.tsx#Badge": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/Button.tsx#Button": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/Card.tsx#Card": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/ConsoleErrorDemo.tsx#ConsoleErrorDemo": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/ContrastDemo.tsx#ContrastDemo": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/FailedImageDemo.tsx#FailedImageDemo": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/Layout.tsx#Layout": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/MissingRequiredPropDemo.tsx#RequiredPropComponent": [
+      "cmp:src/App.tsx#App",
+      "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo"
+    ],
+    "cmp:src/components/OverflowDemo.tsx#OverflowDemo": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/RenderErrorDemo.tsx#RenderErrorDemo": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/Stat.tsx#Stat": [
+      "cmp:src/App.tsx#App"
+    ],
+    "cmp:src/components/ZeroSizeDemo.tsx#ZeroSizeDemo": [
+      "cmp:src/App.tsx#App"
+    ]
+  },
+  "deadComponents": [],
+  "unusedExports": [
+    {
+      "file": "src/components/MissingRequiredPropDemo.tsx",
+      "exportName": "RequiredPropComponent",
+      "reason": "unused"
+    }
+  ],
+  "jsxBlocks": [
+    {
+      "file": "src/App.tsx",
+      "range": {
+        "start": {
+          "line": 17,
+          "col": 5
+        },
+        "end": {
+          "line": 63,
+          "col": 14
+        }
+      },
+      "nodes": 27,
+      "depth": 4,
+      "hash": "093f9fb5d1e62249",
+      "component": "cmp:src/App.tsx#App",
+      "isPage": false,
+      "textNodes": 10,
+      "componentUsages": 24,
+      "root": true,
+      "mapRoot": false,
+      "inLoop": false,
+      "componentNodes": 27,
+      "heading": "Snoop demo"
+    },
+    {
+      "file": "src/components/AxeDemo.tsx",
+      "range": {
+        "start": {
+          "line": 3,
+          "col": 5
+        },
+        "end": {
+          "line": 32,
+          "col": 11
+        }
+      },
+      "nodes": 16,
+      "depth": 5,
+      "hash": "62255e231b1acc21",
+      "component": "cmp:src/components/AxeDemo.tsx#AxeDemo",
+      "isPage": false,
+      "textNodes": 12,
+      "componentUsages": 0,
+      "root": true,
+      "mapRoot": false,
+      "inLoop": false,
+      "componentNodes": 16
+    },
+    {
+      "file": "src/components/AxeDemo.tsx",
+      "range": {
+        "start": {
+          "line": 7,
+          "col": 7
+        },
+        "end": {
+          "line": 26,
+          "col": 12
+        }
+      },
+      "nodes": 10,
+      "depth": 4,
+      "hash": "89d1d1e96fbff72d",
+      "component": "cmp:src/components/AxeDemo.tsx#AxeDemo",
+      "isPage": false,
+      "textNodes": 4,
+      "componentUsages": 0,
+      "root": false,
+      "mapRoot": false,
+      "inLoop": false,
+      "componentNodes": 16
+    },
+    {
+      "file": "src/components/ConsoleErrorDemo.tsx",
+      "range": {
+        "start": {
+          "line": 20,
+          "col": 5
+        },
+        "end": {
+          "line": 29,
+          "col": 11
+        }
+      },
+      "nodes": 6,
+      "depth": 3,
+      "hash": "947a244d645927af",
+      "component": "cmp:src/components/ConsoleErrorDemo.tsx#ConsoleErrorDemo",
+      "isPage": false,
+      "textNodes": 5,
+      "componentUsages": 1,
+      "root": true,
+      "mapRoot": false,
+      "inLoop": false,
+      "componentNodes": 6
+    },
+    {
+      "file": "src/components/ContrastDemo.tsx",
+      "range": {
+        "start": {
+          "line": 4,
+          "col": 5
+        },
+        "end": {
+          "line": 15,
+          "col": 11
+        }
+      },
+      "nodes": 8,
+      "depth": 3,
+      "hash": "ee79d05ac21cfe52",
+      "component": "cmp:src/components/ContrastDemo.tsx#ContrastDemo",
+      "isPage": false,
+      "textNodes": 8,
+      "componentUsages": 0,
+      "root": true,
+      "mapRoot": false,
+      "inLoop": false,
+      "componentNodes": 8
+    },
+    {
+      "file": "src/components/MissingRequiredPropDemo.tsx",
+      "range": {
+        "start": {
+          "line": 12,
+          "col": 5
+        },
+        "end": {
+          "line": 18,
+          "col": 11
+        }
+      },
+      "nodes": 9,
+      "depth": 4,
+      "hash": "4d7c0742080a3446",
+      "component": "cmp:src/components/MissingRequiredPropDemo.tsx#RequiredPropComponent",
+      "isPage": false,
+      "textNodes": 5,
+      "componentUsages": 0,
+      "root": true,
+      "mapRoot": false,
+      "inLoop": false,
+      "componentNodes": 9
+    },
+    {
+      "file": "src/components/MissingRequiredPropDemo.tsx",
+      "range": {
+        "start": {
+          "line": 14,
+          "col": 7
+        },
+        "end": {
+          "line": 17,
+          "col": 12
+        }
+      },
+      "nodes": 7,
+      "depth": 3,
+      "hash": "8ec6b15ef8a9b5d6",
+      "component": "cmp:src/components/MissingRequiredPropDemo.tsx#RequiredPropComponent",
+      "isPage": false,
+      "textNodes": 4,
+      "componentUsages": 0,
+      "root": false,
+      "mapRoot": false,
+      "inLoop": false,
+      "componentNodes": 9
+    },
+    {
+      "file": "src/components/MissingRequiredPropDemo.tsx",
+      "range": {
+        "start": {
+          "line": 24,
+          "col": 5
+        },
+        "end": {
+          "line": 33,
+          "col": 11
+        }
+      },
+      "nodes": 8,
+      "depth": 3,
+      "hash": "fb045ec97e589cb9",
+      "component": "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo",
+      "isPage": false,
+      "textNodes": 9,
+      "componentUsages": 1,
+      "root": true,
+      "mapRoot": false,
+      "inLoop": false,
+      "componentNodes": 8
+    },
+    {
+      "file": "src/components/RenderErrorDemo.tsx",
+      "range": {
+        "start": {
+          "line": 43,
+          "col": 5
+        },
+        "end": {
+          "line": 55,
+          "col": 11
+        }
+      },
+      "nodes": 9,
+      "depth": 3,
+      "hash": "64a78a01d5cef3c2",
+      "component": "cmp:src/components/RenderErrorDemo.tsx#RenderErrorDemo",
+      "isPage": false,
+      "textNodes": 8,
+      "componentUsages": 2,
+      "root": true,
+      "mapRoot": false,
+      "inLoop": false,
+      "componentNodes": 9
+    },
+    {
+      "file": "src/components/Stat.tsx",
+      "range": {
+        "start": {
+          "line": 9,
+          "col": 5
+        },
+        "end": {
+          "line": 13,
+          "col": 10
+        }
+      },
+      "nodes": 8,
+      "depth": 2,
+      "hash": "b79d92453e7f3d68",
+      "component": "cmp:src/components/Stat.tsx#Stat",
+      "isPage": false,
+      "textNodes": 0,
+      "componentUsages": 0,
+      "root": true,
+      "mapRoot": false,
+      "inLoop": false,
+      "componentNodes": 8
+    }
+  ]
 }

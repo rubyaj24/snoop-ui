@@ -27,5 +27,5 @@
     "vite.client.config.ts",
     "vite.runtime.config.ts"
   ],
-  "exclude": ["dist", "node_modules"]
+  "exclude": ["dist", "node_modules", "tests/fixtures"]
 }

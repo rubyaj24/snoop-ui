@@ -11,6 +11,7 @@ import {
   type AgentMessage,
   type DashboardMessage,
   type MeasuredElement,
+  type PseudoState,
 } from '@snoopui/core/runtime/protocol.js';
 
 const SESSION_ENDPOINT = '/__snoop/session';
@@ -56,6 +57,7 @@ async function run(options: AgentOptions): Promise<void> {
     listening: false,
     isolateEnabled: false,
     axeCore: null,
+    pseudoStates: new Map(),
   };
 
   // Intercept console.error to attach to nearest snoop-tagged element
@@ -84,6 +86,19 @@ async function run(options: AgentOptions): Promise<void> {
       }
     }, true);
   }
+
+  // Inject pseudo-state CSS
+  const pseudoStyle = document.createElement('style');
+  pseudoStyle.textContent = `
+    [data-snoop-pseudo~="hover"]:hover,
+    [data-snoop-pseudo~="focus"]:focus,
+    [data-snoop-pseudo~="active"]:active,
+    [data-snoop-pseudo~="focus-visible"]:focus-visible,
+    [data-snoop-pseudo~="focus-within"]:focus-within {
+      /* These selectors will match when the pseudo-state is forced via the attribute */
+    }
+  `;
+  document.head.appendChild(pseudoStyle);
 
   // Lazy-load axe-core on demand from known URL
   async function ensureAxeCore(): Promise<{ run: Function } | null> {
@@ -384,6 +399,46 @@ async function run(options: AgentOptions): Promise<void> {
 
         break;
       }
+
+      case 'pseudo': {
+        const { src, pseudo, enabled } = message;
+        const element = findElementBySource(src);
+        if (!element) {
+          break;
+        }
+
+        const pseudoSet = state.pseudoStates.get(src) ?? new Set<PseudoState>();
+        if (enabled) {
+          pseudoSet.add(pseudo);
+        } else {
+          pseudoSet.delete(pseudo);
+        }
+
+        if (pseudoSet.size === 0) {
+          state.pseudoStates.delete(src);
+        } else {
+          state.pseudoStates.set(src, pseudoSet);
+        }
+
+        // Apply pseudo-states by adding a data attribute that CSS can target
+        const allPseudos = [...pseudoSet];
+        if (allPseudos.length > 0) {
+          element.dataset.snoopPseudo = allPseudos.join(' ');
+        } else {
+          delete element.dataset.snoopPseudo;
+        }
+
+        // Re-measure and re-describe to pick up style changes
+        sendElements();
+        await sendDetail(src);
+        break;
+      }
+
+      case 'viewport': {
+        // Viewport resize is handled by the dashboard via iframe
+        // This is a no-op in the agent; the dashboard resizes the iframe
+        break;
+      }
     }
   }
 
@@ -462,6 +517,8 @@ interface State {
   listening: boolean;
   isolateEnabled: boolean;
   axeCore: { run: Function } | null;
+  /** Pseudo-states currently forced on elements. Key is src, value is set of pseudo-states. */
+  pseudoStates: Map<string, Set<PseudoState>>;
 }
 
 async function fetchToken(endpoint: string): Promise<string | undefined> {

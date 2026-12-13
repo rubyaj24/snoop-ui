@@ -196,4 +196,30 @@ export function Widget() {
     expect(JSON.parse(written)).toEqual(manifest);
     expect(written.endsWith('\n')).toBe(true);
   });
+
+  it('applies rule severities and off switches passed from config', async () => {
+    const cwd = await createProject({
+      'src/App.tsx': app,
+      'src/app.css': ':root { --spacing-4: 16px; }\n.card { padding: 16px; }\n',
+    });
+    const codes = (result: Awaited<ReturnType<typeof scanProject>>, code: string) =>
+      result.diagnostics.diagnostics.filter((d) => d.code === code);
+
+    const base = await scanProject({ cwd, cache: false });
+    expect(codes(base, 'token/hardcoded-match').length).toBeGreaterThan(0);
+
+    const raised = await scanProject({
+      cwd,
+      cache: false,
+      rules: { 'token/hardcoded-match': 'error' },
+    });
+    expect(codes(raised, 'token/hardcoded-match').every((d) => d.severity === 'error')).toBe(true);
+
+    const off = await scanProject({
+      cwd,
+      cache: false,
+      rules: { 'token/hardcoded-match': 'off' },
+    });
+    expect(codes(off, 'token/hardcoded-match')).toEqual([]);
+  });
 });

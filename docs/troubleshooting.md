@@ -95,6 +95,15 @@ Some apps set framing headers or a strict content security policy. Use the
 dashboard's pop-out mode; the app opens in its own tab and the same local
 WebSocket protocol drives measurement.
 
+## A sweep skipped a route or measured the wrong page
+
+Sweep routes visits each route in the preview iframe and waits up to 10 seconds
+for the runtime agent to report. A route that never reports is listed as
+skipped. Common causes: the page redirects to a login screen (the sweep then
+measures the login page), the app blocks framing (see above), or the route does
+not render any tagged element. The sweep never signs in, clicks, or submits
+forms. Open the route yourself once logged in and it is measured passively.
+
 ## The scan missed a component
 
 The MVP detects components that return JSX, including default/named exports and

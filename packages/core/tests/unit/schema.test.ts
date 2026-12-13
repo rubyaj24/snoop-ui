@@ -18,6 +18,10 @@ describe('manifest schema', () => {
       nodes: [],
       edges: [],
       errors: [],
+      usageMap: {},
+      deadComponents: [],
+      unusedExports: [],
+      jsxBlocks: [],
     });
   });
 
@@ -57,6 +61,19 @@ describe('manifest schema', () => {
         { code: 'parse/syntax', file: 'src/Z.tsx', message: 'Z failed' },
         { code: 'parse/syntax', file: 'src/A.tsx', message: 'A failed' },
       ],
+      usageMap: {
+        'cmp:src/A.tsx#A': ['cmp:src/B.tsx#B', 'cmp:src/C.tsx#C'],
+        'cmp:src/Z.tsx#Z': ['cmp:src/A.tsx#A'],
+      },
+      deadComponents: [
+        { id: 'cmp:src/D.tsx#D', name: 'D', file: 'src/D.tsx', exportName: 'D' },
+        { id: 'cmp:src/E.tsx#E', name: 'E', file: 'src/E.tsx', exportName: 'E' },
+      ],
+      unusedExports: [
+        { file: 'src/barrel.ts', exportName: 'Button', reason: 'barrel-file' },
+        { file: 'src/utils.ts', exportName: 'helper', reason: 'unused' },
+      ],
+      jsxBlocks: [],
     };
 
     const sorted = sortManifest(input);
@@ -64,6 +81,12 @@ describe('manifest schema', () => {
     expect(sorted.tokens).toEqual({ '--space-1': '4px', '--space-2': '8px' });
     expect(sorted.nodes.map((node) => node.name)).toEqual(['A', 'Z']);
     expect(sorted.errors.map((error) => error.file)).toEqual(['src/A.tsx', 'src/Z.tsx']);
+    expect(sorted.usageMap).toEqual({
+      'cmp:src/A.tsx#A': ['cmp:src/B.tsx#B', 'cmp:src/C.tsx#C'],
+      'cmp:src/Z.tsx#Z': ['cmp:src/A.tsx#A'],
+    });
+    expect(sorted.deadComponents.map((d) => d.name)).toEqual(['D', 'E']);
+    expect(sorted.unusedExports.map((u) => u.exportName)).toEqual(['Button', 'helper']);
   });
 });
 
@@ -110,6 +133,16 @@ describe('config schema', () => {
     expect(config.basePath).toBe('/ui');
     expect(config.appUrl).toBe('/');
     expect(config.baseline).toBe('.snoop/baseline.json');
+  });
+
+  it('defaults and validates the sweep settings', () => {
+    expect(ConfigSchema.parse({}).sweep).toEqual({ routes: [], maxRoutes: 20, settleMs: 800 });
+    expect(ConfigSchema.parse({ sweep: { routes: ['/a'] } }).sweep.routes).toEqual(['/a']);
+    expect(() => ConfigSchema.parse({ sweep: { routes: ['a'] } })).toThrow();
+    expect(() => ConfigSchema.parse({ sweep: { maxRoutes: 101 } })).toThrow();
+    expect(() => ConfigSchema.parse({ sweep: { maxRoutes: 0 } })).toThrow();
+    expect(() => ConfigSchema.parse({ sweep: { settleMs: 50 } })).toThrow();
+    expect(() => ConfigSchema.parse({ sweep: { settleMs: 20000 } })).toThrow();
   });
 
   it('rejects an invalid base path', () => {

@@ -41,7 +41,14 @@ except the local bridge.
   `/__snoop/session`, by exact match with no wildcard. The token check still
   applies to every socket.
 - The dashboard API is read-only. Only `GET` and `HEAD` are accepted, and the
-  dashboard only serves files from its own build directory.
+  dashboard only serves files from its own build directory. The one exception is
+  `POST /__snoop/measured`, which only computes: it runs the measured rules
+  (`layout/proximity`, `render/error`, `console/error`, `image/failed`,
+  `layout/zero-size`, `layout/overflow`) over elements the dashboard posts and
+  returns diagnostics. It needs the session token in `x-snoop-token`, rejects any
+  request with a cross-origin `Origin`, sends no CORS headers, accepts at most 2 MB
+  and 5000 elements, and writes nothing. `a11y/contrast` and `a11y/axe` are not
+  run there because they need per-element detail that measurements do not carry.
 - The per-session token is generated per dev-server session and is handed to the
   dashboard through `/__snoop/session`. It is not written to disk and never
   leaves the machine.

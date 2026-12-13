@@ -28,6 +28,8 @@ export async function runScan(options: ScanOptions = {}): Promise<ScanCommandRes
     include: config.include,
     exclude: config.exclude,
     tokens: config.tokens,
+    extractCandidate: config.extractCandidate,
+    rules: config.rules,
     cache: options.cache,
   });
 

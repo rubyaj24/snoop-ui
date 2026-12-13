@@ -169,6 +169,8 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
           include: config.include,
           exclude: config.exclude,
           tokens: config.tokens,
+          extractCandidate: config.extractCandidate,
+          config,
           ...(options.cache !== undefined ? { cache: options.cache } : {}),
           resolveCssModules: (files) => resolveCssModules(server, files),
           onError(error) {
@@ -186,6 +188,7 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
             clientDir,
             basePath,
             appUrl,
+            sweep: config.sweep,
             ...(config.editor ? { editor: config.editor } : {}),
             agents: bridge,
             serverHost: resolveServerHost(server),

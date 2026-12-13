@@ -44,6 +44,49 @@ export const InlineStyleAnalysisSchema = z.object({
 });
 export type InlineStyleAnalysis = z.infer<typeof InlineStyleAnalysisSchema>;
 
+export const ReExportSchema = z.object({
+  /**
+   * The name in the source module (`Foo` in `export { Foo as Bar } from './x'`,
+   * `default` in `export { default as Bar } from './x'`). `*` for `export * from './x'`.
+   */
+  local: z.string().min(1),
+  /** The name this file exports it as (`Bar` in the examples above). `*` for a star export. */
+  exported: z.string().min(1),
+  /** The source file path (relative to cwd). */
+  source: z.string().min(1),
+});
+export type ReExport = z.infer<typeof ReExportSchema>;
+
+export const JsxBlockSchema = z.object({
+  range: RangeSchema,
+  /** Character offsets, used to attribute the block to its enclosing component. */
+  start: z.number().int().nonnegative(),
+  end: z.number().int().nonnegative(),
+  /** JSX elements, fragments, and child expression containers in the block. */
+  nodes: z.number().int().positive(),
+  /** Deepest element nesting; the block root is depth 1. */
+  depth: z.number().int().positive(),
+  /** Structural hash. Text, attribute values, and expressions are ignored. */
+  hash: z.string().regex(/^[a-f0-9]{16}$/),
+  /** Hardcoded visible text: text children and `alt`/`title`/`placeholder`/`aria-label` strings. */
+  textNodes: z.number().int().nonnegative(),
+  /** Elements whose tag is a component (capitalized or member name). */
+  componentUsages: z.number().int().nonnegative(),
+  /** The block is not nested in another JSX element. */
+  root: z.boolean(),
+  /** The block is the item returned by a `.map()` callback. */
+  mapRoot: z.boolean(),
+  /** The block renders inside a `.map()` callback. */
+  inLoop: z.boolean(),
+  /** Smallest enclosing component, or null. */
+  component: z.string().min(1).nullable(),
+  /** Total nodes of all root blocks in the enclosing component (or file when null). */
+  componentNodes: z.number().int().positive(),
+  /** First heading text in the block, shortened. */
+  heading: z.string().min(1).optional(),
+});
+export type JsxBlock = z.infer<typeof JsxBlockSchema>;
+
 export const FileAnalysisSchema = z.object({
   file: PosixPathSchema,
   hash: z.string().regex(/^[a-f0-9]{64}$/),
@@ -51,10 +94,18 @@ export const FileAnalysisSchema = z.object({
   imports: z.array(ImportBindingSchema),
   usages: z.array(JsxUsageSchema),
   inlineStyles: z.array(InlineStyleAnalysisSchema).default([]),
+  /** Re-exports from this file (for barrel files). */
+  reExports: z.array(ReExportSchema).default([]),
+  /** Literal specifiers of `import('./x')` calls, such as `lazy(() => import('./Page'))`. */
+  dynamicImports: z.array(z.string().min(1)).default([]),
+  /** Capitalized identifiers passed as values (props, object fields, array items, call arguments). */
+  references: z.array(z.string().min(1)).default([]),
+  /** Hardcoded JSX structure used by `component/extract-candidate`. */
+  jsxBlocks: z.array(JsxBlockSchema).default([]),
 });
 export type FileAnalysis = z.infer<typeof FileAnalysisSchema>;
 
-export const SCANNER_CACHE_VERSION = 2 as const;
+export const SCANNER_CACHE_VERSION = 5 as const;
 
 export const ScannerCacheSchema = z.object({
   version: z.literal(SCANNER_CACHE_VERSION),

@@ -744,7 +744,10 @@ ul {
   background: transparent;
   color: var(--text-secondary);
   border: 1px solid transparent;
-  transition: background 0.1s, color 0.1s, border-color 0.1s;
+  transition:
+    background 0.1s,
+    color 0.1s,
+    border-color 0.1s;
 }
 
 .nav-btn:hover:not(:disabled) {
@@ -769,7 +772,9 @@ ul {
   font-size: 12px;
   font-family: var(--font-mono);
   outline: none;
-  transition: border-color 0.1s, box-shadow 0.1s;
+  transition:
+    border-color 0.1s,
+    box-shadow 0.1s;
 }
 
 .nav-url:focus {
@@ -1327,4 +1332,321 @@ button.chip:disabled {
 
 .decl-file {
   overflow-wrap: anywhere;
+}
+
+.sweep-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+
+.sweep-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.sweep-summary {
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.sweep-routes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sweep-route {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sweep-route-count {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.route-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.route-chip {
+  max-width: 100%;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--action-tint);
+  color: var(--text-accent);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Usage map (/ui/usage) --------------------------------------------------- */
+
+.workbench[hidden] {
+  display: none;
+}
+
+.usage-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px;
+}
+
+.usage-header h1,
+.usage-cluster h2 {
+  margin: 0;
+}
+
+.usage-summary,
+.usage-description,
+.usage-file,
+.usage-meta {
+  color: var(--text-secondary);
+}
+
+.usage-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.usage-count {
+  font-weight: normal;
+  color: var(--text-secondary);
+}
+
+.usage-list {
+  list-style: none;
+  margin: 8px 0 24px;
+  padding: 0;
+}
+
+.usage-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.usage-file {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+/* States & Variants panel ------------------------------------------------ */
+
+.states-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px;
+}
+
+.states-section {
+  margin-bottom: 32px;
+}
+
+.states-section h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text-primary);
+}
+
+.states-description {
+  margin: 0 0 16px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+.states-description code {
+  background: var(--surface-card);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.pseudo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.pseudo-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-card);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background 0.1s,
+    border-color 0.1s,
+    color 0.1s;
+}
+
+.pseudo-toggle:hover {
+  background: var(--surface-card-hover);
+  border-color: var(--border-strong);
+}
+
+.pseudo-toggle:has(input:checked) {
+  background: var(--action-tint);
+  border-color: var(--action-primary);
+  color: var(--text-accent);
+}
+
+.pseudo-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--action-primary);
+}
+
+.pseudo-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.variant-list,
+.class-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.variant-item,
+.class-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.variant-item code,
+.class-item code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--text-accent);
+}
+
+.viewport-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.viewport-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  transition:
+    background 0.1s,
+    border-color 0.1s,
+    color 0.1s;
+}
+
+.viewport-btn:hover:not(:disabled) {
+  background: var(--surface-card-hover);
+  border-color: var(--border-strong);
+}
+
+.viewport-btn.is-active {
+  background: var(--action-tint);
+  border-color: var(--action-primary);
+  color: var(--text-accent);
+}
+
+.viewport-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.viewport-width {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.custom-width-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.custom-width-input label {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.custom-width-input input[type="number"] {
+  width: 100px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+}
+
+.custom-width-input input[type="number"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--action-tint);
+}
+
+.custom-width-input .unit {
+  font-weight: 500;
+  color: var(--text-tertiary);
 }

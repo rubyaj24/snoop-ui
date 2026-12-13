@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { glob } from 'tinyglobby';
-import { ConfigSchema } from '../schema/config.js';
+import {
+  ConfigSchema,
+  type ExtractCandidateConfig,
+  type ResolvedConfig,
+} from '../schema/config.js';
 import {
   ManifestSchema,
   sortManifest,
@@ -21,7 +25,7 @@ import {
   type DiagnosticsFile,
 } from '../schema/diagnostics.js';
 import { mapLimit } from '../utils/async.js';
-import { ALWAYS_IGNORED } from '../utils/globs.js';
+import { ALWAYS_IGNORED, matchesAnyGlob } from '../utils/globs.js';
 import { sanitizeMessage, toPosixPath } from '../utils/paths.js';
 import { analyzeFile } from './analyze.js';
 import { createImportResolver } from './resolve.js';
@@ -30,10 +34,11 @@ import {
   ScannerCacheSchema,
   type ComponentAnalysis,
   type FileAnalysis,
+  type ReExport,
   type ScannerCache,
 } from './types.js';
 
-const CACHE_PATH = '.snoop/cache/scanner.v2.json';
+const CACHE_PATH = '.snoop/cache/scanner.v5.json';
 const READ_CONCURRENCY = 8;
 
 export interface ScanProjectOptions {
@@ -42,6 +47,10 @@ export interface ScanProjectOptions {
   exclude?: string[];
   /** Extra CSS token files from `snoop.config.ts`. */
   tokens?: string[];
+  /** `extractCandidate` thresholds and page globs from `snoop.config.ts`. */
+  extractCandidate?: Partial<ExtractCandidateConfig>;
+  /** Rule severities and `'off'` switches from `snoop.config.ts`. */
+  rules?: Partial<ResolvedConfig['rules']>;
   /** Cache parsed files by content hash. Enabled by default. */
   cache?: boolean;
   /** Resolve Vite CSS Modules class names. The dev plugin supplies this. */
@@ -150,6 +159,14 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
   const nodes: ComponentNode[] = [];
   const usedIds = new Set<string>();
 
+  // Re-exports per file, used to follow barrels from an import to its component.
+  const reExportsByFile = new Map<string, ReExport[]>();
+  for (const analysis of analyses) {
+    if (analysis.reExports.length > 0) {
+      reExportsByFile.set(analysis.file, analysis.reExports);
+    }
+  }
+
   for (const analysis of [...analyses].sort((a, b) => compare(a.file, b.file))) {
     componentsByFile.set(analysis.file, analysis.components);
 
@@ -191,10 +208,127 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
 
   const resolveImport = createImportResolver(cwd, fileSet);
 
+  // Export names imported from each file, including every barrel on the way.
+  const importedExportNames = new Map<string, Set<string>>();
+  // Files whose exports are all treated as used (an unanalysable `import * as`).
+  const allUsedFiles = new Set<string>();
+  // Components re-exported by some barrel.
+  const reExportedComponents = new Set<ComponentAnalysis>();
+  // Components referenced without a JSX parent: entry points, lazy targets, route tables.
+  const referenced = new Set<ComponentAnalysis>();
+
+  const markImported = (file: string, name: string) => {
+    const names = importedExportNames.get(file) ?? new Set<string>();
+    names.add(name);
+    importedExportNames.set(file, names);
+  };
+
+  /**
+   * Follow `exportName` of `file` through named, aliased, and star re-exports.
+   * `visited` holds `file:export` pairs so a re-export cycle ends instead of looping.
+   */
+  const resolveExport = (
+    file: string,
+    exportName: string,
+    visited: Set<string> = new Set(),
+    trail: Array<{ file: string; name: string }> = [],
+  ): { component: ComponentAnalysis; file: string; trail: typeof trail } | null => {
+    const key = `${file}\u0000${exportName}`;
+    if (visited.has(key)) {
+      return null;
+    }
+    visited.add(key);
+    const here = [...trail, { file, name: exportName }];
+
+    const target = selectComponent(componentsByFile.get(file) ?? [], exportName);
+    if (target) {
+      return { component: target, file, trail: here };
+    }
+
+    const fileReExports = reExportsByFile.get(file) ?? [];
+    for (const reExport of fileReExports) {
+      if (reExport.exported !== exportName) {
+        continue;
+      }
+      const sourceFile = resolveImport(file, reExport.source);
+      const found = sourceFile ? resolveExport(sourceFile, reExport.local, visited, here) : null;
+      if (found) {
+        return found;
+      }
+    }
+
+    // `export *` never re-exports `default`.
+    if (exportName !== 'default') {
+      for (const reExport of fileReExports) {
+        if (reExport.exported !== '*') {
+          continue;
+        }
+        const sourceFile = resolveImport(file, reExport.source);
+        const found = sourceFile ? resolveExport(sourceFile, exportName, visited, here) : null;
+        if (found) {
+          return found;
+        }
+      }
+    }
+
+    return null;
+  };
+
+  const resolveBinding = (targetFile: string, imported: string) => {
+    const resolved = resolveExport(targetFile, imported);
+    if (resolved) {
+      for (const hop of resolved.trail) {
+        markImported(hop.file, hop.name);
+      }
+      // The component may be exported under several names; they share one use.
+      for (const name of resolved.component.exportNames) {
+        markImported(resolved.file, name);
+      }
+    } else {
+      markImported(targetFile, imported);
+    }
+    return resolved;
+  };
+
+  const markAllUsed = (file: string, seen: Set<string> = new Set()) => {
+    if (seen.has(file)) {
+      return;
+    }
+    seen.add(file);
+    allUsedFiles.add(file);
+    for (const reExport of reExportsByFile.get(file) ?? []) {
+      const sourceFile = resolveImport(file, reExport.source);
+      if (sourceFile) {
+        markAllUsed(sourceFile, seen);
+      }
+    }
+  };
+
+  for (const analysis of analyses) {
+    for (const reExport of analysis.reExports) {
+      const sourceFile = resolveImport(analysis.file, reExport.source);
+      if (!sourceFile) {
+        continue;
+      }
+      if (reExport.exported === '*') {
+        for (const file of collectStarFiles(sourceFile, reExportsByFile, resolveImport)) {
+          for (const component of componentsByFile.get(file) ?? []) {
+            reExportedComponents.add(component);
+          }
+        }
+        continue;
+      }
+      const resolved = resolveExport(sourceFile, reExport.local);
+      if (resolved) {
+        reExportedComponents.add(resolved.component);
+      }
+    }
+  }
+
   for (const analysis of analyses) {
     const components = analysis.components;
     const importTargets = new Map<string, ComponentAnalysis>();
-    const namespaceTargets = new Map<string, ComponentAnalysis[]>();
+    const namespaceFiles = new Map<string, string>();
 
     for (const binding of analysis.imports) {
       const targetFile = resolveImport(analysis.file, binding.source);
@@ -202,36 +336,66 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
         continue;
       }
 
-      const targetComponents = componentsByFile.get(targetFile) ?? [];
-
       if (binding.imported === '*') {
-        namespaceTargets.set(binding.local, targetComponents);
+        namespaceFiles.set(binding.local, targetFile);
         continue;
       }
 
-      const target = selectComponent(targetComponents, binding.imported);
+      const resolved = resolveBinding(targetFile, binding.imported);
+      if (resolved) {
+        importTargets.set(binding.local, resolved.component);
+      }
+    }
+
+    // `import * as UI` is used through `UI.Button`. With no JSX member use the
+    // namespace may be passed around, so every export of the file counts as used.
+    for (const [local, targetFile] of namespaceFiles) {
+      if (!analysis.usages.some((usage) => usage.local === local && usage.member)) {
+        markAllUsed(targetFile);
+      }
+    }
+
+    for (const dynamicSource of analysis.dynamicImports) {
+      const targetFile = resolveImport(analysis.file, dynamicSource);
+      if (!targetFile) {
+        continue;
+      }
+      markAllUsed(targetFile);
+      for (const component of componentsByFile.get(targetFile) ?? []) {
+        referenced.add(component);
+      }
+    }
+
+    for (const name of analysis.references) {
+      const target =
+        components.find((component) => component.name === name) ?? importTargets.get(name);
       if (target) {
-        importTargets.set(binding.local, target);
+        referenced.add(target);
       }
     }
 
     for (const usage of analysis.usages) {
       const source = containingComponent(components, usage.start);
-      if (!source) {
-        continue;
-      }
 
       let target: ComponentAnalysis | undefined;
 
       if (usage.member) {
-        const namespace = namespaceTargets.get(usage.local);
-        if (namespace) {
-          target = selectComponent(namespace, usage.member);
+        const namespaceFile = namespaceFiles.get(usage.local);
+        if (namespaceFile) {
+          target = resolveBinding(namespaceFile, usage.member)?.component;
         }
       } else {
         target =
           components.find((component) => component.name === usage.local) ??
           importTargets.get(usage.local);
+      }
+
+      if (!source) {
+        // Rendered outside any component: `createRoot(...).render(<App />)`, route tables.
+        if (target) {
+          referenced.add(target);
+        }
+        continue;
       }
 
       addEdge(
@@ -267,12 +431,154 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
     }
   }
 
+  // Compute usageMap: for each component, list all components that render it (transitive).
+  // A component rendering itself does not make it used.
+  const usageMap: Record<string, string[]> = {};
+  const reverseRenders = new Map<string, Set<string>>();
+  for (const edge of edges.values()) {
+    if (edge.relation === 'renders' && edge.from !== edge.to) {
+      const targets = reverseRenders.get(edge.to) ?? new Set();
+      targets.add(edge.from);
+      reverseRenders.set(edge.to, targets);
+    }
+  }
+
+  for (const node of nodes) {
+    const visited = new Set<string>();
+    const queue = [node.id];
+    const renderers = new Set<string>();
+
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      if (visited.has(current)) continue;
+      visited.add(current);
+
+      for (const parent of reverseRenders.get(current) ?? []) {
+        if (!visited.has(parent)) {
+          renderers.add(parent);
+          queue.push(parent);
+        }
+      }
+    }
+
+    if (renderers.size > 0) {
+      usageMap[node.id] = [...renderers].sort(compare);
+    }
+  }
+
+  // Compute deadComponents: exported components nothing renders or references.
+  // Entry points are exempt: `App`, components in page files and `main.*`, anything
+  // rendered outside a component, lazy-imported, or passed as a value.
+
+  const config = ConfigSchema.parse({
+    include,
+    exclude,
+    ...(options.tokens ? { tokens: options.tokens } : {}),
+    ...(options.extractCandidate ? { extractCandidate: options.extractCandidate } : {}),
+    ...(options.rules ? { rules: options.rules } : {}),
+  });
+  const limits = config.extractCandidate;
+  const pageGlobs = limits.pageGlobs;
+
+  const nodeComponents = new Map<string, ComponentAnalysis>();
+  for (const [component, id] of componentIds) {
+    nodeComponents.set(id, component);
+  }
+
+  const deadComponents: Array<{
+    id: string;
+    name: string;
+    file: string;
+    exportName?: string;
+  }> = [];
+
+  for (const node of nodes) {
+    const component = nodeComponents.get(node.id);
+    if (
+      !node.exportName ||
+      node.name === 'App' ||
+      (usageMap[node.id]?.length ?? 0) > 0 ||
+      (component && referenced.has(component)) ||
+      isEntryFile(node.file, pageGlobs)
+    ) {
+      continue;
+    }
+
+    deadComponents.push({
+      id: node.id,
+      name: node.name,
+      file: node.file,
+      exportName: node.exportName,
+    });
+  }
+
+  // Compute unused exports: exported components no file imports under any of their names.
+  // `re-export` means a barrel forwards it but nobody consumes it; `barrel-file` means the
+  // component lives in a file that itself re-exports others.
+  const unusedExports: Array<{
+    file: string;
+    exportName: string;
+    reason: 'barrel-file' | 're-export' | 'unused';
+  }> = [];
+
+  for (const node of nodes) {
+    const component = nodeComponents.get(node.id);
+    if (!node.exportName || !component || node.name === 'App') {
+      continue;
+    }
+
+    const importedNames = importedExportNames.get(node.file);
+    const isImported =
+      allUsedFiles.has(node.file) ||
+      component.exportNames.some((name) => importedNames?.has(name)) ||
+      referenced.has(component) ||
+      isEntryFile(node.file, pageGlobs);
+
+    if (!isImported) {
+      unusedExports.push({
+        file: node.file,
+        exportName: node.exportName,
+        reason: reExportsByFile.has(node.file)
+          ? 'barrel-file'
+          : reExportedComponents.has(component)
+            ? 're-export'
+            : 'unused',
+      });
+    }
+  }
+
   const styles = await scanStyles({
     cwd,
     ...(options.tokens ? { tokenFiles: options.tokens } : {}),
     exclude,
     inlineStyles: analyses.flatMap((analysis) => analysis.inlineStyles),
     ...(options.resolveCssModules ? { resolveCssModules: options.resolveCssModules } : {}),
+  });
+
+  const jsxBlocks = analyses.flatMap((analysis) => {
+    const isPage = matchesAnyGlob(analysis.file, pageGlobs);
+    const fileComponents = componentsByFile.get(analysis.file) ?? [];
+
+    // Keep only blocks a rule threshold can use; `componentNodes` keeps the full total.
+    const candidates = analysis.jsxBlocks.filter(
+      (block) =>
+        (block.nodes >= limits.minNodes && block.depth >= limits.minDepth) ||
+        block.nodes >= limits.minRepeatNodes ||
+        (isPage && block.textNodes >= limits.minTextNodes),
+    );
+
+    return candidates.map(({ start: _start, end: _end, component, ...block }) => {
+      const owner = component
+        ? fileComponents.find((candidate) => candidate.name === component)
+        : undefined;
+
+      return {
+        file: analysis.file,
+        ...block,
+        component: (owner && componentIds.get(owner)) ?? null,
+        isPage,
+      };
+    });
   });
 
   const manifest = ManifestSchema.parse(
@@ -282,15 +588,14 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
       nodes,
       edges: [...edges.values()],
       errors,
+      usageMap,
+      deadComponents,
+      unusedExports,
+      jsxBlocks,
     }),
   );
 
   // Run rules to generate diagnostics
-  const config = ConfigSchema.parse({
-    include,
-    exclude,
-    ...(options.tokens ? { tokens: options.tokens } : {}),
-  });
   const rulesResult = createRulesEngine({ manifest, styleIndex: styles, config });
   const diagnostics = DiagnosticsFileSchema.parse(
     sortDiagnostics({
@@ -327,6 +632,34 @@ function selectComponent(
     components.find((component) => component.exportNames.includes(imported)) ??
     components.find((component) => component.name === imported)
   );
+}
+
+function isEntryFile(file: string, pageGlobs: readonly string[]): boolean {
+  return /(^|\/)main\.(tsx?|jsx?)$/.test(file) || matchesAnyGlob(file, pageGlobs);
+}
+
+/** `file` plus every file reachable from it through `export *`. */
+function collectStarFiles(
+  file: string,
+  reExportsByFile: ReadonlyMap<string, readonly ReExport[]>,
+  resolveImport: (from: string, specifier: string) => string | undefined | null,
+  seen: Set<string> = new Set(),
+): string[] {
+  if (seen.has(file)) {
+    return [];
+  }
+  seen.add(file);
+  const files = [file];
+  for (const reExport of reExportsByFile.get(file) ?? []) {
+    if (reExport.exported !== '*') {
+      continue;
+    }
+    const sourceFile = resolveImport(file, reExport.source);
+    if (sourceFile) {
+      files.push(...collectStarFiles(sourceFile, reExportsByFile, resolveImport, seen));
+    }
+  }
+  return files;
 }
 
 function containingComponent(

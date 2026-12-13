@@ -1,6 +1,8 @@
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { parseMeasuredPayload } from '../runtime/protocol.js';
+import type { SweepConfig } from '../schema/config.js';
 import { createOriginSet, normalizeOrigin } from './origins.js';
 import type { ScanService } from './service.js';
 
@@ -12,13 +14,16 @@ export type SnoopMiddleware = (
 ) => void;
 
 export interface SnoopMiddlewareOptions {
-  service: Pick<ScanService, 'getSnapshot' | 'getStyles' | 'getDiagnostics' | 'token'>;
+  service: Pick<ScanService, 'getSnapshot' | 'getStyles' | 'getDiagnostics' | 'token'> &
+    Partial<Pick<ScanService, 'getMeasuredDiagnostics'>>;
   /** Directory containing the built dashboard (`index.html` plus assets). */
   clientDir: string;
   basePath?: string;
   appUrl?: string;
   /** Optional editor link template, for example `vscode://file/{file}:{line}:{col}`. */
   editor?: string;
+  /** Route sweep settings exposed through `/__snoop/session`. Defaults apply when omitted. */
+  sweep?: SweepConfig;
   /** Optional source of the number of connected runtime agents. */
   agents?: { agentCount(): number };
   /** Optional path to the built agent.js file (for Next.js adapter). */
@@ -33,6 +38,9 @@ export interface SnoopMiddlewareOptions {
 }
 
 const API_PREFIX = '/__snoop';
+const MEASURED_PATH = `${API_PREFIX}/measured`;
+const MAX_MEASURED_BODY_BYTES = 2 * 1024 * 1024;
+const DEFAULT_SWEEP: SweepConfig = { routes: [], maxRoutes: 20, settleMs: 800 };
 const MIME_TYPES = new Map<string, string>([
   ['.css', 'text/css; charset=utf-8'],
   ['.html', 'text/html; charset=utf-8'],
@@ -81,14 +89,16 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
 
     setSecurityHeaders(res);
 
-    const corsOrigin = allowedCorsOrigin(req, allowedOrigins);
+    // The measured endpoint is same-origin only: it never gets CORS headers.
+    const isMeasured = pathname === MEASURED_PATH;
+    const corsOrigin = isMeasured ? undefined : allowedCorsOrigin(req, allowedOrigins);
     if (isApiPath(pathname) && corsOrigin) {
       res.setHeader('Access-Control-Allow-Origin', corsOrigin);
       res.setHeader('Vary', 'Origin');
     }
 
     if (req.method === 'OPTIONS' && isApiPath(pathname)) {
-      if (!corsOrigin) {
+      if (!corsOrigin || isMeasured) {
         sendJson(res, req, 403, { error: 'Origin not allowed' });
         return;
       }
@@ -100,6 +110,17 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
       }
       res.statusCode = 204;
       res.end();
+      return;
+    }
+
+    if (isMeasured && req.method === 'POST') {
+      void handleMeasured(req, res, options.service);
+      return;
+    }
+
+    if (isMeasured && req.method !== 'GET' && req.method !== 'HEAD') {
+      res.setHeader('Allow', 'POST');
+      sendJson(res, req, 405, { error: 'Method not allowed' });
       return;
     }
 
@@ -120,6 +141,7 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
           token: options.service.token,
           basePath,
           appUrl,
+          sweep: options.sweep ?? DEFAULT_SWEEP,
           ...(options.editor ? { editor: options.editor } : {}),
         });
         return;
@@ -170,6 +192,105 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
   };
 }
 
+async function handleMeasured(
+  req: IncomingMessage,
+  res: ServerResponse,
+  service: SnoopMiddlewareOptions['service'],
+): Promise<void> {
+  const origin = req.headers.origin;
+  if (origin !== undefined && !isSameHostOrigin(origin, req.headers.host)) {
+    sendJson(res, req, 403, { error: 'Cross-origin requests are not allowed' });
+    return;
+  }
+
+  const token = req.headers['x-snoop-token'];
+  if (typeof token !== 'string' || token !== service.token) {
+    sendJson(res, req, 401, { error: 'Missing or invalid session token' });
+    return;
+  }
+
+  const contentType = req.headers['content-type'];
+  if (typeof contentType !== 'string' || !/^application\/json(\s*;|$)/i.test(contentType.trim())) {
+    sendJson(res, req, 415, { error: 'Content-Type must be application/json' });
+    return;
+  }
+
+  const declared = Number(req.headers['content-length']);
+  if (Number.isFinite(declared) && declared > MAX_MEASURED_BODY_BYTES) {
+    sendJson(res, req, 413, { error: 'Request body too large' });
+    return;
+  }
+
+  const body = await readLimitedBody(req, MAX_MEASURED_BODY_BYTES);
+  if (body === undefined) {
+    // Stop reading the oversized upload and close the connection after the 413.
+    res.setHeader('Connection', 'close');
+    sendJson(res, req, 413, { error: 'Request body too large' });
+    return;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    sendJson(res, req, 400, { error: 'Body must be valid JSON' });
+    return;
+  }
+
+  const payload = parseMeasuredPayload(parsed);
+  if (!payload) {
+    sendJson(res, req, 400, { error: 'Body must be { route, elements } with valid elements' });
+    return;
+  }
+
+  if (!service.getMeasuredDiagnostics) {
+    sendJson(res, req, 404, { error: 'Not found' });
+    return;
+  }
+
+  sendJson(res, req, 200, {
+    route: payload.route,
+    diagnostics: service.getMeasuredDiagnostics(payload.elements),
+  });
+}
+
+function isSameHostOrigin(origin: string, host: string | undefined): boolean {
+  if (!host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+/** Resolves to the UTF-8 body, or undefined when it exceeds `limit` bytes. */
+function readLimitedBody(req: IncomingMessage, limit: number): Promise<string | undefined> {
+  return new Promise((resolvePromise) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let done = false;
+
+    const finish = (value: string | undefined) => {
+      if (done) return;
+      done = true;
+      resolvePromise(value);
+    };
+
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.byteLength;
+      if (size > limit) {
+        chunks.length = 0;
+        finish(undefined);
+        req.pause();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => finish(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', () => finish(undefined));
+  });
+}
+
 export function normalizeBasePath(value: string): string {
   const trimmed = value.trim();
   const withLeadingSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
@@ -186,7 +307,12 @@ function matchesBasePath(pathname: string, basePath: string): boolean {
     return pathname === '/';
   }
 
-  return pathname === basePath || pathname === `${basePath}/`;
+  return (
+    pathname === basePath ||
+    pathname === `${basePath}/` ||
+    pathname === `${basePath}/usage` ||
+    pathname === `${basePath}/usage/`
+  );
 }
 
 function allowedCorsOrigin(req: IncomingMessage, allowed: ReadonlySet<string>): string | undefined {
