@@ -82,6 +82,9 @@ export type AgentMessage =
   | { kind: 'click'; src: string }
   | { kind: 'hover'; src: string | null };
 
+/** Pseudo-states that can be forced on an element. */
+export type PseudoState = 'hover' | 'focus' | 'active' | 'focus-visible' | 'focus-within';
+
 /** Messages sent by the dashboard to the runtime agent. */
 export type DashboardMessage =
   | { kind: 'measure'; enabled: boolean }
@@ -93,7 +96,9 @@ export type DashboardMessage =
       /** Scroll the first source to the centre of the viewport. */
       reveal?: boolean;
     }
-  | { kind: 'sync' };
+  | { kind: 'sync' }
+  | { kind: 'pseudo'; src: string; pseudo: PseudoState; enabled: boolean }
+  | { kind: 'viewport'; width: number };
 
 export type RelayPayload = AgentMessage | DashboardMessage;
 
@@ -140,6 +145,15 @@ export function isDashboardMessage(value: unknown): value is DashboardMessage {
       return isArray(value.srcs, isNonEmptyString) && isOptionalBoolean(value.reveal);
     case 'sync':
       return true;
+    case 'pseudo':
+      return (
+        isNonEmptyString(value.src) &&
+        isNonEmptyString(value.pseudo) &&
+        ['hover', 'focus', 'active', 'focus-visible', 'focus-within'].includes(value.pseudo) &&
+        typeof value.enabled === 'boolean'
+      );
+    case 'viewport':
+      return typeof value.width === 'number' && value.width > 0;
     default:
       return false;
   }
@@ -202,7 +216,7 @@ function isRect(value: unknown): value is Rect {
   );
 }
 
-function isMeasuredElement(value: unknown): value is MeasuredElement {
+export function isMeasuredElement(value: unknown): value is MeasuredElement {
   return (
     isRecord(value) &&
     isNonEmptyString(value.src) &&
@@ -231,6 +245,31 @@ function isMatchedDeclaration(value: unknown): value is MatchedDeclaration {
     typeof value.value === 'string' &&
     typeof value.important === 'boolean'
   );
+}
+
+/** Largest element list accepted by `parseMeasuredPayload`. */
+export const MAX_MEASURED_ELEMENTS = 5000;
+
+export interface MeasuredPayload {
+  route: string;
+  elements: MeasuredElement[];
+}
+
+/** Validate the body of `POST /__snoop/measured`. Returns undefined when invalid. */
+export function parseMeasuredPayload(value: unknown): MeasuredPayload | undefined {
+  if (
+    !isRecord(value) ||
+    typeof value.route !== 'string' ||
+    !value.route.startsWith('/') ||
+    value.route.length > 2048 ||
+    !Array.isArray(value.elements) ||
+    value.elements.length > MAX_MEASURED_ELEMENTS ||
+    !value.elements.every(isMeasuredElement)
+  ) {
+    return undefined;
+  }
+
+  return { route: value.route, elements: value.elements as MeasuredElement[] };
 }
 
 function isArray<T>(value: unknown, guard: (item: unknown) => item is T): value is T[] {

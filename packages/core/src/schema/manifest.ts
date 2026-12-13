@@ -42,12 +42,53 @@ export type ScanError = z.infer<typeof ScanErrorSchema>;
 export const TokenTableSchema = z.record(z.string(), z.string());
 export type TokenTable = z.infer<typeof TokenTableSchema>;
 
+export const UsageMapSchema = z.record(z.string(), z.array(z.string()));
+export type UsageMap = z.infer<typeof UsageMapSchema>;
+
+export const DeadComponentSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  file: z.string().min(1),
+  exportName: z.string().optional(),
+});
+export type DeadComponent = z.infer<typeof DeadComponentSchema>;
+
+export const UnusedExportSchema = z.object({
+  file: z.string().min(1),
+  exportName: z.string().min(1),
+  reason: z.enum(['barrel-file', 're-export', 'unused']),
+});
+export type UnusedExport = z.infer<typeof UnusedExportSchema>;
+
+export const ManifestJsxBlockSchema = z.object({
+  file: PosixPathSchema,
+  range: RangeSchema,
+  nodes: z.number().int().positive(),
+  depth: z.number().int().positive(),
+  hash: z.string().min(1),
+  /** Component id of the smallest enclosing component, or null. */
+  component: z.string().min(1).nullable(),
+  isPage: z.boolean(),
+  textNodes: z.number().int().nonnegative(),
+  componentUsages: z.number().int().nonnegative(),
+  root: z.boolean(),
+  mapRoot: z.boolean(),
+  inLoop: z.boolean(),
+  componentNodes: z.number().int().positive(),
+  heading: z.string().min(1).optional(),
+});
+export type ManifestJsxBlock = z.infer<typeof ManifestJsxBlockSchema>;
+
 export const ManifestSchema = z.object({
   version: z.literal(MANIFEST_VERSION),
   tokens: TokenTableSchema.default({}),
   nodes: z.array(ComponentNodeSchema).default([]),
   edges: z.array(EdgeSchema).default([]),
   errors: z.array(ScanErrorSchema).default([]),
+  usageMap: UsageMapSchema.default({}),
+  deadComponents: z.array(DeadComponentSchema).default([]),
+  unusedExports: z.array(UnusedExportSchema).default([]),
+  jsxBlocks: z.array(ManifestJsxBlockSchema).default([]),
 });
 export type Manifest = z.infer<typeof ManifestSchema>;
 
@@ -72,5 +113,22 @@ export function sortManifest(manifest: Manifest): Manifest {
       const right = `${b.file}\u0000${b.code}\u0000${b.message}`;
       return compareStrings(left, right);
     }),
+    usageMap: Object.fromEntries(
+      Object.entries(manifest.usageMap ?? {}).sort(([a], [b]) => compareStrings(a, b)),
+    ),
+    deadComponents: [...(manifest.deadComponents ?? [])].sort((a, b) =>
+      compareStrings(`${a.file}\u0000${a.name}`, `${b.file}\u0000${b.name}`),
+    ),
+    unusedExports: [...(manifest.unusedExports ?? [])].sort((a, b) =>
+      compareStrings(`${a.file}\u0000${a.exportName}`, `${b.file}\u0000${b.exportName}`),
+    ),
+    jsxBlocks: [...(manifest.jsxBlocks ?? [])].sort(
+      (a, b) =>
+        compareStrings(a.file, b.file) ||
+        a.range.start.line - b.range.start.line ||
+        a.range.start.col - b.range.start.col ||
+        b.nodes - a.nodes ||
+        compareStrings(a.hash, b.hash),
+    ),
   };
 }

@@ -1,10 +1,11 @@
 import type { Manifest } from '../schema/manifest.js';
 import type { StyleIndex } from '../schema/styles.js';
-import type { DiagnosticsFile } from '../schema/diagnostics.js';
+import type { Diagnostic, DiagnosticsFile } from '../schema/diagnostics.js';
 import {
   isAgentMessage,
   type AgentMessage,
   type DashboardMessage,
+  type MeasuredElement,
   type RelayEnvelope,
 } from '../runtime/protocol.js';
 
@@ -43,7 +44,17 @@ export interface SessionInfo {
   appUrl: string;
   /** Optional editor link template, for example `vscode://file/{file}:{line}:{col}`. */
   editor?: string;
+  /** Route sweep settings from `snoop.config.ts`, with defaults applied. */
+  sweep?: SweepSettings;
 }
+
+export interface SweepSettings {
+  routes: string[];
+  maxRoutes: number;
+  settleMs: number;
+}
+
+export const DEFAULT_SWEEP: SweepSettings = { routes: [], maxRoutes: 20, settleMs: 800 };
 
 export interface SocketHandlers {
   onOpen?: () => void;
@@ -83,6 +94,34 @@ export function fetchDiagnostics(): Promise<DiagnosticsFile> {
 
 export function fetchStatus(): Promise<ScanStatusInfo> {
   return fetchJson<ScanStatusInfo>(`${API_PREFIX}/status`);
+}
+
+/**
+ * Run the measured rules over one route's elements on the server. The endpoint
+ * only computes: nothing is written and the result is not added to the manifest.
+ */
+export async function postMeasured(
+  token: string,
+  route: string,
+  elements: readonly MeasuredElement[],
+): Promise<Diagnostic[]> {
+  const response = await fetch(`${API_PREFIX}/measured`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'x-snoop-token': token,
+    },
+    body: JSON.stringify({ route, elements }),
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    throw new Error(`Snoop API request failed: ${response.status} ${response.statusText}`);
+  }
+
+  const body = (await response.json()) as { diagnostics?: Diagnostic[] };
+  return Array.isArray(body.diagnostics) ? body.diagnostics : [];
 }
 
 /**

@@ -12,10 +12,12 @@ import {
   type ScanService,
   type ScanSnapshot,
 } from '../../src/server/index.js';
+import { runMeasuredRules } from '../../src/rules/index.js';
+import { ConfigSchema } from '../../src/schema/config.js';
 
 type MiddlewareService = Pick<
   ScanService,
-  'getSnapshot' | 'getStyles' | 'getDiagnostics' | 'token'
+  'getSnapshot' | 'getStyles' | 'getDiagnostics' | 'token' | 'getMeasuredDiagnostics'
 >;
 
 let server: Server | undefined;
@@ -79,6 +81,13 @@ function createService(): MiddlewareService {
       ],
     }),
     getDiagnostics: () => emptyDiagnostics(),
+    getMeasuredDiagnostics: (elements) =>
+      runMeasuredRules({
+        manifest: snapshot.manifest,
+        styleIndex: emptyStyleIndex(),
+        config: ConfigSchema.parse({}),
+        measuredElements: elements,
+      }).diagnostics,
   };
 }
 
@@ -211,6 +220,7 @@ describe('createSnoopMiddleware', () => {
       token: 'session-token',
       basePath: '/ui',
       appUrl: '/',
+      sweep: { routes: [], maxRoutes: 20, settleMs: 800 },
     });
 
     const manifest = await fetch(`${url}/__snoop/manifest`);
@@ -337,3 +347,123 @@ async function createClientDirAt(directory: string): Promise<void> {
   await mkdir(directory, { recursive: true });
   await writeFile(join(directory, 'index.html'), '<!doctype html><title>Snoop</title>', 'utf8');
 }
+
+describe('POST /__snoop/measured', () => {
+  const rect = { x: 0, y: 0, width: 0, height: 10, top: 0, left: 0, right: 0, bottom: 10 };
+  const body = JSON.stringify({
+    route: '/pricing',
+    elements: [{ src: 'src/App.tsx:3:4', tag: 'div', rect }],
+  });
+  const headers = { 'x-snoop-token': 'session-token', 'content-type': 'application/json' };
+
+  async function boot(): Promise<string> {
+    clientDir = await createClientDir();
+    return start();
+  }
+
+  it('returns measured-rule diagnostics for the supplied elements', async () => {
+    const url = await boot();
+    const response = await fetch(`${url}/__snoop/measured`, { method: 'POST', headers, body });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('access-control-allow-origin')).toBeNull();
+    const json = (await response.json()) as { route: string; diagnostics: Array<{ code: string }> };
+    expect(json.route).toBe('/pricing');
+    expect(json.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['layout/zero-size']);
+  });
+
+  it('rejects a missing or wrong token', async () => {
+    const url = await boot();
+    const missing = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    });
+    const wrong = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers: { ...headers, 'x-snoop-token': 'nope' },
+      body,
+    });
+
+    expect(missing.status).toBe(401);
+    expect(wrong.status).toBe(401);
+  });
+
+  it('rejects cross-origin requests and sends no CORS headers', async () => {
+    const url = await boot();
+    const response = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers: { ...headers, Origin: 'http://localhost:3000' },
+      body,
+    });
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get('access-control-allow-origin')).toBeNull();
+
+    const preflight = await fetch(`${url}/__snoop/measured`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'http://localhost:3000' },
+    });
+    expect(preflight.status).toBe(403);
+  });
+
+  it('rejects oversize bodies', async () => {
+    const url = await boot();
+    const response = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ route: '/', elements: [], pad: 'x'.repeat(2 * 1024 * 1024) }),
+    });
+
+    expect(response.status).toBe(413);
+  });
+
+  it('rejects oversize streamed bodies without a content length', async () => {
+    const url = await boot();
+    const chunk = new TextEncoder().encode('x'.repeat(256 * 1024));
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent++ >= 12) controller.close();
+        else controller.enqueue(chunk);
+      },
+    });
+    const response = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers,
+      body,
+      duplex: 'half',
+    } as RequestInit);
+
+    expect(response.status).toBe(413);
+  });
+
+  it('rejects malformed bodies', async () => {
+    const url = await boot();
+    const post = (payload: string) =>
+      fetch(`${url}/__snoop/measured`, { method: 'POST', headers, body: payload });
+
+    expect((await post('{not json')).status).toBe(400);
+    expect((await post(JSON.stringify({ route: 'pricing', elements: [] }))).status).toBe(400);
+    expect((await post(JSON.stringify({ route: '/', elements: [{ src: 'a' }] }))).status).toBe(400);
+    expect(
+      (
+        await fetch(`${url}/__snoop/measured`, {
+          method: 'POST',
+          headers: { 'x-snoop-token': 'session-token', 'content-type': 'text/plain' },
+          body,
+        })
+      ).status,
+    ).toBe(415);
+  });
+
+  it('keeps other routes read-only', async () => {
+    const url = await boot();
+    const other = await fetch(`${url}/__snoop/manifest`, { method: 'POST', headers, body });
+    expect(other.status).toBe(405);
+    expect(other.headers.get('allow')).toBe('GET, HEAD');
+
+    const put = await fetch(`${url}/__snoop/measured`, { method: 'PUT', headers, body });
+    expect(put.status).toBe(405);
+  });
+});

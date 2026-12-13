@@ -13,6 +13,44 @@ export const DEFAULT_EXCLUDE = [
   '**/*.stories.{js,jsx,ts,tsx}',
 ] as const;
 
+/** Route and page files. Matched against POSIX paths relative to the project root. */
+export const DEFAULT_PAGE_GLOBS = [
+  'pages/**',
+  'src/pages/**',
+  'routes/**',
+  'src/routes/**',
+  'app/**/{page,layout,template}.{js,jsx,ts,tsx}',
+  'src/app/**/{page,layout,template}.{js,jsx,ts,tsx}',
+  // Monorepo layouts: `apps/web/src/pages`, `packages/site/app/...`.
+  '{apps,packages}/*/{pages,src/pages,routes,src/routes}/**',
+  '{apps,packages}/*/{app,src/app}/**/{page,layout,template}.{js,jsx,ts,tsx}',
+] as const;
+
+export const ExtractCandidateSchema = z.object({
+  /** Minimum JSX nodes for a block to count as large. */
+  minNodes: z.number().int().positive().default(25),
+  /** Minimum element nesting for a block to count as large. */
+  minDepth: z.number().int().positive().default(4),
+  /** Minimum JSX nodes for a block to count as repeated markup. */
+  minRepeatNodes: z.number().int().positive().default(6),
+  /** Number of structurally identical blocks needed to report repetition. */
+  minRepeatCount: z.number().int().min(2).default(2),
+  /** Hardcoded text nodes needed to flag page copy that is not componentized. */
+  minTextNodes: z.number().int().positive().default(5),
+  pageGlobs: z.array(z.string()).default([...DEFAULT_PAGE_GLOBS]),
+});
+export type ExtractCandidateConfig = z.output<typeof ExtractCandidateSchema>;
+
+export const SweepSchema = z.object({
+  /** Routes to measure in a sweep, for example `['/', '/pricing']`. */
+  routes: z.array(z.string().startsWith('/')).default([]),
+  /** Upper bound on routes measured in one sweep, including discovered links. */
+  maxRoutes: z.number().int().positive().max(100).default(20),
+  /** Milliseconds to wait for a route to settle before reading measurements. */
+  settleMs: z.number().int().min(100).max(10000).default(800),
+});
+export type SweepConfig = z.output<typeof SweepSchema>;
+
 export const ConfigSchema = z.object({
   include: z.array(z.string()).default([...DEFAULT_INCLUDE]),
   exclude: z.array(z.string()).default([...DEFAULT_EXCLUDE]),
@@ -32,6 +70,15 @@ export const ConfigSchema = z.object({
       px: z.number().nonnegative(),
     })
     .default({ px: 10 }),
+  extractCandidate: ExtractCandidateSchema.default({
+    minNodes: 25,
+    minDepth: 4,
+    minRepeatNodes: 6,
+    minRepeatCount: 2,
+    minTextNodes: 5,
+    pageGlobs: [...DEFAULT_PAGE_GLOBS],
+  }),
+  sweep: SweepSchema.default({ routes: [], maxRoutes: 20, settleMs: 800 }),
   baseline: z.string().default('.snoop/baseline.json'),
   basePath: z.string().startsWith('/').default('/ui'),
   appUrl: z.string().default('/'),
@@ -54,6 +101,8 @@ export const ConfigSchema = z.object({
     'layout/overflow': 'info',
     'a11y/contrast': 'warning',
     'a11y/axe': 'off',
+    // 0.x read-only rule
+    'component/extract-candidate': 'info',
   }),
   editor: z.string().optional(),
 });

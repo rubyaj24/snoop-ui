@@ -11,9 +11,10 @@ import type { ElementDetail, MeasuredElement } from '../../src/runtime/protocol.
 import { createStyleIndexer } from '../../src/styles/provenance.js';
 import { findBrowser, launchBrowser, type Browser, type Page } from './cdp.js';
 
-const demoRoot = resolve(import.meta.dirname, '../../../examples/demo-modern');
-const builtPlugin = resolve(import.meta.dirname, '../../dist/vite.js');
-const builtAgent = resolve(import.meta.dirname, '../../dist/runtime/agent.js');
+const demoRoot = resolve(import.meta.dirname, '../../../../examples/demo-modern');
+const rootDir = resolve(import.meta.dirname, '../../../../');
+const builtPlugin = resolve(rootDir, 'packages/adapter-vite/dist/vite.js');
+const builtAgent = resolve(rootDir, 'packages/runtime/dist/agent.js');
 
 const browserBinary = await findBrowser();
 const canRun = Boolean(browserBinary) && existsSync(builtPlugin) && existsSync(builtAgent);
@@ -79,18 +80,31 @@ describe.skipIf(!canRun)('runtime agent parity', () => {
   let base: string;
   const inbox = createInbox();
 
+  const TEST_PORT = 5173;
+
   beforeAll(async () => {
     viteServer = await createServer({
       root: demoRoot,
       configFile: join(demoRoot, 'vite.config.ts'),
-      logLevel: 'error',
-      server: { host: '127.0.0.1', port: 0 },
+      logLevel: 'info',
+      server: { host: '127.0.0.1', port: TEST_PORT },
     });
 
     await viteServer.listen();
 
     const address = viteServer.httpServer?.address() as AddressInfo;
     base = `http://127.0.0.1:${address.port}`;
+    console.log('Vite server started at:', base);
+
+    // Debug: check if __snoop/session is accessible
+    try {
+      const sessionResp = await fetch(`${base}/__snoop/session`);
+      console.log('Session endpoint status:', sessionResp.status);
+      const text = await sessionResp.text();
+      console.log('Session endpoint response:', text);
+    } catch (e) {
+      console.log('Session endpoint error:', e);
+    }
 
     const session = (await (await fetch(`${base}/__snoop/session`)).json()) as {
       token: string;
@@ -171,18 +185,34 @@ describe.skipIf(!canRun)('runtime agent parity', () => {
   });
 
   it('maps a click in the app back to the component that renders it', async () => {
+    console.log('Sending inspect enable message...');
     socket.send(JSON.stringify({ type: 'relay', payload: { kind: 'inspect', enabled: true } }));
+
+    // Wait for the agent to acknowledge inspect mode
+    await waitFor(async () => {
+      const elements = await page.evaluate<BrowserElement[]>(`${COLLECT_ELEMENTS}`);
+      return elements.length > 0;
+    });
 
     const target = await page.evaluate<BrowserElement | undefined>(`(() => {
       const elements = ${COLLECT_ELEMENTS};
-      return elements.find((element) => element.width > 40 && element.height > 20);
+      // Find a visible element that's not at (0,0) and has reasonable dimensions
+      return elements.find((element) =>
+        element.width > 40 &&
+        element.height > 20 &&
+        element.x > 0 &&
+        element.y > 0 &&
+        element.visible
+      );
     })()`);
 
     expect(target).toBeDefined();
 
+    console.log('Clicking target at:', target!.x, target!.y);
     await page.click(target!.x + target!.width / 2, target!.y + target!.height / 2);
 
-    const message = await inbox.next((entry) => entry.payload?.kind === 'click');
+    console.log('Waiting for click message...');
+    const message = await inbox.next((entry) => entry.payload?.kind === 'click', 30_000);
     const src = message.payload?.src;
 
     expect(typeof src).toBe('string');

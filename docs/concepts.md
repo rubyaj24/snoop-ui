@@ -24,8 +24,23 @@ The graph has two edge kinds:
 JSX edges are `EXTRACTED` because the source proves the relationship. A broken
 file becomes an entry in `manifest.errors`; it never aborts the scan. Parsed
 files are cached by SHA-256 content hash in
-`.snoop/cache/scanner.v2.json`, so a rescan only re-parses changed files. The
+`.snoop/cache/scanner.v5.json`, so a rescan only re-parses changed files. The
 cache is an optimization: corrupt or unreadable cache data is ignored.
+
+Imports resolve through named, aliased (`export { default as Button }`), and star
+(`export *`) re-exports, and through `import * as UI` namespaces. A re-export
+cycle ends without a result. `manifest.usageMap`, `deadComponents`, and
+`unusedExports` are built from those edges. A component is not dead when it is
+`App`, lives in `main.*` or a page file (`extractCandidate.pageGlobs`), is
+rendered outside any component (`createRoot(...).render(<Shell />)`, route
+tables), is imported with `import()`, or is passed as a value
+(`component={Page}`, `{ Component: Page }`, `withAuth(Page)`). A component that
+renders only itself is still dead. `unusedExports` reason `re-export` means a
+barrel forwards the component but nothing imports it, and `barrel-file` means the
+component lives in a file that itself re-exports others. The imports graph is the
+`imports` edges, which exist only for single-component modules. The dashboard
+shows all of this at `/ui/usage`, including clusters by usage frequency (see
+[UI reference](ui-reference.md)).
 
 ## Diagnostics
 

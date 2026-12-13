@@ -3,6 +3,7 @@ import type { StyleIndex } from '../schema/styles.js';
 import type { ResolvedConfig, RuleSetting } from '../schema/config.js';
 import type { Diagnostic } from '../schema/diagnostics.js';
 import type { MeasuredElement, Rect } from '../runtime/protocol.js';
+import { runExtractCandidate } from './extract-candidate.js';
 import { parseSourceLocation } from '../scanner/containment.js';
 
 export type RuleName =
@@ -21,7 +22,8 @@ export type RuleName =
   | 'layout/zero-size'
   | 'layout/overflow'
   | 'a11y/contrast'
-  | 'a11y/axe';
+  | 'a11y/axe'
+  | 'component/extract-candidate';
 
 /** A rule can be toggled or given a one-off severity by a caller. */
 export type RuleOverride = boolean | RuleSetting;
@@ -57,6 +59,7 @@ export const RULE_NAMES: RuleName[] = [
   'layout/overflow',
   'a11y/contrast',
   'a11y/axe',
+  'component/extract-candidate',
 ];
 
 /**
@@ -64,6 +67,37 @@ export const RULE_NAMES: RuleName[] = [
  * measurements. `snoop.config.ts` supplies the default severity; an explicit
  * override from a caller wins. `'off'` always disables a rule.
  */
+/**
+ * Rules that only need `MeasuredElement` data, so a route sweep can run them on
+ * measurements posted by the dashboard. `a11y/contrast` and `a11y/axe` are
+ * excluded because they need per-element `ElementDetail` (computed colours and
+ * axe results), which a `MeasuredElement` does not carry.
+ */
+export const MEASURED_RULE_NAMES: readonly RuleName[] = [
+  'layout/proximity',
+  'render/error',
+  'console/error',
+  'image/failed',
+  'layout/zero-size',
+  'layout/overflow',
+];
+
+/** Run only the measured rules. Config severity and `'off'` are honoured. */
+export function runMeasuredRules(
+  context: RuleContext,
+  overrides: Partial<Record<RuleName, RuleOverride>> = {},
+): RuleResult {
+  const diagnostics: Diagnostic[] = [];
+
+  for (const rule of RULES) {
+    if (MEASURED_RULE_NAMES.includes(rule.name)) {
+      diagnostics.push(...runRule(context, rule, overrides));
+    }
+  }
+
+  return { diagnostics };
+}
+
 export function createRulesEngine(
   context: RuleContext,
   overrides: Partial<Record<RuleName, RuleOverride>> = {},
@@ -94,6 +128,7 @@ const RULES: Array<{ name: RuleName; run: Rule }> = [
   { name: 'layout/overflow', run: runOverflowElement },
   { name: 'a11y/contrast', run: runContrastCheck },
   { name: 'a11y/axe', run: runAxeCheck },
+  { name: 'component/extract-candidate', run: runExtractCandidate },
 ];
 
 function runRule(
@@ -352,7 +387,7 @@ function runLayoutProximity(context: RuleContext): RuleResult {
           end: { line: location.line, col: location.col + 1 },
         },
         message: `Elements ${first.tag} and ${second.tag} are ${proximityType} proximity (${horizontalGap}px / ${verticalGap}px). Consider adding spacing.`,
-        fingerprint: `layout/proximity:${first.src}:${second.src}:${proximityType}`,
+        fingerprint: `layout/proximity:${stableSrc(first, context.manifest)}:${stableSrc(second, context.manifest)}:${proximityType}`,
       });
     }
   }
@@ -365,6 +400,34 @@ const PIXELS_PER_UNIT: Partial<Record<string, number>> = {
   px: 1,
   rem: 16,
 };
+
+/**
+ * Identity for a measured element that does not depend on which other elements
+ * were measured: `file:Component:tag@dLine:col`, where `dLine` is the line
+ * offset from the start of the smallest enclosing component in the manifest.
+ * Edits above the component and a different route, scroll position or sibling
+ * set keep the identity. Elements from one source position (a list of items)
+ * share a fingerprint. Without an enclosing component the absolute line is
+ * used, which is unique but shifts with edits above it.
+ */
+function stableSrc(element: MeasuredElement, manifest: Manifest): string {
+  const location = parseSourceLocation(element.src);
+  if (!location) return `${element.src}:${element.tag}`;
+
+  let owner: { name: string; startLine: number } | undefined;
+  for (const node of manifest.nodes) {
+    if (node.file !== location.file || !node.loc) continue;
+    const { start, end } = node.loc;
+    if (location.line < start.line || location.line > end.line) continue;
+    if (!owner || start.line > owner.startLine) {
+      owner = { name: node.name, startLine: start.line };
+    }
+  }
+
+  const offset = owner ? location.line - owner.startLine : location.line;
+  const scope = owner ? `${location.file}:${owner.name}` : location.file;
+  return `${scope}:${element.tag}@${offset}:${location.col}`;
+}
 
 function normalizeTokenValue(value: string): string {
   return value.trim().toLowerCase();
@@ -652,7 +715,7 @@ function runRenderError(context: RuleContext): RuleResult {
           end: { line: location.line, col: location.col + 1 },
         },
         message: `Render error caught by error boundary at ${element.src}.`,
-        fingerprint: `render/error:${element.src}`,
+        fingerprint: `render/error:${stableSrc(element, context.manifest)}`,
       });
     }
   }
@@ -682,7 +745,7 @@ function runConsoleError(context: RuleContext): RuleResult {
           end: { line: location.line, col: location.col + 1 },
         },
         message: `console.error detected in ${element.tag} at ${element.src}.`,
-        fingerprint: `console/error:${element.src}`,
+        fingerprint: `console/error:${stableSrc(element, context.manifest)}`,
       });
     }
   }
@@ -715,7 +778,7 @@ function runFailedImage(context: RuleContext): RuleResult {
           end: { line: location.line, col: location.col + 1 },
         },
         message: `Failed to load image at ${element.src} (naturalWidth: 0).`,
-        fingerprint: `image/failed:${element.src}`,
+        fingerprint: `image/failed:${stableSrc(element, context.manifest)}`,
       });
     }
   }
@@ -745,7 +808,7 @@ function runZeroSizeElement(context: RuleContext): RuleResult {
           end: { line: location.line, col: location.col + 1 },
         },
         message: `${element.tag} has zero size (${element.rect.width}×${element.rect.height}). It may not be rendering correctly.`,
-        fingerprint: `layout/zero-size:${element.src}:${element.rect.width}x${element.rect.height}`,
+        fingerprint: `layout/zero-size:${stableSrc(element, context.manifest)}:${element.rect.width}x${element.rect.height}`,
       });
     }
   }
@@ -775,7 +838,7 @@ function runOverflowElement(context: RuleContext): RuleResult {
           end: { line: location.line, col: location.col + 1 },
         },
         message: `${element.tag} has scrollable overflow. Consider if this is intentional.`,
-        fingerprint: `layout/overflow:${element.src}`,
+        fingerprint: `layout/overflow:${stableSrc(element, context.manifest)}`,
       });
     }
   }

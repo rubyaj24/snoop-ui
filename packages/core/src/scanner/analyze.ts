@@ -5,6 +5,7 @@ import type { File, JSXAttribute, Node, VariableDeclaration } from '@babel/types
 import { ERROR_CODES, builtinResolvers, parse as parseComponents } from 'react-docgen';
 import type { Documentation, PropDescriptor, TypeDescriptor } from 'react-docgen';
 import type { Prop, SourceRange } from '../schema/index.js';
+import { collectJsxBlocks } from './jsx-blocks.js';
 import { sanitizeMessage } from '../utils/paths.js';
 import type {
   ComponentAnalysis,
@@ -41,6 +42,12 @@ export interface AnalyzeFileResult {
   };
 }
 
+export interface ReExportInfo {
+  local: string;
+  exported: string;
+  source: string;
+}
+
 interface DeclarationInfo {
   name: string;
   node: Node;
@@ -53,6 +60,7 @@ interface ModuleInfo {
   declarations: Map<string, DeclarationInfo>;
   exportsByLocal: Map<string, Set<string>>;
   defaultDeclaration?: DeclarationInfo;
+  reExports: ReExportInfo[];
 }
 
 const COMPONENT_EXTENSIONS = new Set([
@@ -91,7 +99,7 @@ export function analyzeFile(options: AnalyzeFileOptions): AnalyzeFileResult {
     };
   }
 
-  const moduleInfo = collectModuleInfo(ast.program.body);
+  const moduleInfo = collectModuleInfo(ast.program.body, cwd);
   const imports = collectImports(ast.program.body);
   const usages = collectJsxUsages(ast);
   const inlineStyles = collectInlineStyles(ast, file);
@@ -132,6 +140,9 @@ export function analyzeFile(options: AnalyzeFileOptions): AnalyzeFileResult {
       imports,
       usages,
       inlineStyles,
+      reExports: moduleInfo.reExports,
+      ...collectReferences(ast),
+      jsxBlocks: collectJsxBlocks(ast, file, components),
     },
     ...(docgenError ? { error: docgenError } : {}),
   };
@@ -147,9 +158,10 @@ function parserPlugins(extension: string): ParserPlugin[] {
   return plugins;
 }
 
-function collectModuleInfo(body: Node[]): ModuleInfo {
+function collectModuleInfo(body: Node[], _cwd: string): ModuleInfo {
   const declarations = new Map<string, DeclarationInfo>();
   const exportsByLocal = new Map<string, Set<string>>();
+  const reExports: ReExportInfo[] = [];
 
   const addExport = (localName: string, exportName: string) => {
     const names = exportsByLocal.get(localName) ?? new Set<string>();
@@ -198,6 +210,32 @@ function collectModuleInfo(body: Node[]): ModuleInfo {
 
         const declaration = statement.declaration;
 
+        // Handle re-exports: `export { X } from './source'`
+        if (statement.source) {
+          const sourceFile = statement.source.value;
+          for (const specifier of statement.specifiers) {
+            if (specifier.type !== 'ExportSpecifier' || specifier.exportKind === 'type') {
+              continue;
+            }
+
+            const localName = identifierName(specifier.local);
+            const exportName =
+              specifier.exported.type === 'Identifier'
+                ? specifier.exported.name
+                : specifier.exported.value;
+
+            if (localName) {
+              // The scanner resolves the raw source specifier later.
+              reExports.push({
+                local: localName,
+                exported: exportName,
+                source: sourceFile,
+              });
+            }
+          }
+          break;
+        }
+
         switch (declaration?.type) {
           case 'FunctionDeclaration':
           case 'ClassDeclaration':
@@ -230,6 +268,11 @@ function collectModuleInfo(body: Node[]): ModuleInfo {
         }
         break;
       }
+      case 'ExportAllDeclaration':
+        if (statement.exportKind !== 'type') {
+          reExports.push({ local: '*', exported: '*', source: statement.source.value });
+        }
+        break;
       case 'ExportDefaultDeclaration': {
         const declaration = statement.declaration;
         const loc = sourceRange(declaration);
@@ -275,6 +318,7 @@ function collectModuleInfo(body: Node[]): ModuleInfo {
   return {
     declarations,
     exportsByLocal,
+    reExports,
     ...(defaultDeclaration ? { defaultDeclaration } : {}),
   };
 }
@@ -405,6 +449,53 @@ function collectJsxUsages(ast: File): JsxUsage[] {
   });
 
   return usages.sort((a, b) => a.start - b.start || compare(a.local, b.local));
+}
+
+/**
+ * Names a component can be reached by without a JSX tag: `lazy(() => import())`,
+ * `component={Page}`, `{ Component: Page }`, `[A, B]`, and `withAuth(Page)`.
+ * The usage map treats these as references, so the target is not dead.
+ */
+function collectReferences(ast: File): { dynamicImports: string[]; references: string[] } {
+  const dynamicImports = new Set<string>();
+  const references = new Set<string>();
+  const addIdentifier = (node: Node | null | undefined) => {
+    if (node?.type === 'Identifier' && /^[A-Z]/.test(node.name)) {
+      references.add(node.name);
+    }
+  };
+
+  traverse(ast, {
+    CallExpression(path) {
+      const { callee, arguments: args } = path.node;
+      const first = args[0];
+      if (callee.type === 'Import' && first?.type === 'StringLiteral') {
+        dynamicImports.add(first.value);
+        return;
+      }
+      for (const arg of args) {
+        addIdentifier(arg);
+      }
+    },
+    JSXExpressionContainer(path) {
+      if (path.parent.type === 'JSXAttribute') {
+        addIdentifier(path.node.expression);
+      }
+    },
+    ObjectProperty(path) {
+      addIdentifier(path.node.value);
+    },
+    ArrayExpression(path) {
+      for (const element of path.node.elements) {
+        addIdentifier(element);
+      }
+    },
+  });
+
+  return {
+    dynamicImports: [...dynamicImports].sort(compare),
+    references: [...references].sort(compare),
+  };
 }
 
 function buildComponents(docs: Documentation[], moduleInfo: ModuleInfo): ComponentAnalysis[] {

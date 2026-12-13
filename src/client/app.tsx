@@ -6,11 +6,13 @@ import {
   fetchStatus,
   fetchDiagnostics,
   fetchStyles,
+  postMeasured,
   requestRefresh,
   sendRelay,
   type ScanSnapshot,
   type ScanStatus,
   type SessionInfo,
+  DEFAULT_SWEEP,
 } from './api.js';
 import {
   filterNodes,
@@ -31,17 +33,70 @@ import {
   type StyleCard,
   type TokenCategory,
 } from './insights.js';
+import {
+  createPassiveRecorder,
+  createSettler,
+  discoverLinks,
+  findingKey,
+  mergeFindings,
+  nextRoutes,
+  normalizeRoute,
+  routeChips,
+  type Settler,
+} from './sweep.js';
 import { buildContainmentIndex, type ContainmentIndex } from '../scanner/containment.js';
 import { createStyleIndexer } from '../styles/provenance.js';
 import type { AgentMessage, ElementDetail, MeasuredElement } from '../runtime/protocol.js';
 import type { ComponentNode } from '../schema/manifest.js';
 import type { Diagnostic, DiagnosticsFile } from '../schema/diagnostics.js';
 import type { StyleIndex } from '../schema/styles.js';
+import { UsagePanel } from './usage-panel.js';
+import { StatesPanel } from './states-panel.js';
+import { isUsagePath } from './usage.js';
 
 type ConnectionState = 'connecting' | 'open' | 'closed';
-type InspectorTab = 'props' | 'styles' | 'issues';
+type InspectorTab = 'props' | 'styles' | 'issues' | 'states';
 
 const EMPTY_DIAGNOSTICS: readonly Diagnostic[] = [];
+const MAX_ROUTE_ROWS = 20;
+
+interface RouteResult {
+  elementCount: number;
+  diagnostics: Diagnostic[];
+  visitedAt: number;
+}
+
+type SweepPhase = 'idle' | 'running' | 'done' | 'aborted';
+
+interface SweepProgress {
+  phase: SweepPhase;
+  done: number;
+  total: number;
+  current?: string;
+  /** Routes that never reported measurements before the timeout. */
+  skipped: string[];
+}
+
+const emptyDocument = { querySelectorAll: () => [] as never[] };
+
+const IDLE_SWEEP: SweepProgress = { phase: 'idle', done: 0, total: 0, skipped: [] };
+
+interface SweepRuntime {
+  active: boolean;
+  abort: boolean;
+  /** True once the iframe fired `load` for the route being swept. */
+  loaded: boolean;
+  settler: Settler | null;
+}
+
+function readIframeRoute(iframe: HTMLIFrameElement | null): string | undefined {
+  try {
+    const href = iframe?.contentWindow?.location.href;
+    return href ? normalizeRoute(href, window.location.origin) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 const MAX_STYLE_CARDS = 12;
 
 const RECONNECT_DELAY = 1500;
@@ -105,26 +160,48 @@ const Icons = {
   ),
   back: (
     <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
-      <path d="M10 4L6 8L10 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M10 4L6 8L10 12"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   ),
   forward: (
     <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
-      <path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M6 4L10 8L6 12"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   ),
   refresh: (
     <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
-      <path d="M8 3C10.2 3 12 4.8 12 7C12 8.2 11.2 9.2 10 9.7V14M8 3L4 6L4 3.5M8 21C5.8 21 4 19.2 4 17C4 15.8 4.8 14.8 6 14.3V9M8 21L12 18L12 19.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M8 3C10.2 3 12 4.8 12 7C12 8.2 11.2 9.2 10 9.7V14M8 3L4 6L4 3.5M8 21C5.8 21 4 19.2 4 17C4 15.8 4.8 14.8 6 14.3V9M8 21L12 18L12 19.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   ),
 };
+
+/** Most routes kept in the session results (oldest evicted first). */
+const MAX_ROUTE_RESULTS = 100;
 
 export function App() {
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [snapshot, setSnapshot] = useState<ScanSnapshot | null>(null);
   const [connection, setConnection] = useState<ConnectionState>('connecting');
   const [fatal, setFatal] = useState<string | null>(null);
+  const [pathname, setPathname] = useState(() => window.location.pathname);
   const [transportError, setTransportError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -141,6 +218,20 @@ export function App() {
   const [showBoxModel, setShowBoxModel] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(true);
   const [tokenFilter, setTokenFilter] = useState<TokenCategory | null>(null);
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const [routeResults, setRouteResults] = useState<ReadonlyMap<string, RouteResult>>(
+    () => new Map(),
+  );
+  const [sweepProgress, setSweepProgress] = useState<SweepProgress>(IDLE_SWEEP);
+  const [discoveredRoutes, setDiscoveredRoutes] = useState<string[]>([]);
+  const sweepRef = useRef<SweepRuntime>({
+    active: false,
+    abort: false,
+    loaded: false,
+    settler: null,
+  });
+  const sessionRef = useRef<SessionInfo | null>(null);
+  const elementsRef = useRef<MeasuredElement[]>([]);
   const socketRef = useRef<WebSocket | null>(null);
   const containmentRef = useRef<ContainmentIndex | null>(null);
   const selectionRef = useRef<string[]>([]);
@@ -156,20 +247,23 @@ export function App() {
   const [iframeHistory, setIframeHistory] = useState<string[]>([]);
   const [iframeHistoryIndex, setIframeHistoryIndex] = useState<number>(-1);
 
-  const navigateIframe = useCallback((url: string) => {
-    const iframe = iframeRef.current;
-    if (iframe && url) {
-      iframe.src = url;
-      // Update history
-      if (url !== iframeHistory[iframeHistoryIndex]) {
-        const newHistory = iframeHistory.slice(0, iframeHistoryIndex + 1);
-        newHistory.push(url);
-        setIframeHistory(newHistory);
-        setIframeHistoryIndex(newHistory.length - 1);
+  const navigateIframe = useCallback(
+    (url: string) => {
+      const iframe = iframeRef.current;
+      if (iframe && url) {
+        iframe.src = url;
+        // Update history
+        if (url !== iframeHistory[iframeHistoryIndex]) {
+          const newHistory = iframeHistory.slice(0, iframeHistoryIndex + 1);
+          newHistory.push(url);
+          setIframeHistory(newHistory);
+          setIframeHistoryIndex(newHistory.length - 1);
+        }
+        setIframeUrl(url);
       }
-      setIframeUrl(url);
-    }
-  }, [iframeHistory, iframeHistoryIndex]);
+    },
+    [iframeHistory, iframeHistoryIndex],
+  );
 
   const goBack = useCallback(() => {
     if (iframeHistoryIndex > 0) {
@@ -201,6 +295,16 @@ export function App() {
   }, []);
 
   const handleIframeLoad = useCallback(() => {
+    if (sweepRef.current.active) {
+      // A sweep navigates by src only and keeps the user's history untouched.
+      // Drop anything measured before this document finished loading (it may
+      // belong to the outgoing page), then ask the agent to report again.
+      sweepRef.current.loaded = true;
+      elementsRef.current = [];
+      const socket = socketRef.current;
+      if (socket && socket.readyState === WebSocket.OPEN) sendRelay(socket, { kind: 'sync' });
+      return;
+    }
     const iframe = iframeRef.current;
     if (iframe) {
       try {
@@ -256,6 +360,12 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const onPop = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
 
     async function bootstrap(): Promise<void> {
@@ -275,44 +385,105 @@ export function App() {
     };
   }, [loadHttp]);
 
-  const handleRelay = useCallback((message: AgentMessage) => {
-    switch (message.kind) {
-      case 'presence':
-        setAgentConnected(message.connected);
-        break;
-      case 'ready': {
-        // An agent just connected (or reloaded). It starts with measuring and
-        // inspecting off, so bring it up to date. Do not send `sync` here: the
-        // agent answers `sync` with `ready`, which would loop.
-        setAgentConnected(true);
-        const socket = socketRef.current;
-        if (socket && socket.readyState === WebSocket.OPEN) {
-          sendRelay(socket, { kind: 'measure', enabled: true });
-          sendRelay(socket, { kind: 'inspect', enabled: inspectRef.current });
-          sendRelay(socket, { kind: 'isolate', enabled: isolateRef.current });
-          sendRelay(socket, { kind: 'select', srcs: selectionRef.current });
-        }
-        break;
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  /** Post one route's elements for the measured rules and replace that route's results. */
+  const commitRoute = useCallback(
+    async (route: string, measured: MeasuredElement[]): Promise<boolean> => {
+      const token = sessionRef.current?.token;
+      if (!token) return false;
+      try {
+        const found = await postMeasured(token, route, measured);
+        setRouteResults((current) => {
+          const next = new Map(current);
+          next.delete(route);
+          // Keep the session bounded: drop the oldest routes beyond the cap.
+          while (next.size >= MAX_ROUTE_RESULTS) {
+            const oldest = next.keys().next();
+            if (oldest.done) break;
+            next.delete(oldest.value);
+          }
+          next.set(route, {
+            elementCount: measured.length,
+            diagnostics: found,
+            visitedAt: Date.now(),
+          });
+          return next;
+        });
+        return true;
+      } catch {
+        return false;
       }
-      case 'elements':
-        setAgentConnected(true);
-        setElements(message.elements);
-        break;
-      case 'detail':
-        setDetail(message.detail);
-        break;
-      case 'click': {
-        const componentId = containmentRef.current?.resolve(message.src);
-        if (componentId) {
-          setSelectedId(componentId);
-          setFocusSrc(message.src);
+    },
+    [],
+  );
+
+  const passiveRecorder = useMemo(
+    () =>
+      createPassiveRecorder<MeasuredElement>({
+        readRoute: () => readIframeRoute(iframeRef.current),
+        commit: (route, measured) => void commitRoute(route, measured),
+        isBusy: () => sweepRef.current.active,
+        settleMs: () => sessionRef.current?.sweep?.settleMs ?? DEFAULT_SWEEP.settleMs,
+      }),
+    [commitRoute],
+  );
+
+  const handleRelay = useCallback(
+    (message: AgentMessage) => {
+      switch (message.kind) {
+        case 'presence':
+          setAgentConnected(message.connected);
+          break;
+        case 'ready': {
+          // An agent just connected (or reloaded). It starts with measuring and
+          // inspecting off, so bring it up to date. Do not send `sync` here: the
+          // agent answers `sync` with `ready`, which would loop.
+          setAgentConnected(true);
+          const socket = socketRef.current;
+          if (socket && socket.readyState === WebSocket.OPEN) {
+            sendRelay(socket, { kind: 'measure', enabled: true });
+            sendRelay(socket, { kind: 'inspect', enabled: inspectRef.current });
+            sendRelay(socket, { kind: 'isolate', enabled: isolateRef.current });
+            sendRelay(socket, { kind: 'select', srcs: selectionRef.current });
+          }
+          break;
         }
-        break;
+        case 'elements':
+          setAgentConnected(true);
+          // During a sweep, elements that arrive before the new document loads
+          // belong to the outgoing page.
+          if (sweepRef.current.active && !sweepRef.current.loaded) break;
+          setElements(message.elements);
+          elementsRef.current = message.elements;
+          if (sweepRef.current.active) {
+            if (sweepRef.current.loaded) sweepRef.current.settler?.bump();
+          } else {
+            // Passive accumulation: record the route the user is looking at once it is quiet.
+            passiveRecorder.observe(message.elements);
+          }
+          break;
+        case 'detail':
+          setDetail(message.detail);
+          break;
+        case 'click': {
+          const componentId = containmentRef.current?.resolve(message.src);
+          if (componentId) {
+            setSelectedId(componentId);
+            setFocusSrc(message.src);
+          }
+          break;
+        }
+        case 'hover':
+          break;
       }
-      case 'hover':
-        break;
-    }
-  }, []);
+    },
+    [passiveRecorder],
+  );
+
+  useEffect(() => () => passiveRecorder.cancel(), [passiveRecorder]);
 
   useEffect(() => {
     if (!session) return;
@@ -366,12 +537,34 @@ export function App() {
     [snapshot],
   );
 
+  const staticDiagnostics =
+    diagnostics?.diagnostics ?? snapshot?.diagnostics.diagnostics ?? EMPTY_DIAGNOSTICS;
+  const sweptFindings = useMemo(
+    () => mergeFindings(new Map([...routeResults].map(([route, r]) => [route, r.diagnostics]))),
+    [routeResults],
+  );
+  const sweptRoutes = useMemo(
+    () => new Map(sweptFindings.map((f) => [findingKey(f.diagnostic), f.routes])),
+    [sweptFindings],
+  );
+  // Static diagnostics plus measured findings from every route seen so far.
+  const allDiagnostics = useMemo(() => {
+    const known = new Set(staticDiagnostics.map(findingKey));
+    return [
+      ...staticDiagnostics,
+      ...sweptFindings.map((f) => f.diagnostic).filter((d) => !known.has(findingKey(d))),
+    ];
+  }, [staticDiagnostics, sweptFindings]);
+
   const diagnosticCounts = useMemo(
     () =>
       snapshot && diagnostics
-        ? computeDiagnosticCounts(snapshot.manifest.nodes, diagnostics)
+        ? computeDiagnosticCounts(snapshot.manifest.nodes, {
+            ...diagnostics,
+            diagnostics: allDiagnostics,
+          })
         : new Map(),
-    [snapshot, diagnostics],
+    [snapshot, diagnostics, allDiagnostics],
   );
 
   useEffect(() => {
@@ -405,6 +598,17 @@ export function App() {
     }
     void loadHttp().catch((error: unknown) => setTransportError(errorMessage(error)));
   }, [loadHttp]);
+
+  const handleViewportChange = useCallback(
+    (width: number) => {
+      setViewportWidth(width);
+      const iframe = iframeRef.current;
+      if (iframe && width > 0) {
+        iframe.style.width = `${width}px`;
+      }
+    },
+    []
+  );
 
   const selected = selectedId ? (index?.byId.get(selectedId) ?? null) : null;
   const status = snapshot?.status ?? 'idle';
@@ -492,6 +696,116 @@ export function App() {
       sendRelay(socket, { kind: 'inspect', enabled: next });
   }, [inspectEnabled]);
 
+  const abortSweep = useCallback(() => {
+    sweepRef.current.abort = true;
+    sweepRef.current.settler?.cancel();
+  }, []);
+
+  const clearSweep = useCallback(() => {
+    setRouteResults(new Map());
+    setDiscoveredRoutes([]);
+    setSweepProgress(IDLE_SWEEP);
+  }, []);
+
+  const runSweep = useCallback(async () => {
+    const runtime = sweepRef.current;
+    const iframe = iframeRef.current;
+    const sessionInfo = sessionRef.current;
+    if (!iframe || !sessionInfo || runtime.active) return;
+
+    const settings = sessionInfo.sweep ?? DEFAULT_SWEEP;
+    const origin = window.location.origin;
+    const startRoute = readIframeRoute(iframe);
+    let originalHref = iframe.src;
+    try {
+      originalHref = iframe.contentWindow?.location.href ?? originalHref;
+    } catch {
+      // Keep the src attribute.
+    }
+
+    passiveRecorder.cancel();
+    runtime.active = true;
+    runtime.abort = false;
+    const savedInspect = inspectRef.current;
+    if (savedInspect) {
+      inspectRef.current = false;
+      const socket = socketRef.current;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        sendRelay(socket, { kind: 'inspect', enabled: false });
+      }
+    }
+
+    const queue: string[] = [];
+    if (startRoute) queue.push(startRoute);
+    for (const route of settings.routes) {
+      const normalized = normalizeRoute(route, origin);
+      if (normalized) queue.push(normalized);
+    }
+    const visited = new Set<string>();
+    const skipped: string[] = [];
+
+    const progress = (phase: SweepPhase, current?: string): void => {
+      const pending = nextRoutes(queue, visited, settings.maxRoutes).length;
+      setSweepProgress({
+        phase,
+        done: phase === 'running' ? Math.max(0, visited.size - 1) : visited.size,
+        total: visited.size + pending,
+        ...(current ? { current } : {}),
+        skipped: [...skipped],
+      });
+    };
+
+    try {
+      while (!runtime.abort) {
+        const route = nextRoutes(queue, visited, settings.maxRoutes)[0];
+        if (!route) break;
+        visited.add(route);
+        progress('running', route);
+
+        elementsRef.current = [];
+        runtime.loaded = false;
+        const settler = createSettler(settings.settleMs);
+        runtime.settler = settler;
+        iframe.src = `${origin}${route}`;
+        const reason = await settler.done;
+        runtime.settler = null;
+        if (reason === 'cancelled' || runtime.abort) break;
+
+        const measured = elementsRef.current;
+        if (reason === 'timeout' && measured.length === 0) {
+          skipped.push(route);
+          continue;
+        }
+
+        // An app may redirect, so key the result by where the iframe actually is.
+        const resolved = readIframeRoute(iframe) ?? route;
+        visited.add(resolved);
+        await commitRoute(resolved, measured);
+
+        try {
+          const found = discoverLinks(iframe.contentDocument ?? emptyDocument, origin);
+          queue.push(...found);
+          setDiscoveredRoutes((current) => [...new Set([...current, ...found])].sort());
+        } catch {
+          // The document is not readable (framing or navigation in progress).
+        }
+      }
+    } finally {
+      const aborted = runtime.abort;
+      iframe.src = originalHref;
+      runtime.active = false;
+      runtime.settler = null;
+      if (savedInspect) {
+        inspectRef.current = true;
+        const socket = socketRef.current;
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          sendRelay(socket, { kind: 'inspect', enabled: true });
+        }
+      }
+      progress(aborted ? 'aborted' : 'done');
+    }
+  }, [commitRoute, passiveRecorder]);
+
   const toggleIsolated = useCallback(() => {
     const next = !isolated;
     isolateRef.current = next;
@@ -501,8 +815,6 @@ export function App() {
       sendRelay(socket, { kind: 'isolate', enabled: next });
   }, [isolated]);
 
-  const allDiagnostics =
-    diagnostics?.diagnostics ?? snapshot?.diagnostics.diagnostics ?? EMPTY_DIAGNOSTICS;
   const selectedDiagnostics = useMemo(
     () => (selected ? allDiagnostics.filter((d) => diagnosticBelongsTo(selected, d)) : []),
     [selected, allDiagnostics],
@@ -564,6 +876,12 @@ export function App() {
       : null;
   const sourceKinds = [...new Set(styleCards.map((card) => sourceLabel(card.source)))];
   const host = window.location.host;
+  const basePath = session?.basePath ?? '/ui';
+  const usagePage = isUsagePath(pathname, basePath);
+  const goTo = (target: string) => {
+    window.history.pushState(null, '', target);
+    setPathname(window.location.pathname);
+  };
 
   return (
     <div class="app-layout">
@@ -588,6 +906,16 @@ export function App() {
               ? `${snapshot.manifest.nodes.length} components · ${issueTotal} ${issueTotal === 1 ? 'issue' : 'issues'}`
               : 'Waiting for the first scan'}
           </span>
+          <a
+            class="btn btn-secondary"
+            href={usagePage ? basePath : `${basePath.replace(/\/+$/, '')}/usage`}
+            onClick={(e) => {
+              e.preventDefault();
+              goTo(usagePage ? basePath : `${basePath.replace(/\/+$/, '')}/usage`);
+            }}
+          >
+            {usagePage ? 'Inspector' : 'Usage map'}
+          </a>
           <a
             class="btn btn-secondary"
             href={session?.appUrl ?? '/'}
@@ -627,7 +955,17 @@ export function App() {
             </div>
           )}
 
-          <main class="workbench">
+          {usagePage && (
+            <UsagePanel
+              manifest={snapshot?.manifest ?? null}
+              onSelect={(id) => {
+                selectComponent(id);
+                goTo(basePath);
+              }}
+            />
+          )}
+
+          <main class="workbench" hidden={usagePage}>
             <aside class="explorer" aria-label="Component explorer">
               <div class="explorer-heading">
                 <span class="explorer-title">Explorer</span>
@@ -886,7 +1224,7 @@ export function App() {
                     type="button"
                     class={inspectEnabled ? 'chip' : 'chip is-off'}
                     onClick={toggleInspect}
-                    disabled={!agentConnected}
+                    disabled={!agentConnected || sweepProgress.phase === 'running'}
                     aria-pressed={inspectEnabled}
                     title={
                       agentConnected
@@ -991,6 +1329,7 @@ export function App() {
                     ['props', 'Props'],
                     ['styles', 'Styles'],
                     ['issues', `Issues · ${selectedIssues}`],
+                    ['states', 'States'],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -1062,6 +1401,17 @@ export function App() {
 
               {inspectorTab === 'issues' && (
                 <div class="style-declarations">
+                  <SweepPanel
+                    settings={session?.sweep ?? DEFAULT_SWEEP}
+                    progress={sweepProgress}
+                    results={routeResults}
+                    discovered={discoveredRoutes}
+                    findingCount={sweptFindings.length}
+                    disabled={!agentConnected}
+                    onSweep={() => void runSweep()}
+                    onAbort={abortSweep}
+                    onClear={clearSweep}
+                  />
                   {selectedDiagnostics.length === 0 ? (
                     <div class="muted-note">
                       No issues found for {selected?.name ?? 'this component'}.
@@ -1077,6 +1427,7 @@ export function App() {
                           <span class="decl-value">{diagnostic.severity}</span>
                         </div>
                         <span class="decl-near-match">{diagnostic.message}</span>
+                        <RouteChips routes={sweptRoutes.get(findingKey(diagnostic))} />
                         <span class="decl-file">
                           {formatLocation({
                             file: diagnostic.file,
@@ -1090,6 +1441,16 @@ export function App() {
                     ))
                   )}
                 </div>
+              )}
+
+              {inspectorTab === 'states' && (
+                <StatesPanel
+                  selectedSources={selectionSrcs}
+                  elements={elements}
+                  socket={socketRef.current}
+                  onViewportChange={handleViewportChange}
+                  currentViewport={viewportWidth}
+                />
               )}
 
               <div class="mvp-notice">
@@ -1128,6 +1489,105 @@ export function App() {
           </footer>
         </>
       )}
+    </div>
+  );
+}
+
+function RouteChips({ routes }: { routes: readonly string[] | undefined }) {
+  if (!routes || routes.length === 0) return null;
+  const { shown, more } = routeChips(routes);
+  return (
+    <span class="route-chips" title={routes.join(', ')}>
+      {shown.map((route) => (
+        <span class="route-chip" key={route}>
+          {route}
+        </span>
+      ))}
+      {more > 0 && <span class="route-chip">+{more}</span>}
+    </span>
+  );
+}
+
+interface SweepPanelProps {
+  settings: { routes: string[]; maxRoutes: number };
+  progress: SweepProgress;
+  results: ReadonlyMap<string, RouteResult>;
+  discovered: readonly string[];
+  findingCount: number;
+  disabled: boolean;
+  onSweep(): void;
+  onAbort(): void;
+  onClear(): void;
+}
+
+function SweepPanel(props: SweepPanelProps) {
+  const { progress, results, settings } = props;
+  const running = progress.phase === 'running';
+  const measured = [...results.keys()].sort();
+  const pending = [...new Set([...settings.routes, ...props.discovered])]
+    .filter((route) => !results.has(route))
+    .sort();
+  const rows = [...measured, ...pending].slice(0, MAX_ROUTE_ROWS);
+  const hidden = measured.length + pending.length - rows.length;
+
+  return (
+    <div class="sweep-panel">
+      <div class="sweep-actions">
+        {running ? (
+          <button type="button" class="chip" onClick={props.onAbort}>
+            Abort
+          </button>
+        ) : (
+          <button
+            type="button"
+            class="chip"
+            onClick={props.onSweep}
+            disabled={props.disabled}
+            title="Visit routes in the preview and measure each one. Nothing is clicked or submitted."
+          >
+            Sweep routes
+          </button>
+        )}
+        <button
+          type="button"
+          class="chip is-off"
+          onClick={props.onClear}
+          disabled={running || measured.length === 0}
+        >
+          Clear
+        </button>
+      </div>
+      <span class="sweep-summary" role="status">
+        {running
+          ? `Sweeping ${progress.done + 1} of ${progress.total}: ${progress.current ?? ''}`
+          : progress.phase === 'aborted'
+            ? `Sweep aborted after ${progress.done} of ${progress.total} routes.`
+            : progress.phase === 'done'
+              ? `Swept ${progress.done} ${progress.done === 1 ? 'route' : 'routes'}.`
+              : 'Routes you visit are measured automatically.'}
+        {measured.length > 0 &&
+          ` ${measured.length} measured · ${props.findingCount} ${props.findingCount === 1 ? 'finding' : 'findings'}.`}
+        {progress.skipped.length > 0 &&
+          ` No measurements from ${progress.skipped.join(', ')} (timed out).`}
+      </span>
+      {rows.length > 0 && (
+        <ul class="sweep-routes">
+          {rows.map((route) => {
+            const result = results.get(route);
+            return (
+              <li key={route} class="sweep-route">
+                <span class="route-chip">{route}</span>
+                <span class="sweep-route-count">
+                  {result
+                    ? `${result.diagnostics.length} ${result.diagnostics.length === 1 ? 'finding' : 'findings'}`
+                    : 'not measured'}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {hidden > 0 && <span class="sweep-summary">+{hidden} more routes</span>}
     </div>
   );
 }

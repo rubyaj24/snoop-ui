@@ -5,6 +5,8 @@ import { StyleIndexSchema } from '../../src/schema/styles.js';
 import type { MeasuredElement, Rect } from '../../src/runtime/protocol.js';
 import {
   createRulesEngine,
+  MEASURED_RULE_NAMES,
+  runMeasuredRules,
   RULE_NAMES,
   type RuleContext,
   type RuleOverride,
@@ -34,6 +36,7 @@ function context(
     tokens?: Record<string, string>;
     config?: Record<string, unknown>;
     measuredElements?: MeasuredElement[];
+    nodes?: unknown[];
   } = {},
 ): RuleContext {
   const line = options.line ?? 4;
@@ -47,6 +50,7 @@ function context(
     manifest: ManifestSchema.parse({
       version: 1,
       tokens: options.tokens ?? { '--spacing-4': '16px', '--color-ink-2': '#222222' },
+      ...(options.nodes ? { nodes: options.nodes } : {}),
     }),
     styleIndex: StyleIndexSchema.parse({
       version: 1,
@@ -89,6 +93,7 @@ describe('RULE_NAMES', () => {
       'layout/overflow',
       'a11y/contrast',
       'a11y/axe',
+      'component/extract-candidate',
     ]);
   });
 });
@@ -309,7 +314,7 @@ describe('createRulesEngine', () => {
       file: 'src/App.tsx',
       range: { start: { line: 10, col: 2 }, end: { line: 10, col: 3 } },
       message: expect.stringContaining('horizontal proximity (4px / 0px)'),
-      fingerprint: 'layout/proximity:src/App.tsx:10:2:src/App.tsx:20:2:horizontal',
+      fingerprint: 'layout/proximity:src/App.tsx:button@10:2:src/App.tsx:button@20:2:horizontal',
     });
 
     const shifted = createRulesEngine(
@@ -364,5 +369,98 @@ describe('layout/proximity corner case', () => {
 
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0]?.message).toContain('corner proximity (4px / 4px)');
+  });
+});
+
+describe('runMeasuredRules', () => {
+  const small = rect(0, 0, 0, 10);
+  const measured: MeasuredElement[] = [
+    { ...element('src/A.tsx:1:1', 'div', small) },
+    { ...element('src/B.tsx:2:2', 'section', rect(500, 500)), consoleErrors: ['boom'] },
+    { ...element('src/C.tsx:3:3', 'img', rect(0, 400)), naturalWidth: 0 },
+    { ...element('src/D.tsx:4:4', 'snoop-error-boundary', rect(0, 800)) },
+    {
+      ...element('src/E.tsx:5:5', 'ul', rect(900, 900)),
+      ...({ overflow: 'auto' } as object),
+    },
+    element('src/F.tsx:6:6', 'button', rect(100, 100)),
+    element('src/G.tsx:7:7', 'button', rect(144, 100)),
+  ];
+
+  function codes(overrides: Parameters<typeof runMeasuredRules>[1] = {}, config = {}): string[] {
+    return runMeasuredRules(
+      context({
+        measuredElements: measured,
+        config: { layoutProximity: { px: 5 }, ...config },
+        declarations: [{ property: 'padding', value: '16px' }],
+      }),
+      overrides,
+    ).diagnostics.map((diagnostic) => diagnostic.code);
+  }
+
+  it('fires every measured rule on positive input and no static rule', () => {
+    expect(new Set(codes())).toEqual(new Set(MEASURED_RULE_NAMES));
+  });
+
+  it('stays quiet on clean measurements', () => {
+    const clean = runMeasuredRules(
+      context({ measuredElements: [element('src/A.tsx:1:1', 'div', rect(0, 0, 50, 50))] }),
+    );
+    expect(clean.diagnostics).toEqual([]);
+    expect(runMeasuredRules(context()).diagnostics).toEqual([]);
+  });
+
+  it('honours severity overrides and off from config and callers', () => {
+    const result = runMeasuredRules(context({ measuredElements: measured }), {
+      'layout/zero-size': 'error',
+    });
+    expect(result.diagnostics.find((d) => d.code === 'layout/zero-size')?.severity).toBe('error');
+
+    const configured = runMeasuredRules(
+      context({ measuredElements: measured, config: { rules: { 'console/error': 'off' } } }),
+    );
+    expect(configured.diagnostics.some((d) => d.code === 'console/error')).toBe(false);
+
+    expect(codes({ 'image/failed': false })).not.toContain('image/failed');
+  });
+
+  it('uses line independent fingerprints that match across routes', () => {
+    const moved = runMeasuredRules(
+      context({
+        measuredElements: [{ ...element('src/A.tsx:90:7', 'div', small) }],
+      }),
+    ).diagnostics;
+    expect(moved[0]?.fingerprint).toBe('layout/zero-size:src/A.tsx:div@90:7:0x10');
+  });
+
+  it('keeps same-tag elements distinct and stable across route, set and line shifts', () => {
+    const node = (start: number, end: number) => ({
+      id: 'src/A.tsx#A',
+      kind: 'component',
+      name: 'A',
+      file: 'src/A.tsx',
+      loc: { start: { line: start, col: 1 }, end: { line: end, col: 1 } },
+    });
+    const run = (nodeStart: number, srcs: string[]) =>
+      new Map(
+        runMeasuredRules(
+          context({
+            nodes: [node(nodeStart, nodeStart + 40)],
+            measuredElements: srcs.map((src) => element(src, 'div', small)),
+          }),
+        ).diagnostics.map((d) => [d.range.start.line, d.fingerprint]),
+      );
+
+    const both = run(5, ['src/A.tsx:10:3', 'src/A.tsx:20:3']);
+    expect(new Set(both.values()).size).toBe(2);
+
+    // A route that renders only the second element keeps its fingerprint.
+    const only = run(5, ['src/A.tsx:20:3']);
+    expect(only.get(20)).toBe(both.get(20));
+
+    // Edits above the component shift every line and keep the identity.
+    const shifted = run(15, ['src/A.tsx:20:3', 'src/A.tsx:30:3']);
+    expect(shifted.get(20)).toBe(both.get(10));
+    expect(shifted.get(30)).toBe(both.get(20));
   });
 });

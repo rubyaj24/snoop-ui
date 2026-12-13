@@ -17,6 +17,17 @@ rules: {
 `layout/proximity` only produces findings when the dashboard supplies measured
 elements; a static `snoop scan` never fires it.
 
+The measured rules (`layout/proximity`, `render/error`, `console/error`,
+`image/failed`, `layout/zero-size`, `layout/overflow`) only fire for routes that
+actually render in the preview. The dashboard records every route you visit, and
+**Sweep routes** widens coverage by visiting more routes in one go. See the
+[UI reference](../ui-reference.md#route-sweep). `a11y/contrast` and `a11y/axe`
+stay selection-only and are not part of a sweep.
+
+Known limitation: `render/error` only fires for an element tagged
+`ErrorBoundary` or `snoop-error-boundary`. Real apps rarely produce that tag, so
+expect this rule to stay quiet in most projects.
+
 Set a rule to `'off'` to disable it. The available severities are `error`,
 `warning`, `info`, and `off`.
 
@@ -46,25 +57,41 @@ baseline: '.snoop/baseline.json';
 The baseline is an array of fingerprints. `snoop scan --update-baseline` (v1)
 will add new fingerprints to the file.
 
+### Measured rule fingerprints
+
+Measured rules (`layout/proximity`, `render/error`, `console/error`,
+`image/failed`, `layout/zero-size`, `layout/overflow`) fingerprint an element
+as `file:Component:tag@dLine:col`. `Component` is the smallest component in the
+manifest that contains the element and `dLine` is the line offset from the start
+of that component, so the fingerprint does not depend on which other elements
+were measured. It is the same on every route, scroll position and sibling set,
+and edits above the component do not change it. Elements from one source
+position (a list of items) share a fingerprint. Editing lines inside the
+component, or an element outside any component (absolute line), can change it.
+Earlier versions used `file:line:col` or `file:tag#n`, so existing baseline
+entries for these rules no longer match: the findings reappear once, and you can
+re-add them to the baseline.
+
 ## Rule list
 
-| Code                    | Purpose                                             | Severity | Confidence |
-| ----------------------- | --------------------------------------------------- | -------- | ---------- |
-| `token/hardcoded-match` | A hardcoded value exactly matches a token           | warning  | EXTRACTED  |
-| `token/near-match`      | A length value is close to a token                  | info     | INFERRED   |
-| `token/undefined-var`   | A `var(--name)` references an unknown variable      | error    | INFERRED   |
-| `layout/proximity`      | Two measured elements sit closer than the gap limit | info     | INFERRED   |
-| `style/redundant-rules` | Two CSS rules declare the same styles               | info     | EXTRACTED  |
-| `token/duplicate`       | Same token defined in multiple files                | warning  | EXTRACTED  |
-| `token/overridden`      | Local value shadows a design token                  | warning  | INFERRED   |
-| `selector/leak`         | Global CSS selector may leak into components        | info     | INFERRED   |
-| `prop/missing-required` | Component rendered without required prop            | warning  | INFERRED   |
-| `render/error`          | Error boundary caught a render error                | error    | EXTRACTED  |
-| `console/error`         | `console.error` in component subtree                | error    | INFERRED   |
-| `image/failed`          | `<img>` failed to load                              | warning  | EXTRACTED  |
-| `layout/zero-size`      | Rendered element has 0×0 rect                       | warning  | EXTRACTED  |
-| `layout/overflow`       | Unintended scrollable overflow                      | info     | INFERRED   |
-| `a11y/contrast`         | Text contrast below WCAG AA (4.5:1)                 | warning  | INFERRED   |
-| `a11y/axe`              | axe-core accessibility violations                   | off      | INFERRED   |
+| Code                          | Purpose                                             | Severity | Confidence           |
+| ----------------------------- | --------------------------------------------------- | -------- | -------------------- |
+| `token/hardcoded-match`       | A hardcoded value exactly matches a token           | warning  | EXTRACTED            |
+| `token/near-match`            | A length value is close to a token                  | info     | INFERRED             |
+| `token/undefined-var`         | A `var(--name)` references an unknown variable      | error    | INFERRED             |
+| `layout/proximity`            | Two measured elements sit closer than the gap limit | info     | INFERRED             |
+| `style/redundant-rules`       | Two CSS rules declare the same styles               | info     | EXTRACTED            |
+| `token/duplicate`             | Same token defined in multiple files                | warning  | EXTRACTED            |
+| `token/overridden`            | Local value shadows a design token                  | warning  | INFERRED             |
+| `selector/leak`               | Global CSS selector may leak into components        | info     | INFERRED             |
+| `prop/missing-required`       | Component rendered without required prop            | warning  | INFERRED             |
+| `render/error`                | Error boundary caught a render error                | error    | EXTRACTED            |
+| `console/error`               | `console.error` in component subtree                | error    | INFERRED             |
+| `image/failed`                | `<img>` failed to load                              | warning  | EXTRACTED            |
+| `layout/zero-size`            | Rendered element has 0×0 rect                       | warning  | EXTRACTED            |
+| `layout/overflow`             | Unintended scrollable overflow                      | info     | INFERRED             |
+| `a11y/contrast`               | Text contrast below WCAG AA (4.5:1)                 | warning  | INFERRED             |
+| `a11y/axe`                    | axe-core accessibility violations                   | off      | INFERRED             |
+| `component/extract-candidate` | Large, repeated, or hardcoded JSX worth extracting  | info     | EXTRACTED / INFERRED |
 
 See individual rule pages for details.

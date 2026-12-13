@@ -40,6 +40,10 @@ const manifest: Manifest = {
   ],
   edges: [],
   errors: [],
+  usageMap: {},
+  deadComponents: [],
+  unusedExports: [],
+  jsxBlocks: [],
 };
 
 describe('parseSourceLocation', () => {

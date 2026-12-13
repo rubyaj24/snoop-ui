@@ -35,6 +35,7 @@ function createFakeService(): FakeService {
     getSnapshot: () => snapshot,
     getStyles: () => emptyStyleIndex(),
     getDiagnostics: () => emptyDiagnostics(),
+    getMeasuredDiagnostics: () => [],
     refresh: async () => snapshot,
     subscribe(listener) {
       listeners.add(listener);

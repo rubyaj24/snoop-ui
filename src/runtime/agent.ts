@@ -5,6 +5,7 @@ import {
   type AgentMessage,
   type DashboardMessage,
   type MeasuredElement,
+  type PseudoState,
 } from './protocol.js';
 
 const SESSION_ENDPOINT = '/__snoop/session';
@@ -56,6 +57,7 @@ async function run(options: AgentOptions): Promise<void> {
     observer: undefined,
     listening: false,
     isolateEnabled: false,
+    pseudoStates: new Map(),
   };
 
   function send(message: AgentMessage): void {
@@ -316,6 +318,46 @@ async function run(options: AgentOptions): Promise<void> {
 
         break;
       }
+
+      case 'pseudo': {
+        const { src, pseudo, enabled } = message;
+        const element = findElementBySource(src);
+        if (!element) {
+          break;
+        }
+
+        const pseudoSet = state.pseudoStates.get(src) ?? new Set<PseudoState>();
+        if (enabled) {
+          pseudoSet.add(pseudo);
+        } else {
+          pseudoSet.delete(pseudo);
+        }
+
+        if (pseudoSet.size === 0) {
+          state.pseudoStates.delete(src);
+        } else {
+          state.pseudoStates.set(src, pseudoSet);
+        }
+
+        // Apply pseudo-states by adding a data attribute that CSS can target
+        const allPseudos = [...pseudoSet];
+        if (allPseudos.length > 0) {
+          element.dataset.snoopPseudo = allPseudos.join(' ');
+        } else {
+          delete element.dataset.snoopPseudo;
+        }
+
+        // Re-measure and re-describe to pick up style changes
+        sendElements();
+        sendDetail(src);
+        break;
+      }
+
+      case 'viewport': {
+        // Viewport resize is handled by the dashboard via iframe
+        // This is a no-op in the agent; the dashboard resizes the iframe
+        break;
+      }
     }
   }
 
@@ -374,6 +416,8 @@ interface State {
   observer: MutationObserver | undefined;
   listening: boolean;
   isolateEnabled: boolean;
+  /** Pseudo-states currently forced on elements. Key is src, value is set of pseudo-states. */
+  pseudoStates: Map<string, Set<PseudoState>>;
 }
 
 async function fetchToken(endpoint: string): Promise<string | undefined> {
