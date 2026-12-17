@@ -1,6 +1,6 @@
 {
   "name": "snoop-ui",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "license": "MIT",
   "type": "module",
   "description": "A local, no-AI inspector for React apps. Installs the Snoop Vite plugin, the /ui dashboard, and the snoop CLI.",
