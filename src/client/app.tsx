@@ -1472,6 +1472,7 @@ export function App() {
                   styleIndex={styles}
                   selectedSources={selectionSrcs}
                   elements={elements}
+                  detail={detail}
                 />
               )}
 

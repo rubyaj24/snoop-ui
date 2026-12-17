@@ -144,40 +144,40 @@ function diffManifests(from: Manifest, to: Manifest): DiffResult {
     }
   }
 
-  const fromEdges = new Set(fromManifest.edges.map((e) => `${e.from}|${e.to}|${e.relation}`));
-  const toEdges = new Set(toManifest.edges.map((e) => `${e.from}|${e.to}|${e.relation}`));
+  const fromEdges = new Set(from.edges.map((e) => `${e.from}|${e.to}|${e.relation}`));
+  const toEdges = new Set(to.edges.map((e) => `${e.from}|${e.to}|${e.relation}`));
 
   const edgeAdded: Array<{ from: string; to: string; relation: string }> = [];
   const edgeRemoved: Array<{ from: string; to: string; relation: string }> = [];
 
-  for (const edge of fromManifest.edges) {
+  for (const edge of from.edges) {
     const key = `${edge.from}|${edge.to}|${edge.relation}`;
     if (!toEdges.has(key)) {
       edgeRemoved.push({ from: edge.from, to: edge.to, relation: edge.relation });
     }
   }
 
-  for (const edge of toManifest.edges) {
+  for (const edge of to.edges) {
     const key = `${edge.from}|${edge.to}|${edge.relation}`;
     if (!fromEdges.has(key)) {
       edgeAdded.push({ from: edge.from, to: edge.to, relation: edge.relation });
     }
   }
 
-  const fromDead = new Set(fromManifest.deadComponents.map((d) => d.id));
-  const toDead = new Set(toManifest.deadComponents.map((d) => d.id));
+  const fromDead = new Set(from.deadComponents.map((d) => d.id));
+  const toDead = new Set(to.deadComponents.map((d) => d.id));
 
   const deadAdded = [...toDead].filter((id) => !fromDead.has(id));
   const deadRemoved = [...fromDead].filter((id) => !toDead.has(id));
 
-  const fromUnused = new Set(fromManifest.unusedExports.map((e) => `${e.file}:${e.exportName}`));
-  const toUnused = new Set(toManifest.unusedExports.map((e) => `${e.file}:${e.exportName}`));
+  const fromUnused = new Set(from.unusedExports.map((e) => `${e.file}:${e.exportName}`));
+  const toUnused = new Set(to.unusedExports.map((e) => `${e.file}:${e.exportName}`));
 
   const unusedAdded = [...toUnused].filter((id) => !fromUnused.has(id));
   const unusedRemoved = [...fromUnused].filter((id) => !toUnused.has(id));
 
-  const fromUsageMap = new Map(Object.entries(fromManifest.usageMap ?? {}));
-  const toUsageMap = new Map(Object.entries(toManifest.usageMap ?? {}));
+  const fromUsageMap = new Map(Object.entries(from.usageMap ?? {}));
+  const toUsageMap = new Map(Object.entries(to.usageMap ?? {}));
 
   const usageAdded: Record<string, string[]> = {};
   const usageRemoved: Record<string, string[]> = {};
@@ -218,10 +218,41 @@ interface DiffPageProps {
   onBack: () => void;
 }
 
+type DiffViewMode = 'visual' | 'markdown';
+type DiffCategory = 'all' | 'tokens' | 'components' | 'edges' | 'dead' | 'unused' | 'usage';
+
+function DiffCategoryButton({ active, onClick, children, count }: { active: boolean; onClick: () => void; children: React.ReactNode; count: number }) {
+  return (
+    <button
+      type="button"
+      class={`diff-category-btn ${active ? 'is-active' : ''} ${count > 0 ? 'has-changes' : ''}`}
+      onClick={onClick}
+    >
+      {children}
+      {count > 0 && <span class="diff-category-count">{count}</span>}
+    </button>
+  );
+}
+
+function DiffSection({ title, items, renderItem, emptyMessage }: { title: string; items: any[]; renderItem: (item: any) => React.ReactNode; emptyMessage: string }) {
+  if (items.length === 0) return null;
+  return (
+    <section class="diff-section">
+      <h3>{title}</h3>
+      <ul class="diff-list">
+        {items.map((item, idx) => (
+          <li key={idx} class="diff-item">{renderItem(item)}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function DiffPage({ manifest, onBack }: DiffPageProps) {
   const [fromManifest, setFromManifest] = useState<Manifest | null>(null);
   const [diff, setDiff] = useState<ReturnType<typeof diffManifests> | null>(null);
-  const [showMarkdown, setShowMarkdown] = useState(false);
+  const [viewMode, setViewMode] = useState<DiffViewMode>('visual');
+  const [activeCategory, setActiveCategory] = useState<DiffCategory>('all');
 
   const handleFromFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -242,6 +273,7 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
     if (!fromManifest || !manifest) return;
     const diff = diffManifests(fromManifest, manifest);
     setDiff(diff);
+    setActiveCategory('all');
   };
 
   const handleBack = () => {
@@ -263,6 +295,17 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
       </>
     );
   }
+
+  const categoryCounts = diff ? {
+    tokens: diff.tokens.added.length + diff.tokens.removed.length + diff.tokens.changed.length,
+    components: diff.components.added.length + diff.components.removed.length + diff.components.renamed.length,
+    edges: diff.edges.added.length + diff.edges.removed.length,
+    dead: diff.deadComponents.added.length + diff.deadComponents.removed.length,
+    unused: diff.unusedExports.added.length + diff.unusedExports.removed.length,
+    usage: Object.keys(diff.usageMap.added).length + Object.keys(diff.usageMap.removed).length + Object.keys(diff.usageMap.changed).length,
+  } : { tokens: 0, components: 0, edges: 0, dead: 0, unused: 0, usage: 0 };
+
+  const totalChanges = Object.values(categoryCounts).reduce((a, b) => a + b, 0);
 
   return (
     <>
@@ -303,36 +346,173 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
         ) : (
           <div class="diff-results">
             <div class="diff-toolbar">
-              <button
-                type="button"
-                class={`btn ${showMarkdown ? 'is-active' : ''}`}
-                onClick={() => setShowMarkdown(false)}
-              >
-                Visual
-              </button>
-              <button
-                type="button"
-                class={`btn ${!showMarkdown ? 'is-active' : ''}`}
-                onClick={() => setShowMarkdown(true)}
-              >
-                Markdown
-              </button>
+              <div class="diff-mode-toggle">
+                <button
+                  type="button"
+                  class={`btn ${viewMode === 'visual' ? 'is-active' : ''}`}
+                  onClick={() => setViewMode('visual')}
+                >
+                  Visual
+                </button>
+                <button
+                  type="button"
+                  class={`btn ${viewMode === 'markdown' ? 'is-active' : ''}`}
+                  onClick={() => setViewMode('markdown')}
+                >
+                  Markdown
+                </button>
+              </div>
+              <div class="diff-category-filter" role="tablist">
+                <DiffCategoryButton active={activeCategory === 'all'} onClick={() => setActiveCategory('all')} children="All" count={totalChanges} />
+                <DiffCategoryButton active={activeCategory === 'tokens'} onClick={() => setActiveCategory('tokens')} children="Tokens" count={categoryCounts.tokens} />
+                <DiffCategoryButton active={activeCategory === 'components'} onClick={() => setActiveCategory('components')} children="Components" count={categoryCounts.components} />
+                <DiffCategoryButton active={activeCategory === 'edges'} onClick={() => setActiveCategory('edges')} children="Edges" count={categoryCounts.edges} />
+                <DiffCategoryButton active={activeCategory === 'dead'} onClick={() => setActiveCategory('dead')} children="Dead" count={categoryCounts.dead} />
+                <DiffCategoryButton active={activeCategory === 'unused'} onClick={() => setActiveCategory('unused')} children="Unused" count={categoryCounts.unused} />
+                <DiffCategoryButton active={activeCategory === 'usage'} onClick={() => setActiveCategory('usage')} children="Usage" count={categoryCounts.usage} />
+              </div>
               <button type="button" class="btn" onClick={() => setDiff(null)}>
                 New Comparison
               </button>
             </div>
 
-            {showMarkdown ? (
-              <pre class="diff-markdown">TODO</pre>
+            {viewMode === 'markdown' ? (
+              <pre class="diff-markdown">{formatDiffMarkdown(diff)}</pre>
             ) : (
               <div class="diff-visual">
-                <p class="muted-note">Visual diff coming soon...</p>
+                {totalChanges === 0 ? (
+                  <div class="diff-empty">
+                    <span class="diff-empty-icon">✓</span>
+                    <p>No differences found between the two manifests.</p>
+                  </div>
+                ) : (
+                  <>
+                    {(activeCategory === 'all' || activeCategory === 'tokens') && (
+                      <>
+                        <DiffSection
+                          title="Tokens Added"
+                          items={diff.tokens.added}
+                          renderItem={(t) => <span class="diff-token diff-added"><code>{t.token}</code> = <code>{t.to}</code></span>}
+                          emptyMessage="No tokens added"
+                        />
+                        <DiffSection
+                          title="Tokens Removed"
+                          items={diff.tokens.removed}
+                          renderItem={(t) => <span class="diff-token diff-removed"><code>{t.token}</code> = <code>{t.from}</code></span>}
+                          emptyMessage="No tokens removed"
+                        />
+                        <DiffSection
+                          title="Tokens Changed"
+                          items={diff.tokens.changed}
+                          renderItem={(t) => <span class="diff-token diff-changed"><code>{t.token}</code>: <code class="diff-from">{t.from}</code> → <code class="diff-to">{t.to}</code></span>}
+                          emptyMessage="No tokens changed"
+                        />
+                      </>
+                    )}
+
+                    {(activeCategory === 'all' || activeCategory === 'components') && (
+                      <>
+                        <DiffSection
+                          title="Components Added"
+                          items={diff.components.added}
+                          renderItem={(c) => <span class="diff-component diff-added"><code>{c.name}</code> <span class="muted">({c.file})</span></span>}
+                          emptyMessage="No components added"
+                        />
+                        <DiffSection
+                          title="Components Removed"
+                          items={diff.components.removed}
+                          renderItem={(c) => <span class="diff-component diff-removed"><code>{c.name}</code> <span class="muted">({c.file})</span></span>}
+                          emptyMessage="No components removed"
+                        />
+                        <DiffSection
+                          title="Components Renamed"
+                          items={diff.components.renamed}
+                          renderItem={(c) => <span class="diff-component diff-changed"><code>{c.from?.name}</code> → <code>{c.to?.name}</code> <span class="muted">({c.file})</span></span>}
+                          emptyMessage="No components renamed"
+                        />
+                      </>
+                    )}
+
+                    {(activeCategory === 'all' || activeCategory === 'edges') && (
+                      <>
+                        <DiffSection
+                          title="Edges Added"
+                          items={diff.edges.added}
+                          renderItem={(e) => <span class="diff-edge diff-added"><code>{e.from}</code> → <code>{e.to}</code> <span class="muted">({e.relation})</span></span>}
+                          emptyMessage="No edges added"
+                        />
+                        <DiffSection
+                          title="Edges Removed"
+                          items={diff.edges.removed}
+                          renderItem={(e) => <span class="diff-edge diff-removed"><code>{e.from}</code> → <code>{e.to}</code> <span class="muted">({e.relation})</span></span>}
+                          emptyMessage="No edges removed"
+                        />
+                      </>
+                    )}
+
+                    {(activeCategory === 'all' || activeCategory === 'dead') && (
+                      <>
+                        <DiffSection
+                          title="Dead Components Added"
+                          items={diff.deadComponents.added}
+                          renderItem={(id) => <span class="diff-id diff-added"><code>{id}</code></span>}
+                          emptyMessage="No dead components added"
+                        />
+                        <DiffSection
+                          title="Dead Components Removed"
+                          items={diff.deadComponents.removed}
+                          renderItem={(id) => <span class="diff-id diff-removed"><code>{id}</code></span>}
+                          emptyMessage="No dead components removed"
+                        />
+                      </>
+                    )}
+
+                    {(activeCategory === 'all' || activeCategory === 'unused') && (
+                      <>
+                        <DiffSection
+                          title="Unused Exports Added"
+                          items={diff.unusedExports.added}
+                          renderItem={(id) => <span class="diff-id diff-added"><code>{id}</code></span>}
+                          emptyMessage="No unused exports added"
+                        />
+                        <DiffSection
+                          title="Unused Exports Removed"
+                          items={diff.unusedExports.removed}
+                          renderItem={(id) => <span class="diff-id diff-removed"><code>{id}</code></span>}
+                          emptyMessage="No unused exports removed"
+                        />
+                      </>
+                    )}
+
+                    {(activeCategory === 'all' || activeCategory === 'usage') && (
+                      <>
+                        <DiffSection
+                          title="Usage Map Added"
+                          items={Object.entries(diff.usageMap.added)}
+                          renderItem={([target, renderers]) => <span class="diff-usage diff-added"><code>{target}</code> ← {renderers.map(r => <code key={r}>{r}</code>).join(', ')}</span>}
+                          emptyMessage="No usage added"
+                        />
+                        <DiffSection
+                          title="Usage Map Removed"
+                          items={Object.entries(diff.usageMap.removed)}
+                          renderItem={([target, renderers]) => <span class="diff-usage diff-removed"><code>{target}</code> ← {renderers.map(r => <code key={r}>{r}</code>).join(', ')}</span>}
+                          emptyMessage="No usage removed"
+                        />
+                        <DiffSection
+                          title="Usage Map Changed"
+                          items={Object.entries(diff.usageMap.changed)}
+                          renderItem={(e: [string, { from: string[]; to: string[] }]) => <span class="diff-usage diff-changed"><code>{e[0]}</code>: {e[1].from.join(', ')} → {e[1].to.join(', ')}</span>}
+                          emptyMessage="No usage changed"
+                        />
+                      </>
+                    )}
+                  </>
+                )}
               </div>
             )}
           </div>
         )}
-
       </section>
     </>
-    );
-  }
+  );
+}
