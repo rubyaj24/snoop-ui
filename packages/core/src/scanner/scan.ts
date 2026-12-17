@@ -592,6 +592,14 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
       deadComponents,
       unusedExports,
       jsxBlocks,
+      cascade: [],
+      impactGraph: {
+        tokenToRules: {},
+        ruleToComponents: {},
+        componentToTokens: {},
+        circularTokens: [],
+        unusedTokens: [],
+      },
     }),
   );
 

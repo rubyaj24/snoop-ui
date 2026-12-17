@@ -1,5 +1,16 @@
 # @snoopui/core
 
+## 0.4.1
+
+### Patch Changes
+
+- Fix build errors in 0.6 dashboard UI (Cascade, Impact, Diff views)
+  - Remove duplicate variable declarations in diff-page.tsx
+  - Add missing isDiffPath export in usage.ts
+  - Fix formatLocation import in cascade-view.tsx
+  - Inline formatDiffMarkdown to avoid server-only import in client bundle
+  - Add schema and scan/diff subpath exports to core package.json
+
 ## 0.4.0
 
 ### Minor Changes

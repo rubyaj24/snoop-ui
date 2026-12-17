@@ -69,6 +69,14 @@ export function emptyManifest(): Manifest {
     deadComponents: [],
     unusedExports: [],
     jsxBlocks: [],
+    cascade: [],
+    impactGraph: {
+      tokenToRules: {},
+      ruleToComponents: {},
+      componentToTokens: {},
+      circularTokens: [],
+      unusedTokens: [],
+    },
   };
 }
 

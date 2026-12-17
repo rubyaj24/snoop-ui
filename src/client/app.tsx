@@ -52,7 +52,10 @@ import type { Diagnostic, DiagnosticsFile } from '../schema/diagnostics.js';
 import type { StyleIndex } from '../schema/styles.js';
 import { UsagePanel } from './usage-panel.js';
 import { StatesPanel } from './states-panel.js';
-import { isUsagePath } from './usage.js';
+import { CascadeView } from './cascade-view.js';
+import { ImpactView } from './impact-view.js';
+import { DiffPage } from './diff-page.js';
+import { isUsagePath, isDiffPath } from './usage.js';
 
 type ConnectionState = 'connecting' | 'open' | 'closed';
 type InspectorTab = 'props' | 'styles' | 'issues' | 'states';
@@ -878,6 +881,7 @@ export function App() {
   const host = window.location.host;
   const basePath = session?.basePath ?? '/ui';
   const usagePage = isUsagePath(pathname, basePath);
+  const diffPage = isDiffPath(pathname, basePath);
   const goTo = (target: string) => {
     window.history.pushState(null, '', target);
     setPathname(window.location.pathname);
@@ -908,13 +912,13 @@ export function App() {
           </span>
           <a
             class="btn btn-secondary"
-            href={usagePage ? basePath : `${basePath.replace(/\/+$/, '')}/usage`}
+            href={usagePage || diffPage ? basePath : `${basePath.replace(/\/+$/, '')}/usage`}
             onClick={(e) => {
               e.preventDefault();
-              goTo(usagePage ? basePath : `${basePath.replace(/\/+$/, '')}/usage`);
+              goTo(usagePage || diffPage ? basePath : `${basePath.replace(/\/+$/, '')}/usage`);
             }}
           >
-            {usagePage ? 'Inspector' : 'Usage map'}
+            {usagePage ? 'Inspector' : diffPage ? 'Inspector' : 'Usage map'}
           </a>
           <a
             class="btn btn-secondary"
@@ -965,7 +969,14 @@ export function App() {
             />
           )}
 
-          <main class="workbench" hidden={usagePage}>
+          {diffPage && (
+            <DiffPage
+              manifest={snapshot?.manifest ?? null}
+              onBack={() => goTo(basePath)}
+            />
+          )}
+
+          <main class="workbench" hidden={usagePage || diffPage}>
             <aside class="explorer" aria-label="Component explorer">
               <div class="explorer-heading">
                 <span class="explorer-title">Explorer</span>
@@ -1330,6 +1341,8 @@ export function App() {
                     ['styles', 'Styles'],
                     ['issues', `Issues · ${selectedIssues}`],
                     ['states', 'States'],
+                    ['cascade', 'Cascade'],
+                    ['impact', 'Impact'],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -1450,6 +1463,22 @@ export function App() {
                   socket={socketRef.current}
                   onViewportChange={handleViewportChange}
                   currentViewport={viewportWidth}
+                />
+              )}
+
+              {inspectorTab === 'cascade' && (
+                <CascadeView
+                  manifest={snapshot?.manifest}
+                  styleIndex={styles}
+                  selectedSources={selectionSrcs}
+                  elements={elements}
+                />
+              )}
+
+              {inspectorTab === 'impact' && (
+                <ImpactView
+                  manifest={snapshot?.manifest}
+                  styleIndex={styles}
                 />
               )}
 

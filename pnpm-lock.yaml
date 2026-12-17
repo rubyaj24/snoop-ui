@@ -32,6 +32,9 @@ importers:
       '@snoopui/unplugin':
         specifier: workspace:*
         version: link:packages/unplugin
+      ws:
+        specifier: ^8.22.2
+        version: 8.22.2
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: ^0.18.5

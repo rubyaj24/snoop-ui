@@ -7,4 +7,10 @@ export {
   type ScanResult,
   type ScanStats,
 } from './scan.js';
+export {
+  diffManifests,
+  diffDiagnostics,
+  formatDiffMarkdown,
+  type DiffResult,
+} from '../scan/diff.js';
 export * from './types.js';

@@ -741,5 +741,13 @@
       "inLoop": false,
       "componentNodes": 8
     }
-  ]
+  ],
+  "cascade": [],
+  "impactGraph": {
+    "tokenToRules": {},
+    "ruleToComponents": {},
+    "componentToTokens": {},
+    "circularTokens": [],
+    "unusedTokens": []
+  }
 }

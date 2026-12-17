@@ -12,13 +12,15 @@ if (!existsSync(join(root, 'dist/client/index.html')) || !existsSync(join(root, 
   process.exit(1);
 }
 
+const testPort = 5174;
+
 const server = await createServer({
   root: demoRoot,
   configFile: join(demoRoot, 'vite.config.ts'),
   logLevel: 'error',
   server: {
     host: '127.0.0.1',
-    port: 0,
+    port: testPort,
   },
 });
 
@@ -27,9 +29,7 @@ let socket;
 try {
   await server.listen();
 
-  const address = server.httpServer?.address();
-  assert.ok(address && typeof address === 'object', 'Vite did not expose a TCP address');
-  const base = `http://127.0.0.1:${address.port}`;
+  const base = `http://127.0.0.1:${testPort}`;
 
   const app = await fetch(`${base}/`);
   assert.equal(app.status, 200, 'The demo app did not load');
@@ -85,7 +85,7 @@ try {
 
   assert.ok(manifest.errors.length === 0, 'The demo scan reported source errors');
 
-  socket = new WebSocket(`ws://127.0.0.1:${address.port}/__snoop/ws?token=${session.token}`, {
+  socket = new WebSocket(`ws://127.0.0.1:${testPort}/__snoop/ws?token=${session.token}`, {
     headers: { Origin: base },
   });
   const inbox = createInbox(socket);

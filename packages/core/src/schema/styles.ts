@@ -27,6 +27,8 @@ export const StyleRuleSchema = z.object({
   module: z.boolean().default(false),
   line: z.number().int().positive(),
   col: z.number().int().positive(),
+  /** Stable ID for cross-referencing in impact graph. */
+  id: z.string().min(1),
 });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
 
