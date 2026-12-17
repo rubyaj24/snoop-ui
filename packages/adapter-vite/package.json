@@ -1,6 +1,6 @@
 {
   "name": "@snoopui/adapter-vite",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "license": "MIT",
   "type": "module",
   "description": "Snoop Vite adapter - Vite plugin with dev server integration",

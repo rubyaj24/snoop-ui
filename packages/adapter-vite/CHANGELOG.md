@@ -1,5 +1,22 @@
 # @snoopui/adapter-vite
 
+## 0.5.0
+
+### Minor Changes
+
+- Release 0.5: Cascade, Impact, Diff dashboard UI (0.6 features)
+  - CascadeView: full cascade with winning/losing sources, specificity, provenance
+  - ImpactView: token→rules→components graph, search, circular/unused detection
+  - DiffPage: visual diff with category filters, markdown view
+  - Browser-compatible cascade computation in client bundle
+
+### Patch Changes
+
+- Updated dependencies
+  - @snoopui/core@0.5.0
+  - @snoopui/runtime@0.5.0
+  - @snoopui/unplugin@0.5.0
+
 ## 0.4.2
 
 ### Patch Changes
