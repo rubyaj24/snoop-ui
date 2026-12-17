@@ -1,0 +1,14 @@
+/* Shorthand expands to 4 longhands */
+.shorthand-padding {
+  padding: 1rem; /* → padding-top/right/bottom/left: 1rem */
+}
+
+/* Margin shorthand with 2 values */
+.shorthand-margin {
+  margin: 1rem 2rem; /* → margin-top/bottom: 1rem, margin-left/right: 2rem */
+}
+
+/* Border shorthand expands to width/style/color */
+.border-shorthand {
+  border: 2px solid blue; /* → border-width: 2px, border-style: solid, border-color: blue */
+}

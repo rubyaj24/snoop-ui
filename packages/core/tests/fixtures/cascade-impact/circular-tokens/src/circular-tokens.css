@@ -1,0 +1,20 @@
+:root {
+  /* Circular reference: --color-a → --color-b → --color-a */
+  --color-a: var(--color-b);
+  --color-b: var(--color-a);
+
+  /* Normal token - no cycle */
+  --color-normal: #ff6b35;
+}
+
+.uses-circular-a {
+  color: var(--color-a);
+}
+
+.uses-circular-b {
+  color: var(--color-b);
+}
+
+.uses-normal {
+  color: var(--color-normal);
+}

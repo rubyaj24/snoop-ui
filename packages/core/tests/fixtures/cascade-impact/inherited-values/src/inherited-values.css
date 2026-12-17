@@ -1,0 +1,20 @@
+.parent {
+  color: navy;
+  font-family: 'Georgia', serif;
+  font-size: 16px;
+}
+
+/* Explicit color - should show parent as source for inherited, but this element has own source */
+.child-explicit {
+  color: red; /* Own declaration */
+}
+
+/* Inherits color from parent */
+.child-inherit {
+  /* No color declaration - inherits from .parent */
+}
+
+/* Inherits font from parent */
+.child-inherit-font {
+  /* No font-family declaration - inherits from .parent */
+}

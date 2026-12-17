@@ -1,0 +1,9 @@
+/* Stylesheet declaration */
+.stylesheet-only {
+  color: blue;
+}
+
+/* Same class, but inline style overrides */
+.inline-overrides {
+  color: green; /* This should be overridden by inline style */
+}
