@@ -1,0 +1,8 @@
+/* Custom CSS class - specificity 0-1-0 */
+.css-bg-red {
+  background-color: red;
+}
+
+/* Tailwind utility - generated as single class selector */
+/* In practice, Tailwind uses higher specificity via variants or !important */
+/* This fixture tests that both sources are tracked */

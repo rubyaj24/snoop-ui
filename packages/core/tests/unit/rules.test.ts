@@ -56,6 +56,7 @@ function context(
       version: 1,
       rules: [
         {
+          id: 'rule-1',
           file: 'src/app.css',
           selector: '.card',
           line,
@@ -226,6 +227,7 @@ describe('createRulesEngine', () => {
         rules: [
           ...base.styleIndex.rules,
           {
+            id: 'rule-2',
             file: 'src/button.css',
             selector: '.button',
             line: 9,

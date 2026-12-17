@@ -1,0 +1,57 @@
+:root {
+  --color-primary: #2563eb; /* CHANGED: was #3b82f6 */
+  --color-secondary: #64748b;
+  --color-danger: #ef4444; /* NEW: added */
+  --color-success: #22c55e; /* NEW: added */
+  --spacing-4: 1rem;
+  --radius-md: 0.375rem;
+}
+
+.container {
+  padding: var(--spacing-4);
+}
+
+.btn-primary {
+  background-color: var(--color-primary);
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+}
+
+.btn-secondary {
+  background-color: var(--color-secondary);
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+}
+
+.btn-danger {
+  /* NEW: added */
+  background-color: var(--color-danger);
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+}
+
+.card {
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-md);
+  padding: var(--spacing-4);
+}
+
+.badge-primary {
+  background-color: var(--color-primary);
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+}
+
+.badge-success {
+  /* NEW: added */
+  background-color: var(--color-success);
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+}

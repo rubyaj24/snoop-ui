@@ -22,6 +22,14 @@ describe('manifest schema', () => {
       deadComponents: [],
       unusedExports: [],
       jsxBlocks: [],
+      cascade: [],
+      impactGraph: {
+        tokenToRules: {},
+        ruleToComponents: {},
+        componentToTokens: {},
+        circularTokens: [],
+        unusedTokens: [],
+      },
     });
   });
 
@@ -74,6 +82,14 @@ describe('manifest schema', () => {
         { file: 'src/utils.ts', exportName: 'helper', reason: 'unused' },
       ],
       jsxBlocks: [],
+      cascade: [],
+      impactGraph: {
+        tokenToRules: {},
+        ruleToComponents: {},
+        componentToTokens: {},
+        circularTokens: [],
+        unusedTokens: [],
+      },
     };
 
     const sorted = sortManifest(input);

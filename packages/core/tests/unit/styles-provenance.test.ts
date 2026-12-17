@@ -6,6 +6,7 @@ import { createStyleIndexer } from '../../src/styles/provenance.js';
 
 function rule(overrides: Partial<StyleRule> = {}): StyleRule {
   return {
+    id: 'rule-1',
     file: 'src/app.css',
     selector: '.card',
     declarations: [{ property: 'padding', value: '16px', important: false, line: 3, col: 3 }],

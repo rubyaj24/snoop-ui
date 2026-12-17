@@ -1,0 +1,9 @@
+/* Specificity: 1-0-0, no !important */
+#id-no-important {
+  color: red;
+}
+
+/* Specificity: 0-1-0, with !important */
+.important-class {
+  color: blue !important;
+}

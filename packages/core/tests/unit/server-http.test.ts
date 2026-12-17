@@ -70,6 +70,7 @@ function createService(): MiddlewareService {
       tokens: { '--space-1': '4px' },
       rules: [
         {
+          id: 'rule-1',
           file: 'src/app.css',
           selector: '.card',
           declarations: [{ property: 'padding', value: '16px', important: false, line: 2, col: 3 }],

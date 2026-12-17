@@ -1,0 +1,26 @@
+@layer base, components, utilities;
+
+@layer base {
+  .base-layer {
+    color: red;
+  }
+}
+
+@layer components {
+  .components-layer {
+    color: blue;
+  }
+}
+
+@layer utilities {
+  .utilities-layer {
+    color: green;
+  }
+}
+
+/* Same specificity, but layer order determines winner */
+.base-layer,
+.components-layer,
+.utilities-layer {
+  font-weight: bold;
+}
