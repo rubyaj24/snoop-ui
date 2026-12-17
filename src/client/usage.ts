@@ -158,3 +158,9 @@ export function isUsagePath(pathname: string, basePath: string): boolean {
   const base = basePath.replace(/\/+$/, '');
   return pathname.replace(/\/+$/, '') === `${base}/usage`;
 }
+
+/** True when the dashboard URL is the diff page under the given base path. */
+export function isDiffPath(pathname: string, basePath: string): boolean {
+  const base = basePath.replace(/\/+$/, '');
+  return pathname.replace(/\/+$/, '') === `${base}/diff`;
+}

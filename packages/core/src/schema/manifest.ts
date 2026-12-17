@@ -60,6 +60,55 @@ export const UnusedExportSchema = z.object({
 });
 export type UnusedExport = z.infer<typeof UnusedExportSchema>;
 
+export const SpecificitySchema = z.object({
+  id: z.number().int().nonnegative(),
+  class: z.number().int().nonnegative(),
+  type: z.number().int().nonnegative(),
+});
+
+export const CascadeEntrySchema = z.object({
+  elementSrc: z.string(),
+  property: z.string(),
+  computedValue: z.string(),
+  winningSource: z.object({
+    kind: z.enum(['inline', 'stylesheet', 'css-module', 'tailwind', 'unknown']),
+    confidence: z.enum(['EXTRACTED', 'INFERRED']),
+    file: z.string().optional(),
+    line: z.number().int().positive().optional(),
+    col: z.number().int().positive().optional(),
+    selector: z.string().optional(),
+    atRules: z.array(z.string()).optional(),
+    candidates: z.number().optional(),
+  }),
+  losingSources: z
+    .array(
+      z.object({
+        kind: z.enum(['inline', 'stylesheet', 'css-module', 'tailwind', 'unknown']),
+        confidence: z.enum(['EXTRACTED', 'INFERRED']),
+        file: z.string().optional(),
+        line: z.number().int().positive().optional(),
+        col: z.number().int().positive().optional(),
+        selector: z.string().optional(),
+        atRules: z.array(z.string()).optional(),
+        candidates: z.number().optional(),
+      }),
+    )
+    .default([]),
+  specificity: SpecificitySchema,
+  layer: z.string().optional(),
+  inherited: z.boolean().default(false),
+});
+export type CascadeEntry = z.infer<typeof CascadeEntrySchema>;
+
+export const ImpactGraphSchema = z.object({
+  tokenToRules: z.record(z.string(), z.array(z.string())).default({}),
+  ruleToComponents: z.record(z.string(), z.array(z.string())).default({}),
+  componentToTokens: z.record(z.string(), z.array(z.string())).default({}),
+  circularTokens: z.array(z.array(z.string())).default([]),
+  unusedTokens: z.array(z.string()).default([]),
+});
+export type ImpactGraph = z.infer<typeof ImpactGraphSchema>;
+
 export const ManifestJsxBlockSchema = z.object({
   file: PosixPathSchema,
   range: RangeSchema,
@@ -89,6 +138,14 @@ export const ManifestSchema = z.object({
   deadComponents: z.array(DeadComponentSchema).default([]),
   unusedExports: z.array(UnusedExportSchema).default([]),
   jsxBlocks: z.array(ManifestJsxBlockSchema).default([]),
+  cascade: z.array(CascadeEntrySchema).default([]),
+  impactGraph: ImpactGraphSchema.default({
+    tokenToRules: {},
+    ruleToComponents: {},
+    componentToTokens: {},
+    circularTokens: [],
+    unusedTokens: [],
+  }),
 });
 export type Manifest = z.infer<typeof ManifestSchema>;
 

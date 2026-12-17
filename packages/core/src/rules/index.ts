@@ -961,3 +961,6 @@ function runAxeCheck(context: RuleContext): RuleResult {
 
   return { diagnostics };
 }
+
+export { computeCascade, type CascadeInput } from './cascade.js';
+export { computeImpactGraph, getTokenImpact, getComponentDependencies } from './impact.js';

@@ -9,6 +9,7 @@ import postcss, {
 import selectorParser from 'postcss-selector-parser';
 import { normalizeSelector } from './selector.js';
 import type { StyleDeclaration, StyleRule } from '../schema/styles.js';
+import { createHash } from 'node:crypto';
 
 export interface ParseStyleSheetOptions {
   /** Generated class name -> original class name, from Vite's CSS Modules output. */
@@ -83,7 +84,13 @@ export function parseStyleSheet(
       : undefined;
     const normalizedRuntime = runtimeSelector ? normalizeSelector(runtimeSelector) : undefined;
 
+    const ruleId = createHash('sha256')
+      .update(`${file}|${selector}|${rule.source?.start?.line ?? 1}`)
+      .digest('hex')
+      .slice(0, 16);
+
     rules.push({
+      id: ruleId,
       file,
       selector,
       ...(normalizedRuntime && normalizedRuntime !== selector

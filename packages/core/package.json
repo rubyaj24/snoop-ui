@@ -1,6 +1,6 @@
 {
   "name": "@snoopui/core",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "license": "MIT",
   "type": "module",
   "description": "Snoop core: scanner, styles, rules, schemas, protocols",
@@ -63,7 +63,47 @@
       "import": "./dist/utils/paths.js",
       "default": "./dist/utils/paths.js"
     },
-    "./schemas/*": "./schemas/*"
+    "./schemas/*": "./schemas/*",
+    "./schema/index.js": {
+      "types": "./dist/schema/index.d.ts",
+      "import": "./dist/schema/index.js",
+      "default": "./dist/schema/index.js"
+    },
+    "./schema/common.js": {
+      "types": "./dist/schema/common.d.ts",
+      "import": "./dist/schema/common.js",
+      "default": "./dist/schema/common.js"
+    },
+    "./schema/config.js": {
+      "types": "./dist/schema/config.d.ts",
+      "import": "./dist/schema/config.js",
+      "default": "./dist/schema/config.js"
+    },
+    "./schema/diagnostics.js": {
+      "types": "./dist/schema/diagnostics.d.ts",
+      "import": "./dist/schema/diagnostics.js",
+      "default": "./dist/schema/diagnostics.js"
+    },
+    "./schema/manifest.js": {
+      "types": "./dist/schema/manifest.d.ts",
+      "import": "./dist/schema/manifest.js",
+      "default": "./dist/schema/manifest.js"
+    },
+    "./schema/styles.js": {
+      "types": "./dist/schema/styles.d.ts",
+      "import": "./dist/schema/styles.js",
+      "default": "./dist/schema/styles.js"
+    },
+    "./schema/version.js": {
+      "types": "./dist/schema/version.d.ts",
+      "import": "./dist/schema/version.js",
+      "default": "./dist/schema/version.js"
+    },
+    "./scan/diff.js": {
+      "types": "./dist/scan/diff.d.ts",
+      "import": "./dist/scan/diff.js",
+      "default": "./dist/scan/diff.js"
+    }
   },
   "files": [
     "dist",

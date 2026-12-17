@@ -403,6 +403,251 @@
         ],
         "additionalProperties": false
       }
+    },
+    "cascade": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "elementSrc": {
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          },
+          "computedValue": {
+            "type": "string"
+          },
+          "winningSource": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "inline",
+                  "stylesheet",
+                  "css-module",
+                  "tailwind",
+                  "unknown"
+                ]
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "EXTRACTED",
+                  "INFERRED"
+                ]
+              },
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "col": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "selector": {
+                "type": "string"
+              },
+              "atRules": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "candidates": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "kind",
+              "confidence"
+            ],
+            "additionalProperties": false
+          },
+          "losingSources": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "inline",
+                    "stylesheet",
+                    "css-module",
+                    "tailwind",
+                    "unknown"
+                  ]
+                },
+                "confidence": {
+                  "type": "string",
+                  "enum": [
+                    "EXTRACTED",
+                    "INFERRED"
+                  ]
+                },
+                "file": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "col": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "selector": {
+                  "type": "string"
+                },
+                "atRules": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "candidates": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "kind",
+                "confidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "specificity": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "class": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "type": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "class",
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "layer": {
+            "type": "string"
+          },
+          "inherited": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "elementSrc",
+          "property",
+          "computedValue",
+          "winningSource",
+          "losingSources",
+          "specificity",
+          "inherited"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "impactGraph": {
+      "default": {
+        "tokenToRules": {},
+        "ruleToComponents": {},
+        "componentToTokens": {},
+        "circularTokens": [],
+        "unusedTokens": []
+      },
+      "type": "object",
+      "properties": {
+        "tokenToRules": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "ruleToComponents": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "componentToTokens": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "circularTokens": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "unusedTokens": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "tokenToRules",
+        "ruleToComponents",
+        "componentToTokens",
+        "circularTokens",
+        "unusedTokens"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -414,7 +659,9 @@
     "usageMap",
     "deadComponents",
     "unusedExports",
-    "jsxBlocks"
+    "jsxBlocks",
+    "cascade",
+    "impactGraph"
   ],
   "additionalProperties": false
 }
