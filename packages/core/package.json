@@ -103,6 +103,31 @@
       "types": "./dist/scan/diff.d.ts",
       "import": "./dist/scan/diff.js",
       "default": "./dist/scan/diff.js"
+    },
+    "./styles/selector.js": {
+      "types": "./dist/styles/selector.d.ts",
+      "import": "./dist/styles/selector.js",
+      "default": "./dist/styles/selector.js"
+    },
+    "./styles/provenance.js": {
+      "types": "./dist/styles/provenance.d.ts",
+      "import": "./dist/styles/provenance.js",
+      "default": "./dist/styles/provenance.js"
+    },
+    "./rules/cascade.js": {
+      "types": "./dist/rules/cascade.d.ts",
+      "import": "./dist/rules/cascade.js",
+      "default": "./dist/rules/cascade.js"
+    },
+    "./rules/impact.js": {
+      "types": "./dist/rules/impact.d.ts",
+      "import": "./dist/rules/impact.js",
+      "default": "./dist/rules/impact.js"
+    },
+    "./scanner/containment.js": {
+      "types": "./dist/scanner/containment.d.ts",
+      "import": "./dist/scanner/containment.js",
+      "default": "./dist/scanner/containment.js"
     }
   },
   "files": [
