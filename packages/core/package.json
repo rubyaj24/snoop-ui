@@ -155,7 +155,7 @@
     "@babel/types": "^7.28.5",
     "cac": "^7.1.0",
     "jiti": "^2.7.0",
-    "postcss": "^8.5.32",
+    "postcss": "^8.5.33",
     "postcss-selector-parser": "^7.2.0",
     "postcss-value-parser": "^4.2.0",
     "react-docgen": "^8.0.4",
