@@ -1,5 +1,15 @@
 # @snoopui/core
 
+## 0.4.2
+
+### Patch Changes
+
+- Polish 0.6 dashboard UI (Cascade, Impact, Diff views)
+  - CascadeView: full cascade with winning/losing sources, specificity, provenance
+  - ImpactView: token→rules→components graph, search, circular/unused detection
+  - DiffPage: visual diff with category filters, markdown view
+  - Browser-compatible cascade computation in client bundle
+
 ## 0.4.1
 
 ### Patch Changes
