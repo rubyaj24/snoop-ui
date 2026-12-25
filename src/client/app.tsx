@@ -222,6 +222,7 @@ export function App() {
   const [inspectEnabled, setInspectEnabled] = useState(false);
   const [isolated, setIsolated] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('canvas');
+  const [canvasNotice, setCanvasNotice] = useState<string | null>(null);
   const [elements, setElements] = useState<MeasuredElement[]>([]);
   const [detail, setDetail] = useState<ElementDetail | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsFile | null>(null);
@@ -314,7 +315,24 @@ export function App() {
   }, []);
 
   const handleIframeLoad = useCallback(() => {
-    if (viewModeRef.current === 'canvas') return;
+    if (viewModeRef.current === 'canvas') {
+      // A stale plugin build or an adapter without canvas support can answer
+      // `/__snoop/canvas.html` with a JSON error body. Never display raw JSON
+      // in the canvas; fall back to the live app inspector with an explanation.
+      try {
+        const doc = iframeRef.current?.contentDocument;
+        const text = doc?.body?.textContent?.trim() ?? '';
+        if (doc && (!doc.contentType.includes('text/html') || /^\{"error":/.test(text))) {
+          setCanvasNotice(
+            'Isolated canvas is unavailable from this adapter. Rebuild the Snoop Vite plugin to enable it; showing the live app inspector instead.',
+          );
+          setViewMode('inspector');
+        }
+      } catch {
+        // A cross-origin document cannot be inspected; leave the canvas alone.
+      }
+      return;
+    }
     if (sweepRef.current.active) {
       // A sweep navigates by src only and keeps the user's history untouched.
       // Drop anything measured before this document finished loading (it may
@@ -393,6 +411,12 @@ export function App() {
         const sessionInfo = await fetchSession();
         if (cancelled) return;
         setSession(sessionInfo);
+        if (sessionInfo.canvas === false) {
+          setViewMode('inspector');
+          setCanvasNotice(
+            'Isolated canvas is only available with the Vite adapter. Showing the live app inspector instead.',
+          );
+        }
         await loadHttp();
       } catch (error) {
         if (!cancelled) setFatal(errorMessage(error));
@@ -1192,8 +1216,13 @@ export function App() {
                     role="tab"
                     aria-selected={viewMode === 'canvas'}
                     class={viewMode === 'canvas' ? 'toolbar-tab is-active' : 'toolbar-tab'}
+                    disabled={session?.canvas === false}
                     onClick={() => setViewMode('canvas')}
-                    title="Render the selected component in isolation"
+                    title={
+                      session?.canvas === false
+                        ? 'Isolated canvas requires the Vite adapter'
+                        : 'Render the selected component in isolation'
+                    }
                   >
                     Canvas
                   </button>
@@ -1312,6 +1341,12 @@ export function App() {
                   <span class="zoom-display">100%</span>
                 </div>
               </div>
+
+              {canvasNotice && (
+                <div class="canvas-notice" role="status">
+                  {canvasNotice}
+                </div>
+              )}
 
               <div class="live-canvas">
                 {session ? (

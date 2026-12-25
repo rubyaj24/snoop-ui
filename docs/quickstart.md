@@ -140,8 +140,12 @@ debugging and for other tools:
 | `/__snoop/status`      | Scan status, counts, connected agents, and the last scan time              |
 | `/__snoop/health`      | Liveness probe                                                             |
 | `/__snoop/ws`          | WebSocket bridge: manifest snapshots plus dashboard/agent relay            |
-| `/__snoop/canvas.html` | Isolated component canvas, selected by `?component=<manifest id>`          |
+| `/__snoop/canvas.html` | Isolated component canvas (Vite adapter), selected by `?component=<id>`    |
 | `/__snoop/tests`       | `?component=<id>` with session token: Snoop diagnostics and Vitest/Jest results |
+
+`/__snoop/session` reports `canvas: true` on Vite and `canvas: false` on Next.
+When canvas isolation is unavailable, `/ui` starts in live app inspector mode
+and disables the Canvas tab rather than loading a missing endpoint.
 
 The `/__snoop/tests` endpoint is same-origin and requires the `x-snoop-token`
 header from `/__snoop/session`. It selects the project's Vitest or Jest binary

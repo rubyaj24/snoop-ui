@@ -201,6 +201,18 @@ describe('createSnoopMiddleware', () => {
     expect(await response.text()).toContain('<title>Snoop</title>');
   });
 
+  it('advertises isolated canvas support when the adapter provides it', async () => {
+    clientDir = await createClientDir();
+    const url = await start({
+      service: createService(),
+      clientDir,
+      canvas: true,
+    });
+
+    const session = await fetch(`${url}/__snoop/session`);
+    expect(await session.json()).toMatchObject({ canvas: true });
+  });
+
   it('serves dashboard assets from the API prefix', async () => {
     clientDir = await createClientDir();
     const url = await start();
@@ -221,6 +233,7 @@ describe('createSnoopMiddleware', () => {
       token: 'session-token',
       basePath: '/ui',
       appUrl: '/',
+      canvas: false,
       sweep: { routes: [], maxRoutes: 20, settleMs: 800 },
     });
 
@@ -329,7 +342,11 @@ describe('createSnoopMiddleware', () => {
     expect((await fetch(`${url}/inspect`)).status).toBe(200);
 
     const session = await fetch(`${url}/__snoop/session`);
-    expect(await session.json()).toMatchObject({ basePath: '/inspect', appUrl: '/app' });
+    expect(await session.json()).toMatchObject({
+      basePath: '/inspect',
+      appUrl: '/app',
+      canvas: false,
+    });
   });
 
   it('returns 503 when the dashboard has not been built', async () => {

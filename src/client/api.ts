@@ -42,6 +42,8 @@ export interface SessionInfo {
   token: string;
   basePath: string;
   appUrl: string;
+  /** Whether the current adapter serves the isolated component canvas. */
+  canvas?: boolean;
   /** Optional editor link template, for example `vscode://file/{file}:{line}:{col}`. */
   editor?: string;
   /** Route sweep settings from `snoop.config.ts`, with defaults applied. */
