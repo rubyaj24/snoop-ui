@@ -4,12 +4,25 @@ Instructions for coding agents working in this repository.
 
 ## 1. What this project is
 
-Snoop is a local, no-AI inspector for React apps. It scans a project, lists every
-component with its real geometry and style sources, flags style problems with
-deterministic rules, and serves the result at `/ui` from a Vite dev plugin.
+Snoop is a local, no-AI **component workbench** for React apps, served at `/ui`
+from a dev plugin. It turns a repository into an inspectable component catalog:
 
-The MVP is a Vite plugin plus a read-only dashboard. Editing source is v1 work and
-must not be started early.
+- **Left sidebar:** every exported component found in the repo, with usage and
+  dead-code status, searchable and selectable.
+- **Center canvas:** the exact selected component rendered in isolation,
+  Storybook-style, without hand-written stories. The whole-app iframe inspector
+  remains available for in-context debugging and route sweeps.
+- **Right sidebar:** all properties of the selected component — declared props,
+  runtime values, controls, pseudo-states, and viewport.
+- **Edits panel:** live prop overrides and class/style edits in a side panel,
+  previewed before they affect anything; source write-back with preview, diff,
+  and undo follows once the safety rails are in place.
+- **Per-component tests:** both Snoop's own diagnostics for that component and
+  the project's component tests (Vitest/Jest, filtered to its file).
+
+Snoop keeps the measured geometry, style provenance (inline, global CSS, CSS
+Modules, Tailwind v3/v4), cascade/impact views, deterministic rules, and baseline
+from the 0.5.0 read-only inspector as its foundation.
 
 The authoritative product, strategy, and dependency document is `handbook.md`.
 Read it before making architectural changes. If this file and `handbook.md`
@@ -17,26 +30,34 @@ conflict, stop and raise the conflict instead of silently choosing one.
 
 ## 2. Current status
 
-The repository is greenfield. `handbook.md` and this file are the starting point.
-The current milestone is **M6: docs, hardening, release dry run** — M0 foundations,
-M1 scanner/CLI/demo fixtures, M2 Vite plugin, `/ui` shell, manifest API, and
-WebSocket bridge, M3 tagging, runtime measurement, overlay, and click-to-source,
-M4 style resolver and provenance, and M5 rules, diagnostics, and baseline are
-complete. M6 is the final MVP milestone; keep changes minimal and reviewable. The 0.4 usage map (`/ui/usage`, dead
-components, unused exports, clusters) is implemented.
+0.5.0 is published on npm (`latest`) with the read-only inspector foundation:
+M0 foundations, M1 scanner/CLI/demo fixtures, M2 Vite plugin, `/ui` shell,
+manifest API, and WebSocket bridge, M3 tagging, runtime measurement, overlay,
+and click-to-source, M4 style resolver and provenance, and M5 rules, diagnostics,
+and baseline; 0.3 rules depth, 0.4 usage map, 0.5 states & variants, and 0.6
+cascade/impact/diff are implemented.
 
-Post-MVP 0.x milestone plan (read-only features, no write-back):
+**Direction change (2026-12-24):** the product is now the component workbench
+described in §1. The remaining 0.7/0.8 read-only roadmap and the "v1 write-back"
+line are superseded by the workbench milestones below; keep changes minimal and
+reviewable, and build on the existing scanner, provenance, and rules rather than
+replacing them.
 
-- 0.3: rules depth — all v1 read-only rules (`token/duplicate`, `token/overridden`, `selector/leak`, `prop/missing-required`, `render/error`, `console/error`, `image/failed`, `layout/zero-size`, `layout/overflow`, `a11y/contrast`, `a11y/axe`)
-- 0.4: usage map & dead code — renders/imports graphs, dead components, unused exports, cluster view
-- 0.5: states & variants panel — runtime props, variants, pseudo-state toggle, media-query slider
-- 0.6: cascade & impact — cascade view, "affects N places", token dependency graph, snapshot diff
-- 0.7: providers & preview — config providers, responsive slider, light/dark toggle, snapshot export, static viewer
-- 0.8: integrations & CI — `snoop check`, baseline CI, geometry/style baselines, `unplugin`, Next via `unplugin`, Storybook reader, MCP server (opt-in), HTML report
+Workbench milestones (in order):
 
-Route sweep (a user-triggered dashboard action that measures several routes in the preview iframe) is part of the read-only inspector.
+- CW-1: three-pane `/ui` layout — repo component catalog on the left, isolated
+  component canvas in the center, properties panel on the right. **Implemented.**
+- CW-2: prop overrides and live edits panel — control declared props, override
+  classes/styles, preview changes; safe source write-back with diff and undo.
+- CW-3: per-component test runner — Snoop diagnostics for the selected
+  component plus the project's Vitest/Jest tests filtered to that component.
+  **Implemented** as the Tests tab backed by `GET /__snoop/tests`.
+- CW-4: isolation hardening — providers, fixtures, responsive and theme controls,
+  Next/Vite parity, performance and bundle gates.
 
-M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP. 0.1–0.8 is the read-only inspector; v1 adds write-back.
+`examples/demo-modern` and `examples/demo-legacy` are retained as golden and
+Vite 6 / Tailwind 3 compatibility fixtures; `examples/demo-vite` is the
+human-facing workbench showcase used by browser parity and the quickstart e2e.
 
 ## 3. Non-negotiable principles
 
@@ -53,53 +74,61 @@ M0–M5 is the usable alpha checkpoint. M0–M6 is the MVP. 0.1–0.8 is the rea
    same manifest and diagnostic formats.
 6. **Small, boring dependencies.** Prefer widely used, maintained, permissively
    licensed packages. Do not add a dependency without a reason and a size check.
-7. **Safe writes.** In the MVP, Snoop only writes under `.snoop/`. `snoop init`
+7. **Safe writes.** Snoop only writes under `.snoop/` by default. `snoop init`
    may create `snoop.config.ts` only when it does not already exist, and in a Next.js
    App Router project may add one dev-only agent `<script>` tag to the root layout
-   (idempotent, skipped when the layout cannot be parsed safely). Write-back
-   is v1 and must not ship early.
+   (idempotent, skipped when the layout cannot be parsed safely). Workbench edits
+   are opt-in and user-triggered: prop overrides and style edits are previews
+   first; source write-back must show a diff, be undoable byte-for-byte, refuse
+   stale files, warn on a dirty git tree, and never run in a production build.
 
 ## 4. MVP scope
 
-### In scope (0.1–0.8 read-only inspector)
+### In scope (component workbench)
 
 - One `snoop-ui` npm wrapper package, Vite first, React 18/19, dev-only
 - Component discovery, props, usage graph, content-hash cache
-- `/ui` dashboard with component tree, detail panel, issues panel
-- Iframe preview with in-app overlay and a pop-out fallback
-- Tagging transform and runtime measurement
+- Three-pane `/ui`: repo component catalog, isolated component canvas, properties
+  panel, plus the whole-app iframe inspector mode and `/ui/usage`
+- Tagging transform, runtime measurement, click-to-source, route sweep
 - Style provenance for inline styles, global CSS, CSS Modules, Tailwind v3/v4
-- **All read-only rules (0.1–0.8):**
-  - MVP: hardcoded token match, near token match (lengths only), undefined CSS variable with did-you-mean, measured layout proximity, redundant CSS rules
-  - 0.3: `token/duplicate`, `token/overridden`, `selector/leak`, `prop/missing-required`, `render/error`, `console/error`, `image/failed`, `layout/zero-size`, `layout/overflow`, `a11y/contrast`, `a11y/axe`
-- Severity, confidence, baseline
-- `snoop init` and `snoop scan`
-- Manifest and diagnostic JSON schemas, Markdown docs
-- **0.4:** Usage map, dead components, unused exports, cluster view (`/ui/usage`)
-- **0.5:** States & variants panel, pseudo-state toggle, media-query slider
-- **0.6:** Cascade view, "affects N places", token dependency graph, snapshot diff
-- **0.7:** Providers config, responsive width slider, light/dark toggle, snapshot export, static viewer (`snoop report`)
-- **0.8:** `snoop check` CLI, baseline CI, geometry/style baselines, `unplugin` package, Next via `unplugin`, Storybook reader, MCP server (opt-in), HTML report
+- Cascade, impact ("affects N places"), token dependency graph, snapshot diff
+- All 17 deterministic rules, severity, confidence, baseline
+- Edits panel: live prop overrides and class/style edits; safe source write-back
+  with preview, diff, and undo
+- Per-component test runner: Snoop diagnostics for the selected component and
+  the project's own Vitest/Jest tests filtered to that component
+- Isolation config: providers, fixtures, responsive and theme controls
+- `snoop init` and `snoop scan`, manifest and diagnostic JSON schemas, Markdown docs
 - Safety, performance, bundle, and packaging gates
 
-### Out of scope for 0.1–0.8 (v1 or later)
+### Out of scope
 
-- Write-back, diff, undo, token snapping (v1)
 - CSS-in-JS source provenance (CSSOM values may still be shown; provenance is labelled unknown)
 - Shadow DOM
 - AI, Figma, telemetry, cloud features
-- A full documentation site
+- A full documentation site or hosted static component site
 - Playwright `--measure` in core
 
 ## 5. Locked decisions
 
-- **Measurement model:** dashboard embeds the running app in a same-origin
-  iframe; the runtime agent runs inside the app; the overlay is rendered inside
-  the app document. The same protocol supports a pop-out tab if framing fails.
-  Only rendered elements are measured; unrendered components show an explicit
-  "not rendered" state. A user-triggered route sweep may navigate that same
-  iframe through a route list (config plus same-origin link discovery) and
-  measure each route in turn; it still only measures what renders.
+- **Measurement model:** two modes share one protocol. The **app inspector**
+  embeds the running app in a same-origin iframe; the runtime agent runs inside
+  the app and the overlay is rendered inside the app document. The same protocol
+  supports a pop-out tab if framing fails. Only rendered elements are measured;
+  unrendered components show an explicit "not rendered" state. A user-triggered
+  route sweep may navigate that iframe through a route list (config plus
+  same-origin link discovery) and still only measures what renders. The
+  **workbench canvas** mounts the selected component in isolation and measures
+  that canvas with the same agent; component providers and fixtures come from
+  config, never from guessing React internals.
+- **Workbench isolation and edits:** the canvas renders a component from its
+  manifest source location plus user-configured providers/fixtures; no Storybook
+  packages are required. The properties panel edits prop overrides and
+  class/style previews first. Any source write-back is a separate, explicitly
+  user-triggered path with preview diff, byte-for-byte undo, stale-file refusal,
+  and a dirty-git warning. Do not guess dynamic class names or string-replace
+  source.
 - **Source mapping:** the tagging transform adds `data-snoop-src="file:line:col"`
   to intrinsic JSX elements. The scanner builds a containment index from source
   locations to components. Do not depend on React fiber internals or
@@ -163,18 +192,13 @@ checked against the newer compiler in the compatibility job.
 
 Fixtures:
 
-- `examples/demo-modern`: React 19 + Vite 8 + Tailwind 4, with CSS `@theme`.
-- `examples/demo-legacy`: React 18 + Vite 6.3.1 + Tailwind 3, with a
-  `tailwind.config.*` theme.
-
-- `examples/demo-tokens`: a showcase for plain-CSS tokens, CSS Modules, and inline
-  styles. It is not part of the compatibility matrix and has no golden manifest.
-
-The two compatibility fixtures should render a mirrored component set so resolver results can be
-compared. Do not add a full matrix of cross-combinations without a reported bug.
-The React, Vite, Tailwind, and TypeScript-consumer matrix jobs land with those
-fixtures in M1; until then the Node axis and the quality job are the active CI
-gates.
+- `examples/demo-vite`: React 19 + Vite 8 + Tailwind 4, with CSS `@theme`; the
+  human-facing showcase for the workbench.
+- `examples/demo-next`: Next.js App Router demo for `snoop-ui/next`.
+- Compatibility fixtures for Vite 6.3.1 / Tailwind 3 must be restored (or the
+  golden, Tailwind v3, browser parity, and quickstart tests migrated) before
+  `pnpm check` is green. Do not add a full matrix of cross-combinations without a
+  reported bug.
 
 Pin exact runtime dependency versions in the lockfile. Keep peer ranges as ranges.
 
@@ -192,9 +216,8 @@ snoop-ui/
 ├─ pnpm-workspace.yaml
 ├─ docs/
 ├─ examples/
-│  ├─ demo-modern/
-│  ├─ demo-legacy/
-│  └─ demo-tokens/
+│  ├─ demo-vite/
+│  └─ demo-next/
 ├─ scripts/
 ├─ src/
 │  ├─ index.ts
@@ -310,8 +333,8 @@ Every release must keep these green:
 
 - Do not add AI, analytics, crash reporting, or telemetry.
 - Do not add outbound network calls to the package.
-- Do not start write-back, undo, or source editing before v1.
-- Do not add webpack, Rspack, or esbuild support before v1. Next.js ships only as the `snoop-ui/next` adapter.
+- Do not write source without a preview diff, undo, stale-file check, and explicit user action.
+- Do not add webpack, Rspack, or esbuild support before the workbench is stable. Next.js ships only as the `snoop-ui/next` adapter.
 - Do not add Playwright to the core install.
 - Do not write a root `components.json`.
 - Do not rely on React fiber internals or `_debugSource`.
@@ -383,6 +406,7 @@ Every release must keep these green:
 | 2026-11-30 | Route sweep: the dashboard may navigate the same-origin preview iframe through a route list; measured rules run server-side through one compute-only `POST /__snoop/measured`; results kept per route in the dashboard session | The user approved extending "only rendered elements are measured": the sweep still measures only what renders. Routes come from `sweep.routes` plus DOM link discovery, never router parsing. Read-only: the endpoint needs the session token and same origin, writes nothing, and results never enter the manifest or baseline; the dashboard does not bundle the rule engine. Measured-rule fingerprints are `file:Component:tag@dLine:col` (line offset inside the enclosing manifest component, not a rank within the measured set) so they match across routes, scroll positions and sibling sets; older baseline entries for those rules no longer match. `scanProject` also takes `rules` from config, so CLI scans honour severities and `off`; passive recording drops elements when the iframe navigated before they settled |
 | 2026-12-01 | Entry points for dead-component detection: `App`, `main.*`, page globs, module-level JSX, `import()`, value references                                                                                                         | A component rendered only by routing, bootstrap code, or passed as a value is in use; self renders do not count                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 2026-12-01 | `/ui/usage` is a client-side view over `usageMap`, `deadComponents`, `unusedExports`, and edges; clusters are derived in the browser; the server serves the dashboard shell at `<basePath>/usage`                              | No manifest change needed; read-only; the inspector stays mounted so preview state survives                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 2026-12-24 | Pivot to component workbench: repo catalog (left), isolated canvas (center), properties + edits panel (right), per-component tests (Snoop diagnostics + project's Vitest/Jest tests)                                           | The maintainer's stated product vision; the read-only inspector shipped as 0.5.0 did not match it and explained the sense of not reaching a public release. Supersedes the remaining 0.7/0.8 read-only roadmap and the "write-back is v1" gate; the existing scanner, CSSOM/PostCSS provenance, rules, usage map, and cascade engine become the workbench foundation. Isolation uses manifest source locations plus config providers/fixtures, no Storybook runtime; edits start as previews and source write-back keeps preview diff, byte-for-byte undo, stale-file refusal, and a dirty-git warning                                                                                                                                                                                                                                 |
 
 ## 15. How to use this file
 

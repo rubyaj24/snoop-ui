@@ -5,6 +5,7 @@ import { parseMeasuredPayload } from '../runtime/protocol.js';
 import type { SweepConfig } from '../schema/config.js';
 import { createOriginSet, normalizeOrigin } from './origins.js';
 import type { ScanService } from './service.js';
+import { runComponentTests } from './tests.js';
 
 export type NextFunction = (error?: unknown) => void;
 export type SnoopMiddleware = (
@@ -18,6 +19,8 @@ export interface SnoopMiddlewareOptions {
     Partial<Pick<ScanService, 'getMeasuredDiagnostics'>>;
   /** Directory containing the built dashboard (`index.html` plus assets). */
   clientDir: string;
+  /** Project root used to locate the local Vitest/Jest runner and test files. */
+  root?: string;
   basePath?: string;
   appUrl?: string;
   /** Optional editor link template, for example `vscode://file/{file}:{line}:{col}`. */
@@ -39,6 +42,7 @@ export interface SnoopMiddlewareOptions {
 
 const API_PREFIX = '/__snoop';
 const MEASURED_PATH = `${API_PREFIX}/measured`;
+const TESTS_PATH = `${API_PREFIX}/tests`;
 const MAX_MEASURED_BODY_BYTES = 2 * 1024 * 1024;
 const DEFAULT_SWEEP: SweepConfig = { routes: [], maxRoutes: 20, settleMs: 800 };
 const MIME_TYPES = new Map<string, string>([
@@ -89,16 +93,18 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
 
     setSecurityHeaders(res);
 
-    // The measured endpoint is same-origin only: it never gets CORS headers.
+    // Measured and tests endpoints are same-origin only: they never get CORS headers.
     const isMeasured = pathname === MEASURED_PATH;
-    const corsOrigin = isMeasured ? undefined : allowedCorsOrigin(req, allowedOrigins);
+    const isTests = pathname === TESTS_PATH;
+    const isLocalOnly = isMeasured || isTests;
+    const corsOrigin = isLocalOnly ? undefined : allowedCorsOrigin(req, allowedOrigins);
     if (isApiPath(pathname) && corsOrigin) {
       res.setHeader('Access-Control-Allow-Origin', corsOrigin);
       res.setHeader('Vary', 'Origin');
     }
 
     if (req.method === 'OPTIONS' && isApiPath(pathname)) {
-      if (!corsOrigin || isMeasured) {
+      if (!corsOrigin || isLocalOnly) {
         sendJson(res, req, 403, { error: 'Origin not allowed' });
         return;
       }
@@ -118,8 +124,19 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
       return;
     }
 
+    if (isTests && req.method === 'GET') {
+      void handleComponentTests(req, res, options);
+      return;
+    }
+
     if (isMeasured && req.method !== 'GET' && req.method !== 'HEAD') {
       res.setHeader('Allow', 'POST');
+      sendJson(res, req, 405, { error: 'Method not allowed' });
+      return;
+    }
+
+    if (isTests && req.method !== 'GET' && req.method !== 'HEAD') {
+      res.setHeader('Allow', 'GET, HEAD');
       sendJson(res, req, 405, { error: 'Method not allowed' });
       return;
     }
@@ -190,6 +207,75 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
 
     sendJson(res, req, 404, { error: 'Not found' });
   };
+}
+
+async function handleComponentTests(
+  req: IncomingMessage,
+  res: ServerResponse,
+  options: SnoopMiddlewareOptions,
+): Promise<void> {
+  const origin = req.headers.origin;
+  if (origin !== undefined && !isSameHostOrigin(origin, req.headers.host)) {
+    sendJson(res, req, 403, { error: 'Cross-origin requests are not allowed' });
+    return;
+  }
+
+  const token = req.headers['x-snoop-token'];
+  if (typeof token !== 'string' || token !== options.service.token) {
+    sendJson(res, req, 401, { error: 'Missing or invalid session token' });
+    return;
+  }
+
+  let componentId: string | undefined;
+  try {
+    componentId =
+      new URL(req.url ?? '/', 'http://snoop.local').searchParams.get('component') ?? undefined;
+  } catch {
+    sendJson(res, req, 400, { error: 'Bad request' });
+    return;
+  }
+
+  const node = options.service
+    .getSnapshot()
+    .manifest.nodes.find((entry) => entry.id === componentId);
+  if (!node) {
+    sendJson(res, req, 404, { error: 'Component not found' });
+    return;
+  }
+
+  const diagnostics = options.service
+    .getDiagnostics()
+    .diagnostics.filter((diagnostic) => diagnostic.file === node.file);
+
+  if (!options.root) {
+    sendJson(res, req, 501, {
+      componentId: node.id,
+      file: node.file,
+      diagnostics,
+      runner: null,
+      runnerError: 'Project root is not configured for component tests.',
+      files: [],
+      total: 0,
+      passed: 0,
+      failed: 0,
+      skipped: 0,
+      tests: [],
+    });
+    return;
+  }
+
+  const result = await runComponentTests({
+    root: options.root,
+    componentFile: node.file,
+    componentName: node.name,
+  });
+
+  sendJson(res, req, 200, {
+    componentId: node.id,
+    file: node.file,
+    diagnostics,
+    ...result,
+  });
 }
 
 async function handleMeasured(

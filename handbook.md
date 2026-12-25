@@ -1,43 +1,69 @@
 # Snoop: Docs, Strategy and Dependencies Handbook
 
-The working reference for building Snoop, a local-first inspector that scans a React project, shows every component with its geometry and style sources, flags style problems with deterministic rules, and (from v1) edits the source safely. Research notes reflect what was found in November 2026; verify anything marked as unconfirmed before relying on it.
+The working reference for building Snoop, a local-first component workbench for React. It turns a repository into a component catalog on the left, renders the selected component in isolation in the center, shows its properties and style sources on the right, supports live edits and prop overrides, and runs both Snoop diagnostics and the project's component tests. Research notes reflect what was found in November 2026; verify anything marked as unconfirmed before relying on it.
 
 ## 1. Positioning
 
-**One line:** Swagger UI for your components. Install it, open `/ui`, and see what you shipped and what is wrong with it.
+**One line:** A Storybook that reads your repo directly — every component in a live canvas, with real props, real style sources, and its tests.
 
-**Audience:** developers inheriting or maintaining a React app, designers reviewing what was built, and tech leads who want style drift caught in CI.
+**Explainer:** Install `snoop-ui`, open `/ui`, pick any exported component from the left sidebar, and inspect or override it in the center canvas while the right sidebar shows its props, measured geometry, winning CSS rules with file and line, deterministic diagnostics, and per-component test results. No hand-written stories, no AI, no telemetry, dev only.
+
+**Audience:** React developers maintaining an existing app with Tailwind, CSS Modules, or design tokens — debugging "why is this 13px and where do I change it?", previewing prop/styling overrides, and cleaning up drift and dead code. Secondary: tech leads and reviewers who want baseline-gated diagnostics and per-component test results.
 
 ### Competitive landscape
 
-| Tool              | What it is                                                                                 | Overlap                              | Snoop's angle                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------ |
-| Onlook            | Open-source visual editor for React that writes changes back to code; AI features included | Write-back, Tailwind and CSS Modules | Separate app vs. an npm package inside the project; no diagnosis layer   |
-| react-rewrite     | Overlay editor via local proxy; no AI; writes to source                                    | Write-back, no-AI claim              | Tailwind-centred, one page at a time, no component tree or issues engine |
-| Visualize Library | Zero-config component explorer with docgen props                                           | Catalog, props                       | Read-only; no geometry, cascade or write-back                            |
-| AnyComp           | Auto-registers components, Storybook-style browser                                         | Catalog                              | No geometry or style analysis                                            |
-| PropCreep Insight | Component tree and `components.json` with a static viewer                                  | Manifest and viewer idea             | Optional AI keys; read-only; low reach                                   |
-| Storybook / Ladle | Component explorers driven by hand-written stories                                         | Catalog                              | Stories required; no runtime style diagnosis                             |
+| Tool              | What it is                                                                                 | Overlap                              | Snoop's angle                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Onlook            | Open-source visual editor for React that writes changes back to code; AI features included | Write-back, Tailwind and CSS Modules | Separate app vs. an npm package inside the project; no diagnosis layer                                                                                       |
+| react-rewrite     | Overlay editor via local proxy; no AI; writes to source                                    | Write-back, no-AI claim              | Tailwind-centred, one page at a time, no component tree or issues engine                                                                                     |
+| Visualize Library | Zero-config component explorer with docgen props                                           | Catalog, props                       | Read-only; no geometry, cascade or write-back                                                                                                                |
+| AnyComp           | Auto-registers components, Storybook-style browser                                         | Catalog                              | No geometry or style analysis                                                                                                                                |
+| PropCreep Insight | Component tree and `components.json` with a static viewer                                  | Manifest and viewer idea             | Optional AI keys; read-only; low reach                                                                                                                       |
+| Storybook / Ladle | Component explorers driven by hand-written stories                                         | Catalog, controls, component tests   | No stories to write: Snoop reads the repo directly, adds DevTools-accurate geometry, style provenance and diagnostics, and lives inside the app's dev server |
 
-**What nobody combined (as far as the research found):** a `/ui` route from an npm install, labelled geometry skeletons, one resolver across inline, Tailwind, global CSS and CSS modules, a rule-based issues engine, a static JSON manifest, and no required AI. The search was limited, so keep watching this space.
+**What nobody combined (as far as the research found):** a `/ui` route from an npm install that derives a component workbench from the repo itself — labelled geometry skeletons, one resolver across inline, Tailwind, global CSS and CSS modules, a rule-based issues engine, live prop/style overrides, per-component tests, a static JSON manifest, and no required AI. The search was limited, so keep watching this space.
 
 **Unconfirmed:** whether Onlook's current release is Mac-only. Older releases had a Windows build. Do not base strategy on a platform gap; the lasting advantage is that Snoop lives inside the project and works on any OS, editor and CI.
 
 ### Who uses it
 
-| Who                           | Situation                                                  | What Snoop does                                                        |
-| ----------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Developer joining a project   | "What components exist here?"                              | Tree of every component, props, and where each is used                 |
-| Developer fixing a layout bug | "Why is this 13px and not 12px?"                           | Winning CSS rule, its file and line, and the cascade                   |
-| Designer reviewing the build  | "Does this match the design?"                              | Labelled geometry, token names, and issues in plain words              |
-| Tech lead on a growing app    | "Our styles are getting messy."                            | Repeated hardcoded values, duplicate tokens, and a shared-library hint |
-| Team doing review             | "Did this PR break any UI?"                                | `snoop check` in CI, plus a shareable report                           |
-| Solo builder or student       | "I want to tweak a spacing without hunting through files." | Edit a value in `/ui` and the source file updates                      |
-| Legacy app cleanup            | "Nobody knows what's dead."                                | Components never rendered or never imported                            |
+| Who                           | Situation                                           | What Snoop does                                                       |
+| ----------------------------- | --------------------------------------------------- | --------------------------------------------------------------------- |
+| Developer joining a project   | "What components exist here?"                       | Repo catalog of every component, props, and where each is used        |
+| Developer fixing a layout bug | "Why is this 13px and not 12px?"                    | Winning CSS rule, its file and line, cascade, and measured geometry   |
+| Developer prototyping a state | "How does this card look with `variant='compact'`?" | Isolated canvas with prop controls and live class/style overrides     |
+| Developer verifying a change  | "Did I break this component?"                       | Snoop diagnostics plus the project's tests filtered to that component |
+| Tech lead on a growing app    | "Our styles are getting messy."                     | Repeated hardcoded values, duplicate tokens, and dead-component map   |
+| Legacy app cleanup            | "Nobody knows what's dead."                         | Components never rendered or never imported                           |
 
 ### Scope by release
 
-Summarised from the Use Cases and Features doc.
+**Current direction (2026-12-24): component workbench.** The 0.5.0 read-only
+inspector is the shipped foundation; the product is now the workbench in §1.
+Work proceeds in these slices:
+
+1. **CW-1 — Three-pane `/ui` (implemented):** repo-derived component catalog on
+   the left, isolated component canvas in the center (no hand-written stories),
+   properties panel on the right. Keep the whole-app iframe inspector mode
+   alongside it.
+2. **CW-2 — Edits & prop overrides:** declared-prop controls, class/style
+   overrides previewed live, then opt-in source write-back with preview diff,
+   byte-for-byte undo, stale-file refusal, and a dirty-git warning.
+3. **CW-3 — Per-component tests (implemented):** run Snoop diagnostics for the
+   selected component and the project's Vitest/Jest tests filtered to its file,
+   in one results panel via the same-origin `/__snoop/tests` endpoint.
+4. **CW-4 — Isolation & release hardening:** providers, fixtures, responsive and
+   theme controls, Vite/Next parity, performance and bundle gates.
+
+The plan below through 0.4 records what shipped as 0.5.0. **0.5–0.8 and "v1
+(write-back)" are historical and superseded** by CW-1–CW-4; their useful ideas
+(providers, snapshot export, `snoop check`, health checks, story reader) are
+folded into the workbench slices as needed rather than shipped as separate 0.x
+releases.
+
+---
+
+Summarised from the Use Cases and Features doc (historical roadmap).
 
 **MVP (0.1)**
 
@@ -128,7 +154,9 @@ Summarised from the Use Cases and Features doc.
 
 1. **Accuracy before breadth.** Measured numbers must match browser DevTools. One wrong number costs more trust than ten missing features earn.
 2. **Calm by default.** Few alerts, each actionable, each labelled with confidence. A baseline feature hides existing issues so the first scan is not 800 warnings.
-3. **Safe edits.** Preview, diff, undo, git-dirty warning, project-folder writes only.
+3. **Safe edits.** Edits are user-triggered and previewed first: prop and style
+   overrides in the canvas, then AST source writes with diff, byte-for-byte
+   undo, stale-file check, git-dirty warning, and project-folder writes only.
 4. **Local-first by default.** The core makes no network calls, sends no telemetry and needs no keys. AI, if added, is a separate opt-in package.
 5. **Zero-config, with escape hatches.** It works on an existing repo with one install; config exists for providers, tokens and ignores.
 6. **One schema everywhere.** The UI, CLI, CI and any future editor extension read the same manifest and diagnostic formats.
@@ -382,10 +410,10 @@ Conditions whenever AI ships: a separate package, off by default, the user's own
 
 ### 5.11 Storybook-style features strategy
 
-- **Complement, not replacement.** Storybook documents the components you chose to showcase; Snoop audits the components you actually shipped. Add only what strengthens the diagnosis workflow, and do not try to rebuild Storybook's testing and docs ecosystem.
+- **Repo-native, not a Storybook clone.** Snoop derives the catalog and canvas from the repo with no stories to write, and differentiates on real geometry, style provenance, and deterministic diagnostics. Interop with existing stories is optional; do not try to rebuild Storybook's entire docs and add-on ecosystem.
 - **Order by cost and demand.** Cheapest first: reading existing stories as variants and sample props (it turns Storybook users into Snoop users), then a controls panel (preview only, never writes to source, building on the prop-override preview), then the actions log and generated docs pages, then module and API mocking, the hosted static site and the add-on API. Most expensive last: interaction tests and local visual snapshots.
 - **Separate opt-in packages.** For example `@snoop-ui/stories` and `@snoop-ui/snapshots`, so the core stays small, local and AI-free.
-- **Gate.** Start only after the v1 exit criteria are met and beta users ask for it. Revisit the earlier decision to leave pixel-perfect visual regression out before building snapshots.
+- **Gate.** Controls and prop-override previews ship with CW-1/CW-2 as part of the workbench, not after a separate v1 milestone. Revisit the earlier decision to leave pixel-perfect visual regression out before building snapshots.
 - **Interop rules.** Read story files as data through the AST and never execute story code in the scanner. Skip unreadable stories with a warning. In the first version, never write to story files. Ship a short Storybook interop guide with the stories reader.
 
 ### 5.12 Component testing features strategy
@@ -394,11 +422,11 @@ Snoop can test components without stories, because it already scans and measures
 
 | Feature                                                                                                                                               | Difficulty     | Notes                                                                                                                         | Stage |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----- |
-| Health checks per component: renders without error, no console errors, no accessibility violations (`axe-core`), no zero-size or overflowing elements | Easy to medium | Zero-config checks generated from the scan; run by `snoop check` in CI; needs a headless browser in CI (Playwright, optional) | v1    |
-| Run checks button in `/ui` with pass or fail per component                                                                                            | Easy           | Comparable to Storybook's test widget, applied to health checks                                                               | v1    |
+| Health checks per component: renders without error, no console errors, no accessibility violations (`axe-core`), no zero-size or overflowing elements | Easy to medium | Zero-config checks generated from the scan; run by `snoop check` in CI; needs a headless browser in CI (Playwright, optional) | CW-3  |
+| Run checks button in `/ui` with pass or fail per component                                                                                            | Easy           | Comparable to Storybook's test widget, applied to health checks                                                               | CW-3  |
 | Geometry and style baselines: store measured sizes, spacing and resolved tokens per component and fail CI when they change beyond a tolerance         | Medium         | Compares numbers, not pixels, which avoids most flakiness from fonts and animation                                            | v1    |
 | Pixel visual snapshots                                                                                                                                | Medium         | Playwright plus an image diff, opt-in; flaky without pinned browsers and fonts                                                | Later |
-| Run existing Storybook `play` functions and Testing Library tests                                                                                     | Medium         | Reuses tests teams already have                                                                                               | Later |
+| Run existing Storybook `play` functions and Testing Library tests                                                                                     | Medium         | Reuses tests teams already have; CW-3 starts with Vitest/Jest filtered to the component's file                                | CW-3  |
 | Record and replay interactions                                                                                                                        | Hard           | Needs a robust element-selection strategy                                                                                     | Later |
 | Test matchers for Vitest or Playwright, for example `expectNoSnoopIssues(Component)`                                                                  | Medium         | Lets existing suites assert on Snoop diagnostics                                                                              | Later |
 | Code coverage                                                                                                                                         | Medium to hard | Reuse the test runner's coverage rather than building one                                                                     | Later |

@@ -1,7 +1,7 @@
 import { h } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
-import type { Manifest } from '../schema/manifest.js';
-import type { StyleIndex } from '../schema/styles.js';
+import type { Manifest } from '@snoopui/core/schema/manifest.js';
+import type { StyleIndex } from '@snoopui/core/schema/styles.js';
 
 interface ImpactViewProps {
   manifest: Manifest | null;

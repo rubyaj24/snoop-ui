@@ -22,3 +22,14 @@ export {
   type SnoopWebSocketOptions,
 } from './ws.js';
 export { createOriginSet, normalizeOrigin } from './origins.js';
+export {
+  detectTestRunner,
+  findComponentTestFiles,
+  listProjectTestFiles,
+  runComponentTests,
+  selectComponentTestFiles,
+  type ComponentTest,
+  type ComponentTestResult,
+  type RunComponentTestsOptions,
+  type TestRunner,
+} from './tests.js';

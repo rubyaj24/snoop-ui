@@ -3,21 +3,22 @@
 </div>
 <br>
 
-[![Tests](https://img.shields.io/badge/tests-163-passing-green)](https://github.com/rubyaj24/snoop-ui/actions?query=workflow%3Atest)
-[![pnpm check](https://img.shields.io/badge/pnpm%20check-passing-brightgreen)](https://github.com/rubyaj24/snoop-ui/actions?query=workflow%3A%22pnpm+check%22)
-[![Version](https://img.shields.io/badge/version-0.1.1-brightgreen)](https://www.npmjs.com/package/@snoopui/adapter-next)
+[![CI](https://github.com/rubyaj24/snoop-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/rubyaj24/snoop-ui/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/version-0.5.0-brightgreen)](https://www.npmjs.com/package/snoop-ui)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Swagger UI for your React components.** Install it, open `/ui`, and see what
-you shipped and what is wrong with it.
+**A Storybook that reads your repo directly.** Every exported component in a
+left sidebar, the exact component rendered in a center canvas, and its props,
+styles, and diagnostics on the right — with live edits and per-component tests.
 
-Snoop is a local, no-AI inspector for React apps. It scans a project, lists every
-component with its real geometry and style sources, flags style problems with
-deterministic rules, and serves the result from a Vite dev plugin.
+Snoop is a local, no-AI component workbench for React apps, served at `/ui` from
+a dev plugin. No hand-written stories, no telemetry, no outbound network calls.
 
-> **Status: pre-release (0.1.1).** Snoop supports a plain Vite + React
-> single-page app (one `index.html`) and, via `snoop-ui/next`, Next.js
-> `^15.0.0 || ^16.0.0` (App Router, dev only). Remix / React Router and TanStack
-> Start are not supported yet.
+> **Status: 0.5.0 on npm** — the read-only inspector foundation (scanner,
+> measured geometry, style provenance, cascade/impact/diff, usage map, and 17
+> deterministic rules) is shipped. The three-pane workbench canvas, edits panel,
+> and per-component test runner are the next milestone; see
+> [the handbook](handbook.md#1-positioning) for the direction.
 
 ## Install
 
@@ -55,16 +56,28 @@ Supported versions:
 
 If install or startup fails, see [Troubleshooting](docs/troubleshooting.md).
 
-## What the MVP will do
+## What works today (0.5.0)
 
-- Scan a React project and build a deterministic component manifest.
-- Serve `/ui` with a component tree, geometry, and style provenance.
-- Measure real boxes and matched CSS in the running app.
-- Jump from a click in the app to the component that rendered the element.
-- Flag token matches, near matches, and undefined CSS variables with severity
-  and confidence.
-- Keep known issues quiet with a baseline.
-- Stay local: no telemetry, no network calls, no AI.
+- Scan a React project into a deterministic component manifest with props and
+  usage edges (`snoop scan`, `.snoop/manifest.json`).
+- `/ui` with a component tree, `/ui/usage` (dead components, unused exports,
+  clusters), states & variants, cascade, impact, and snapshot diff.
+- Click-to-source on the live app in an iframe, with DevTools-accurate geometry.
+- One style view across inline styles, global CSS, CSS Modules, and Tailwind
+  v3/v4, with the winning rule's file and line and `EXTRACTED` / `INFERRED`
+  provenance labels.
+- 17 deterministic read-only rules with severity, confidence, and a baseline
+  that keeps known issues quiet.
+- Local-only, dev-only, no AI.
+
+## Where this is going
+
+- **Left / center / right workbench:** repo component catalog, isolated
+  component canvas, and properties panel.
+- **Edits panel:** live prop overrides and class/style previews, followed by
+  opt-in source write-back with preview diff, undo, and stale-file checks.
+- **Per-component tests:** Snoop diagnostics for the selected component plus
+  the project's own Vitest/Jest tests filtered to its file.
 
 ## Documentation
 

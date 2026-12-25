@@ -468,3 +468,75 @@ describe('POST /__snoop/measured', () => {
     expect(put.status).toBe(405);
   });
 });
+
+describe('GET /__snoop/tests', () => {
+  const headers = { 'x-snoop-token': 'session-token' };
+
+  it('requires the session token and rejects cross-origin requests', async () => {
+    clientDir = await createClientDir();
+    const url = await start();
+    const endpoint = `${url}/__snoop/tests?component=${encodeURIComponent('cmp:src/App.tsx#App')}`;
+
+    expect((await fetch(endpoint)).status).toBe(401);
+    expect(
+      (await fetch(endpoint, { headers: { ...headers, 'x-snoop-token': 'nope' } })).status,
+    ).toBe(401);
+
+    const crossOrigin = await fetch(endpoint, {
+      headers: { ...headers, Origin: 'http://evil.local' },
+    });
+    expect(crossOrigin.status).toBe(403);
+    expect(crossOrigin.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('returns 404 for an unknown component and 405 for writes', async () => {
+    clientDir = await createClientDir();
+    const url = await start();
+
+    expect((await fetch(`${url}/__snoop/tests?component=nope`, { headers })).status).toBe(404);
+    const post = await fetch(`${url}/__snoop/tests`, { method: 'POST', headers });
+    expect(post.status).toBe(405);
+    expect(post.headers.get('allow')).toBe('GET, HEAD');
+  });
+
+  it('returns Snoop diagnostics for the component', async () => {
+    clientDir = await createClientDir();
+    const service = createService();
+    const url = await start({
+      service: {
+        ...service,
+        getDiagnostics: () => ({
+          ...emptyDiagnostics(),
+          diagnostics: [
+            {
+              code: 'style/hardcoded-value',
+              severity: 'warning',
+              confidence: 'EXTRACTED',
+              file: 'src/App.tsx',
+              range: { start: { line: 1, col: 1 }, end: { line: 1, col: 10 } },
+              message: 'Hardcoded value',
+              fingerprint: 'fp-1',
+            },
+          ],
+        }),
+      },
+      clientDir,
+      root: await mkdtemp(join(tmpdir(), 'snoop-http-root-')),
+    });
+
+    const response = await fetch(
+      `${url}/__snoop/tests?component=${encodeURIComponent('cmp:src/App.tsx#App')}`,
+      { headers },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('access-control-allow-origin')).toBeNull();
+    const json = (await response.json()) as {
+      componentId: string;
+      diagnostics: Array<{ fingerprint: string }>;
+      runnerError: string;
+    };
+    expect(json.componentId).toBe('cmp:src/App.tsx#App');
+    expect(json.diagnostics.map((d) => d.fingerprint)).toEqual(['fp-1']);
+    expect(json.runnerError).toMatch(/No local Vitest or Jest/);
+  });
+});
