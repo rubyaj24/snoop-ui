@@ -6,9 +6,11 @@ import {
   fetchStatus,
   fetchDiagnostics,
   fetchStyles,
+  fetchComponentTests,
   postMeasured,
   requestRefresh,
   sendRelay,
+  type ComponentTestResult,
   type ScanSnapshot,
   type ScanStatus,
   type SessionInfo,
@@ -44,12 +46,16 @@ import {
   routeChips,
   type Settler,
 } from './sweep.js';
-import { buildContainmentIndex, type ContainmentIndex } from '../scanner/containment.js';
-import { createStyleIndexer } from '../styles/provenance.js';
-import type { AgentMessage, ElementDetail, MeasuredElement } from '../runtime/protocol.js';
-import type { ComponentNode } from '../schema/manifest.js';
-import type { Diagnostic, DiagnosticsFile } from '../schema/diagnostics.js';
-import type { StyleIndex } from '../schema/styles.js';
+import { buildContainmentIndex, type ContainmentIndex } from '@snoopui/core/scanner/containment.js';
+import { createStyleIndexer } from '@snoopui/core/styles/provenance.js';
+import type {
+  AgentMessage,
+  ElementDetail,
+  MeasuredElement,
+} from '@snoopui/core/runtime/protocol.js';
+import type { ComponentNode } from '@snoopui/core/schema/manifest.js';
+import type { Diagnostic, DiagnosticsFile } from '@snoopui/core/schema/diagnostics.js';
+import type { StyleIndex } from '@snoopui/core/schema/styles.js';
 import { UsagePanel } from './usage-panel.js';
 import { StatesPanel } from './states-panel.js';
 import { CascadeView } from './cascade-view.js';
@@ -58,7 +64,10 @@ import { DiffPage } from './diff-page.js';
 import { isUsagePath, isDiffPath } from './usage.js';
 
 type ConnectionState = 'connecting' | 'open' | 'closed';
-type InspectorTab = 'props' | 'styles' | 'issues' | 'states';
+type ViewMode = 'canvas' | 'inspector';
+type InspectorTab = 'props' | 'styles' | 'issues' | 'tests' | 'states' | 'cascade' | 'impact';
+
+const CANVAS_PATH = '/__snoop/canvas.html';
 
 const EMPTY_DIAGNOSTICS: readonly Diagnostic[] = [];
 const MAX_ROUTE_ROWS = 20;
@@ -212,12 +221,16 @@ export function App() {
   const [agentConnected, setAgentConnected] = useState(false);
   const [inspectEnabled, setInspectEnabled] = useState(false);
   const [isolated, setIsolated] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>('canvas');
   const [elements, setElements] = useState<MeasuredElement[]>([]);
   const [detail, setDetail] = useState<ElementDetail | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsFile | null>(null);
   const [styles, setStyles] = useState<StyleIndex | null>(null);
   const [focusSrc, setFocusSrc] = useState<string | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('styles');
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('props');
+  const [testResult, setTestResult] = useState<ComponentTestResult | null>(null);
+  const [testsLoading, setTestsLoading] = useState(false);
+  const [testsError, setTestsError] = useState<string | null>(null);
   const [showBoxModel, setShowBoxModel] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(true);
   const [tokenFilter, setTokenFilter] = useState<TokenCategory | null>(null);
@@ -241,6 +254,7 @@ export function App() {
   const inspectRef = useRef(false);
   const lastSelectKey = useRef<string | null>(null);
   const isolateRef = useRef(false);
+  const viewModeRef = useRef<ViewMode>('canvas');
   // Set by a tree click so the next `select` also recentres the preview.
   const pendingReveal = useRef(false);
 
@@ -272,6 +286,7 @@ export function App() {
     if (iframeHistoryIndex > 0) {
       const newIndex = iframeHistoryIndex - 1;
       const url = iframeHistory[newIndex];
+      if (url === undefined) return;
       setIframeHistoryIndex(newIndex);
       setIframeUrl(url);
       const iframe = iframeRef.current;
@@ -283,6 +298,7 @@ export function App() {
     if (iframeHistoryIndex < iframeHistory.length - 1) {
       const newIndex = iframeHistoryIndex + 1;
       const url = iframeHistory[newIndex];
+      if (url === undefined) return;
       setIframeHistoryIndex(newIndex);
       setIframeUrl(url);
       const iframe = iframeRef.current;
@@ -298,6 +314,7 @@ export function App() {
   }, []);
 
   const handleIframeLoad = useCallback(() => {
+    if (viewModeRef.current === 'canvas') return;
     if (sweepRef.current.active) {
       // A sweep navigates by src only and keeps the user's history untouched.
       // Drop anything measured before this document finished loading (it may
@@ -392,6 +409,16 @@ export function App() {
     sessionRef.current = session;
   }, [session]);
 
+  useEffect(() => {
+    viewModeRef.current = viewMode;
+    // Measurements from the other frame must not leak into the new mode.
+    setElements([]);
+    elementsRef.current = [];
+    setDetail(null);
+    setFocusSrc(null);
+    lastSelectKey.current = null;
+  }, [viewMode]);
+
   /** Post one route's elements for the measured rules and replace that route's results. */
   const commitRoute = useCallback(
     async (route: string, measured: MeasuredElement[]): Promise<boolean> => {
@@ -463,8 +490,9 @@ export function App() {
           elementsRef.current = message.elements;
           if (sweepRef.current.active) {
             if (sweepRef.current.loaded) sweepRef.current.settler?.bump();
-          } else {
+          } else if (viewModeRef.current === 'inspector') {
             // Passive accumulation: record the route the user is looking at once it is quiet.
+            // The isolated canvas is not an app route.
             passiveRecorder.observe(message.elements);
           }
           break;
@@ -602,21 +630,24 @@ export function App() {
     void loadHttp().catch((error: unknown) => setTransportError(errorMessage(error)));
   }, [loadHttp]);
 
-  const handleViewportChange = useCallback(
-    (width: number) => {
-      setViewportWidth(width);
-      const iframe = iframeRef.current;
-      if (iframe && width > 0) {
-        iframe.style.width = `${width}px`;
-      }
-    },
-    []
-  );
+  const handleViewportChange = useCallback((width: number) => {
+    setViewportWidth(width);
+    const iframe = iframeRef.current;
+    if (iframe && width > 0) {
+      iframe.style.width = `${width}px`;
+    }
+  }, []);
 
   const selected = selectedId ? (index?.byId.get(selectedId) ?? null) : null;
   const status = snapshot?.status ?? 'idle';
   const stats = snapshot?.stats;
   const filtered = useMemo(() => (index ? filterNodes(index.nodes, query) : []), [index, query]);
+  const deadIds = useMemo(
+    () => new Set((snapshot?.manifest.deadComponents ?? []).map((entry) => entry.id)),
+    [snapshot],
+  );
+  const canvasUrl = `${CANVAS_PATH}${selectedId ? `?component=${encodeURIComponent(selectedId)}` : ''}`;
+  const previewSrc = viewMode === 'canvas' ? canvasUrl : iframeUrl || (session?.appUrl ?? '');
 
   const selectComponent = useCallback(
     (id: string) => {
@@ -714,7 +745,7 @@ export function App() {
     const runtime = sweepRef.current;
     const iframe = iframeRef.current;
     const sessionInfo = sessionRef.current;
-    if (!iframe || !sessionInfo || runtime.active) return;
+    if (!iframe || !sessionInfo || runtime.active || viewModeRef.current !== 'inspector') return;
 
     const settings = sessionInfo.sweep ?? DEFAULT_SWEEP;
     const origin = window.location.origin;
@@ -822,6 +853,26 @@ export function App() {
     () => (selected ? allDiagnostics.filter((d) => diagnosticBelongsTo(selected, d)) : []),
     [selected, allDiagnostics],
   );
+  const runTests = useCallback(async (id: string) => {
+    const token = sessionRef.current?.token;
+    if (!token) return;
+    setTestsLoading(true);
+    setTestsError(null);
+    try {
+      setTestResult(await fetchComponentTests(token, id));
+    } catch (error) {
+      setTestResult(null);
+      setTestsError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setTestsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setTestResult(null);
+    setTestsError(null);
+  }, [selectedId]);
+
   const indexer = useMemo(() => (styles ? createStyleIndexer(styles) : null), [styles]);
   // Ignore element details that belong to a component that is no longer selected.
   const activeDetail =
@@ -848,10 +899,9 @@ export function App() {
   const usageCount = parents.length;
   const usageLabel = `Used in ${usageCount} ${usageCount === 1 ? 'place' : 'places'}`;
 
-  // Check if component is currently rendered in the iframe
-  const isCurrentlyRendered = selected
-    ? elements.some((el) => el.src.startsWith(selected.loc?.file ?? ''))
-    : false;
+  // True when the selected component has measured elements in the current frame
+  // (the isolated canvas in canvas mode, the visible route in inspector mode).
+  const isCurrentlyRendered = selectedSources.length > 0;
 
   // Get the current iframe route/page
   const currentRoute = useMemo(() => {
@@ -904,7 +954,7 @@ export function App() {
         </div>
 
         <div class="topbar-actions">
-          <span class="mvp-tag">MVP · Preview only</span>
+          <span class="mvp-tag">Workbench · Local</span>
           <span class="workspace-summary">
             {snapshot
               ? `${snapshot.manifest.nodes.length} components · ${issueTotal} ${issueTotal === 1 ? 'issue' : 'issues'}`
@@ -970,16 +1020,13 @@ export function App() {
           )}
 
           {diffPage && (
-            <DiffPage
-              manifest={snapshot?.manifest ?? null}
-              onBack={() => goTo(basePath)}
-            />
+            <DiffPage manifest={snapshot?.manifest ?? null} onBack={() => goTo(basePath)} />
           )}
 
           <main class="workbench" hidden={usagePage || diffPage}>
             <aside class="explorer" aria-label="Component explorer">
               <div class="explorer-heading">
-                <span class="explorer-title">Explorer</span>
+                <span class="explorer-title">Components</span>
                 <button
                   type="button"
                   class="btn-ghost-icon"
@@ -1026,6 +1073,7 @@ export function App() {
                     selectedId={selectedId}
                     onSelect={selectComponent}
                     diagnosticCounts={diagnosticCounts}
+                    deadIds={deadIds}
                   />
                 ) : (
                   <Tree
@@ -1035,6 +1083,7 @@ export function App() {
                     onSelect={selectComponent}
                     onToggle={toggleCollapsed}
                     diagnosticCounts={diagnosticCounts}
+                    deadIds={deadIds}
                   />
                 )}
               </section>
@@ -1092,11 +1141,15 @@ export function App() {
                   <div class="usage-runtime">
                     {isCurrentlyRendered ? (
                       <>
-                        <span class="runtime-badge live">● Live on this page</span>
-                        <span class="usage-route">({currentRoute})</span>
+                        <span class="runtime-badge live">
+                          ● {viewMode === 'canvas' ? 'Rendered in canvas' : 'Live on this page'}
+                        </span>
+                        {viewMode === 'inspector' && (
+                          <span class="usage-route">({currentRoute})</span>
+                        )}
                       </>
                     ) : (
-                      <span class="runtime-badge not-live">○ Not on current page</span>
+                      <span class="runtime-badge not-live">○ Not rendered</span>
                     )}
                   </div>
                 )}
@@ -1133,70 +1186,74 @@ export function App() {
               </div>
 
               <div class="preview-toolbar">
-                <div class="toolbar-tabs" role="tablist" aria-label="Preview mode">
+                <div class="toolbar-tabs" role="tablist" aria-label="Canvas mode">
                   <button
                     type="button"
                     role="tab"
-                    aria-selected="true"
-                    class="toolbar-tab is-active"
+                    aria-selected={viewMode === 'canvas'}
+                    class={viewMode === 'canvas' ? 'toolbar-tab is-active' : 'toolbar-tab'}
+                    onClick={() => setViewMode('canvas')}
+                    title="Render the selected component in isolation"
                   >
-                    Preview
+                    Canvas
                   </button>
                   <button
                     type="button"
                     role="tab"
-                    aria-selected="false"
-                    class="toolbar-tab"
-                    disabled
-                    title="Source view is planned for a later release"
+                    aria-selected={viewMode === 'inspector'}
+                    class={viewMode === 'inspector' ? 'toolbar-tab is-active' : 'toolbar-tab'}
+                    onClick={() => setViewMode('inspector')}
+                    title="Inspect the running app in context"
                   >
-                    Source
+                    App
                   </button>
                 </div>
-                <div class="toolbar-nav">
-                  <button
-                    type="button"
-                    class="nav-btn"
-                    aria-label="Back"
-                    disabled={iframeHistoryIndex <= 0}
-                    onClick={goBack}
-                    title="Back"
-                  >
-                    {Icons.back}
-                  </button>
-                  <button
-                    type="button"
-                    class="nav-btn"
-                    aria-label="Forward"
-                    disabled={iframeHistoryIndex >= iframeHistory.length - 1}
-                    onClick={goForward}
-                    title="Forward"
-                  >
-                    {Icons.forward}
-                  </button>
-                  <button
-                    type="button"
-                    class="nav-btn"
-                    aria-label="Refresh"
-                    onClick={refreshIframe}
-                    title="Refresh"
-                  >
-                    {Icons.refresh}
-                  </button>
-                  <input
-                    type="url"
-                    class="nav-url"
-                    value={iframeUrl || (session?.appUrl ?? '')}
-                    placeholder="Enter URL and press Enter"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        navigateIframe(e.currentTarget.value);
-                      }
-                    }}
-                    onChange={(e) => setIframeUrl(e.target.value)}
-                    aria-label="Page URL"
-                  />
-                </div>
+                {viewMode === 'inspector' && (
+                  <div class="toolbar-nav">
+                    <button
+                      type="button"
+                      class="nav-btn"
+                      aria-label="Back"
+                      disabled={iframeHistoryIndex <= 0}
+                      onClick={goBack}
+                      title="Back"
+                    >
+                      {Icons.back}
+                    </button>
+                    <button
+                      type="button"
+                      class="nav-btn"
+                      aria-label="Forward"
+                      disabled={iframeHistoryIndex >= iframeHistory.length - 1}
+                      onClick={goForward}
+                      title="Forward"
+                    >
+                      {Icons.forward}
+                    </button>
+                    <button
+                      type="button"
+                      class="nav-btn"
+                      aria-label="Refresh"
+                      onClick={refreshIframe}
+                      title="Refresh"
+                    >
+                      {Icons.refresh}
+                    </button>
+                    <input
+                      type="url"
+                      class="nav-url"
+                      value={iframeUrl || (session?.appUrl ?? '')}
+                      placeholder="Enter URL and press Enter"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          navigateIframe(e.currentTarget.value);
+                        }
+                      }}
+                      onChange={(e) => setIframeUrl(e.currentTarget.value)}
+                      aria-label="Page URL"
+                    />
+                  </div>
+                )}
                 <div class="toolbar-controls">
                   <button
                     type="button"
@@ -1216,21 +1273,23 @@ export function App() {
                     <span class="chip-dot" aria-hidden="true" />
                     Skeleton
                   </button>
-                  <button
-                    type="button"
-                    class={isolated ? 'chip' : 'chip is-off'}
-                    onClick={toggleIsolated}
-                    disabled={!agentConnected}
-                    aria-pressed={isolated}
-                    title={
-                      agentConnected
-                        ? 'Hide everything except the selected component'
-                        : 'The runtime agent is not connected to the app yet'
-                    }
-                  >
-                    <span class="chip-dot" aria-hidden="true" />
-                    Isolate
-                  </button>
+                  {viewMode === 'inspector' && (
+                    <button
+                      type="button"
+                      class={isolated ? 'chip' : 'chip is-off'}
+                      onClick={toggleIsolated}
+                      disabled={!agentConnected}
+                      aria-pressed={isolated}
+                      title={
+                        agentConnected
+                          ? 'Hide everything except the selected component'
+                          : 'The runtime agent is not connected to the app yet'
+                      }
+                    >
+                      <span class="chip-dot" aria-hidden="true" />
+                      Isolate
+                    </button>
+                  )}
                   <button
                     type="button"
                     class={inspectEnabled ? 'chip' : 'chip is-off'}
@@ -1257,10 +1316,11 @@ export function App() {
               <div class="live-canvas">
                 {session ? (
                   <iframe
+                    key={viewMode}
                     ref={iframeRef}
                     class="preview-frame"
-                    title="Live app preview"
-                    src={iframeUrl || session.appUrl}
+                    title={viewMode === 'canvas' ? 'Isolated component canvas' : 'Live app preview'}
+                    src={previewSrc}
                     onLoad={handleIframeLoad}
                   />
                 ) : (
@@ -1324,9 +1384,9 @@ export function App() {
               )}
             </div>
 
-            <aside class="inspector" aria-label="Component inspector">
+            <aside class="inspector" aria-label="Component properties">
               <div class="inspector-heading">
-                <span class="inspector-title">Inspector</span>
+                <span class="inspector-title">Properties</span>
                 <span class="inspector-subtitle">
                   {selected
                     ? [selected.name, ...sourceKinds, usageLabel].join(' · ')
@@ -1340,6 +1400,7 @@ export function App() {
                     ['props', 'Props'],
                     ['styles', 'Styles'],
                     ['issues', `Issues · ${selectedIssues}`],
+                    ['tests', 'Tests'],
                     ['states', 'States'],
                     ['cascade', 'Cascade'],
                     ['impact', 'Impact'],
@@ -1362,21 +1423,71 @@ export function App() {
                 <div class="style-declarations">
                   {!selected ? (
                     <div class="muted-note">Select a component.</div>
-                  ) : selected.props.length === 0 ? (
-                    <div class="muted-note">{selected.name} takes no props.</div>
                   ) : (
-                    selected.props.map((prop) => (
-                      <div class="style-declaration" key={prop.name}>
-                        <div class="decl-header">
-                          <span class="decl-label">{prop.name}</span>
-                          <span class="decl-value">{prop.required ? 'required' : 'optional'}</span>
+                    <>
+                      <span class="section-title">Declared props</span>
+                      {selected.props.length === 0 ? (
+                        <div class="muted-note">{selected.name} takes no declared props.</div>
+                      ) : (
+                        selected.props.map((prop) => (
+                          <div class="style-declaration" key={prop.name}>
+                            <div class="decl-header">
+                              <span class="decl-label">{prop.name}</span>
+                              <span class="decl-value">
+                                {prop.required ? 'required' : 'optional'}
+                              </span>
+                            </div>
+                            {prop.type && <span class="decl-token">{prop.type}</span>}
+                            {prop.defaultValue !== undefined && (
+                              <span class="decl-source">Default · {prop.defaultValue}</span>
+                            )}
+                          </div>
+                        ))
+                      )}
+                      <span class="section-title">Runtime</span>
+                      {activeDetail ? (
+                        <div class="style-declaration">
+                          <div class="decl-header">
+                            <span class="decl-label">&lt;{activeDetail.tag}&gt;</span>
+                            <span class="decl-value">
+                              {Math.round(activeDetail.rect.width)} ×{' '}
+                              {Math.round(activeDetail.rect.height)}
+                            </span>
+                          </div>
+                          {['display', 'color', 'background-color', 'font-size', 'border-radius']
+                            .filter((property) => activeDetail.style[property])
+                            .map((property) => (
+                              <div class="decl-header" key={property}>
+                                <span class="decl-source">{property}</span>
+                                <span class="decl-value">{activeDetail.style[property]}</span>
+                              </div>
+                            ))}
+                          <span class="decl-file">
+                            &lt;{activeDetail.tag}&gt; · {activeDetail.src.split('/').pop()}
+                          </span>
                         </div>
-                        {prop.type && <span class="decl-token">{prop.type}</span>}
-                        {prop.defaultValue !== undefined && (
-                          <span class="decl-source">Default · {prop.defaultValue}</span>
-                        )}
+                      ) : (
+                        <div class="muted-note">
+                          {agentConnected
+                            ? `${selected.name} is not rendered in the current ${viewMode === 'canvas' ? 'canvas' : 'page'}.`
+                            : 'Waiting for the canvas to connect.'}
+                        </div>
+                      )}
+                      <span class="section-title">Component</span>
+                      <div class="style-declaration">
+                        <div class="decl-header">
+                          <span class="decl-label">{selected.name}</span>
+                          <span class="decl-value">{selected.exportName ?? 'default'}</span>
+                        </div>
+                        <span class="decl-file">
+                          {formatLocation({
+                            file: selected.file,
+                            line: selected.loc?.start.line ?? 1,
+                          })}
+                        </span>
+                        <span class="decl-source">{usageLabel}</span>
                       </div>
-                    ))
+                    </>
                   )}
                 </div>
               )}
@@ -1420,7 +1531,7 @@ export function App() {
                     results={routeResults}
                     discovered={discoveredRoutes}
                     findingCount={sweptFindings.length}
-                    disabled={!agentConnected}
+                    disabled={!agentConnected || viewMode !== 'inspector'}
                     onSweep={() => void runSweep()}
                     onAbort={abortSweep}
                     onClear={clearSweep}
@@ -1456,6 +1567,108 @@ export function App() {
                 </div>
               )}
 
+              {inspectorTab === 'tests' && (
+                <div class="style-declarations">
+                  <div class="test-run-bar">
+                    <span class="section-title">Per-component tests</span>
+                    <button
+                      type="button"
+                      class="chip"
+                      disabled={!selected || testsLoading}
+                      onClick={() => selected && void runTests(selected.id)}
+                    >
+                      <span class="chip-dot" aria-hidden="true" />
+                      {testsLoading ? 'Running…' : 'Run tests'}
+                    </button>
+                  </div>
+
+                  {!selected ? (
+                    <div class="muted-note">Select a component to run its tests.</div>
+                  ) : (
+                    <>
+                      <span class="section-title">Snoop diagnostics</span>
+                      {(testResult?.diagnostics ?? selectedDiagnostics).length === 0 ? (
+                        <div class="muted-note">No Snoop diagnostics for {selected.name}.</div>
+                      ) : (
+                        (testResult?.diagnostics ?? selectedDiagnostics).map((diagnostic) => (
+                          <div
+                            class="style-declaration style-declaration-error"
+                            key={diagnostic.fingerprint}
+                          >
+                            <div class="decl-header">
+                              <span class="decl-label">{diagnosticTitle(diagnostic)}</span>
+                              <span class="decl-value">{diagnostic.severity}</span>
+                            </div>
+                            <span class="decl-near-match">{diagnostic.message}</span>
+                            <span class="decl-file">
+                              {formatLocation({
+                                file: diagnostic.file,
+                                line: diagnostic.range.start.line,
+                              })}
+                            </span>
+                          </div>
+                        ))
+                      )}
+
+                      <span class="section-title">Project tests</span>
+                      {testsError ? (
+                        <div class="style-declaration style-declaration-error">
+                          <span class="decl-label">Could not run tests</span>
+                          <span class="decl-near-match">{testsError}</span>
+                        </div>
+                      ) : !testResult ? (
+                        <div class="muted-note">
+                          Run Vitest or Jest tests filtered to {selected.name}.
+                        </div>
+                      ) : testResult.runnerError ? (
+                        <div class="muted-note">{testResult.runnerError}</div>
+                      ) : testResult.total === 0 ? (
+                        <div class="muted-note">
+                          No {testResult.runner} tests found for {selected.name}.
+                        </div>
+                      ) : (
+                        <>
+                          <div class="test-summary">
+                            <span class="decl-label">{testResult.runner}</span>
+                            <span class="test-status test-status-passed">
+                              {testResult.passed} passed
+                            </span>
+                            {testResult.failed > 0 && (
+                              <span class="test-status test-status-failed">
+                                {testResult.failed} failed
+                              </span>
+                            )}
+                            {testResult.skipped > 0 && (
+                              <span class="test-status test-status-skipped">
+                                {testResult.skipped} skipped
+                              </span>
+                            )}
+                          </div>
+                          {testResult.tests.map((test, index) => (
+                            <div
+                              class={`style-declaration${test.status === 'failed' ? ' style-declaration-error' : ''}`}
+                              key={`${test.name}:${String(index)}`}
+                            >
+                              <div class="decl-header">
+                                <span class="decl-label">{test.name}</span>
+                                <span class={`test-status test-status-${test.status}`}>
+                                  {test.status}
+                                </span>
+                              </div>
+                              {test.durationMs !== undefined && (
+                                <span class="decl-source">{Math.round(test.durationMs)} ms</span>
+                              )}
+                              {test.message && <pre class="test-message">{test.message}</pre>}
+                              {test.file && <span class="decl-file">{test.file}</span>}
+                            </div>
+                          ))}
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
               {inspectorTab === 'states' && (
                 <StatesPanel
                   selectedSources={selectionSrcs}
@@ -1468,7 +1681,7 @@ export function App() {
 
               {inspectorTab === 'cascade' && (
                 <CascadeView
-                  manifest={snapshot?.manifest}
+                  manifest={snapshot?.manifest ?? null}
                   styleIndex={styles}
                   selectedSources={selectionSrcs}
                   elements={elements}
@@ -1477,10 +1690,7 @@ export function App() {
               )}
 
               {inspectorTab === 'impact' && (
-                <ImpactView
-                  manifest={snapshot?.manifest}
-                  styleIndex={styles}
-                />
+                <ImpactView manifest={snapshot?.manifest ?? null} styleIndex={styles} />
               )}
 
               <div class="mvp-notice">
@@ -1658,9 +1868,18 @@ interface TreeProps {
   onSelect: (id: string) => void;
   onToggle: (id: string) => void;
   diagnosticCounts: Map<string, DiagnosticCounts>;
+  deadIds: ReadonlySet<string>;
 }
 
-function Tree({ items, selectedId, collapsed, onSelect, onToggle, diagnosticCounts }: TreeProps) {
+function Tree({
+  items,
+  selectedId,
+  collapsed,
+  onSelect,
+  onToggle,
+  diagnosticCounts,
+  deadIds,
+}: TreeProps) {
   return (
     <ul class="tree" role="tree">
       {items.map((item) => (
@@ -1673,6 +1892,7 @@ function Tree({ items, selectedId, collapsed, onSelect, onToggle, diagnosticCoun
           onSelect={onSelect}
           onToggle={onToggle}
           diagnosticCounts={diagnosticCounts}
+          deadIds={deadIds}
         />
       ))}
     </ul>
@@ -1692,6 +1912,7 @@ function TreeBranch({
   onSelect,
   onToggle,
   diagnosticCounts,
+  deadIds,
 }: TreeBranchProps) {
   const hasChildren = item.children.length > 0;
   const isCollapsed = collapsed.has(item.node.id);
@@ -1706,6 +1927,7 @@ function TreeBranch({
         onSelect={onSelect}
         onToggle={onToggle}
         diagnosticCounts={diagnosticCounts}
+        deadIds={deadIds}
       />
       {hasChildren && !isCollapsed && (
         <ul class="tree" role="group">
@@ -1719,6 +1941,7 @@ function TreeBranch({
               onSelect={onSelect}
               onToggle={onToggle}
               diagnosticCounts={diagnosticCounts}
+              deadIds={deadIds}
             />
           ))}
         </ul>
@@ -1732,9 +1955,10 @@ interface FlatTreeProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   diagnosticCounts: Map<string, DiagnosticCounts>;
+  deadIds: ReadonlySet<string>;
 }
 
-function FlatTree({ nodes, selectedId, onSelect, diagnosticCounts }: FlatTreeProps) {
+function FlatTree({ nodes, selectedId, onSelect, diagnosticCounts, deadIds }: FlatTreeProps) {
   if (!nodes.length) return <p class="muted-note">No components match that filter.</p>;
   return (
     <ul class="tree" role="tree" aria-label="Filtered components">
@@ -1749,6 +1973,7 @@ function FlatTree({ nodes, selectedId, onSelect, diagnosticCounts }: FlatTreePro
             onSelect={onSelect}
             onToggle={() => {}}
             diagnosticCounts={diagnosticCounts}
+            deadIds={deadIds}
           />
         </li>
       ))}
@@ -1765,6 +1990,7 @@ interface NodeRowProps {
   onSelect: (id: string) => void;
   onToggle: (id: string) => void;
   diagnosticCounts: Map<string, DiagnosticCounts>;
+  deadIds: ReadonlySet<string>;
 }
 
 function NodeRow({
@@ -1776,8 +2002,10 @@ function NodeRow({
   onSelect,
   onToggle,
   diagnosticCounts,
+  deadIds,
 }: NodeRowProps) {
   const total = diagnosticCounts.get(node.id)?.total ?? 0;
+  const isDead = deadIds.has(node.id);
   return (
     <div
       class={isSelected ? 'tree-item is-selected' : 'tree-item'}
@@ -1799,11 +2027,22 @@ function NodeRow({
         {Icons.down}
       </button>
       <button type="button" class="tree-item-select" onClick={() => onSelect(node.id)}>
-        <span class="tree-item-icon">{hasChildren ? Icons.layers : Icons.box}</span>
+        <span class={isDead ? 'tree-item-icon is-dead' : 'tree-item-icon'}>
+          {hasChildren ? Icons.layers : Icons.box}
+        </span>
         <span class="tree-item-text">{node.name}</span>
         <span class="tree-item-status">
-          <span class={total > 0 ? 'status-dot has-issues' : 'status-dot'} aria-hidden="true" />
-          {total > 0 ? `${total} ${total === 1 ? 'issue' : 'issues'}` : 'Clear'}
+          {isDead ? (
+            <>
+              <span class="status-dot is-dead" aria-hidden="true" />
+              <span class="tree-item-dead">Dead</span>
+            </>
+          ) : (
+            <>
+              <span class={total > 0 ? 'status-dot has-issues' : 'status-dot'} aria-hidden="true" />
+              {total > 0 ? `${total} ${total === 1 ? 'issue' : 'issues'}` : 'Clear'}
+            </>
+          )}
         </span>
       </button>
     </div>

@@ -1,4 +1,4 @@
-import type { Diagnostic } from '../schema/diagnostics.js';
+import type { Diagnostic } from '@snoopui/core/schema/diagnostics.js';
 
 /** Time the dashboard waits for one route before moving on. */
 export const ROUTE_TIMEOUT_MS = 10_000;

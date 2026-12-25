@@ -1,8 +1,16 @@
-import type { ElementDetail, MeasuredElement } from '../runtime/protocol.js';
-import type { Diagnostic } from '../schema/diagnostics.js';
-import type { StyleIndex, StyleRule } from '../schema/styles.js';
-import { parseSourceLocation } from '../scanner/containment.js';
-import type { StyleProvenance, StyleSource } from '../styles/provenance.js';
+import type { ElementDetail, MeasuredElement } from '@snoopui/core/runtime/protocol.js';
+import type { Diagnostic } from '@snoopui/core/schema/diagnostics.js';
+import type { StyleIndex, StyleRule } from '@snoopui/core/schema/styles.js';
+import type { StyleProvenance, StyleSource } from '@snoopui/core/styles/provenance.js';
+
+/** Parse the `file:line:col` format written by the tagging transform. */
+function parseSourceLocation(src: string): { file: string; line: number; col: number } | undefined {
+  const match = /^(.*):(\d+):(\d+)$/.exec(src);
+  if (!match) return undefined;
+  const [, file, line, col] = match;
+  if (!file) return undefined;
+  return { file, line: Number(line), col: Number(col) };
+}
 
 /** One declaration (or utility class) that sets styles on the selected element. */
 export interface StyleCard {

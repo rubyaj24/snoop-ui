@@ -1,5 +1,5 @@
-import type { ComponentNode, Manifest } from '../schema/manifest.js';
-import type { Diagnostic, DiagnosticsFile } from '../schema/diagnostics.js';
+import type { ComponentNode, Manifest } from '@snoopui/core/schema/manifest.js';
+import type { Diagnostic, DiagnosticsFile } from '@snoopui/core/schema/diagnostics.js';
 
 export interface ComponentTreeItem {
   node: ComponentNode;

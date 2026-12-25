@@ -335,6 +335,7 @@ async function launchSnoopServer(opts: {
   const middleware = createSnoopMiddleware({
     service: scanService,
     clientDir,
+    root: process.cwd(),
     basePath: opts.basePath,
     appUrl: opts.appUrl,
     agents: wsServer,

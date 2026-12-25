@@ -23,10 +23,9 @@ names are read-only and labelled the same way.
 
 ## Fixtures
 
-The CI fixtures deliberately exercise both paths:
-
-- `examples/demo-legacy` uses a `tailwind.config.*` theme.
-- `examples/demo-modern` uses CSS `@theme`.
+- `examples/demo-vite` uses Tailwind 4 CSS `@theme`.
+- `examples/demo-legacy` uses a Tailwind 3 `tailwind.config.*` theme and
+  exercises `resolveConfig`.
 
 ## Related
 

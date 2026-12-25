@@ -188,10 +188,12 @@ your-app/
 
 ## Demo
 
-See `examples/demo-modern/` (React 19 + Vite 8 + Tailwind 4) or `examples/demo-legacy/` (React 18 + Vite 6 + Tailwind 3).
+See `examples/demo-vite/` (React 19 + Vite 8 + Tailwind 4, CSS `@theme`),
+`examples/demo-legacy/` (React 18 + Vite 6 + Tailwind 3), or
+`examples/demo-next/` (Next.js App Router).
 
 ```bash
-cd examples/demo-modern
+cd examples/demo-vite
 pnpm install
 pnpm dev
 # http://localhost:5173/ui

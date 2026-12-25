@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import { sendRelay } from './api.js';
-import type { MeasuredElement, DashboardMessage, PseudoState } from '../runtime/protocol.js';
+import type { MeasuredElement, DashboardMessage, PseudoState } from '@snoopui/core/runtime/protocol.js';
 
 const PSEUDO_STATES: readonly PseudoState[] = [
   'hover',

@@ -133,15 +133,23 @@ debugging and for other tools:
 
 | Endpoint            | Purpose                                                         |
 | ------------------- | --------------------------------------------------------------- |
-| `/ui`               | The dashboard shell                                             |
-| `/__snoop/session`  | Session token, dashboard path, preview URL, and editor template |
-| `/__snoop/manifest` | The current manifest, same shape as the CLI output              |
-| `/__snoop/styles`   | Static style index: tokens, CSS rules, inline styles, warnings  |
-| `/__snoop/status`   | Scan status, counts, connected agents, and the last scan time   |
-| `/__snoop/health`   | Liveness probe                                                  |
-| `/__snoop/ws`       | WebSocket bridge: manifest snapshots plus dashboard/agent relay |
+| `/ui`                  | The dashboard shell                                                        |
+| `/__snoop/session`     | Session token, dashboard path, preview URL, and editor template            |
+| `/__snoop/manifest`    | The current manifest, same shape as the CLI output                         |
+| `/__snoop/styles`      | Static style index: tokens, CSS rules, inline styles, warnings             |
+| `/__snoop/status`      | Scan status, counts, connected agents, and the last scan time              |
+| `/__snoop/health`      | Liveness probe                                                             |
+| `/__snoop/ws`          | WebSocket bridge: manifest snapshots plus dashboard/agent relay            |
+| `/__snoop/canvas.html` | Isolated component canvas, selected by `?component=<manifest id>`          |
+| `/__snoop/tests`       | `?component=<id>` with session token: Snoop diagnostics and Vitest/Jest results |
 
-Only `GET` and `HEAD` are accepted. The WebSocket bridge validates the request
+The `/__snoop/tests` endpoint is same-origin and requires the `x-snoop-token`
+header from `/__snoop/session`. It selects the project's Vitest or Jest binary
+and only the test files matching the component by filename or relative import.
+The workspace is never modified: JSON reports are written to a temporary
+directory outside the project and deleted after the run.
+
+Only `GET` and `HEAD` are accepted (plus `POST` on `/__snoop/measured`). The WebSocket bridge validates the request
 origin and a per-session token before it sends anything. The dashboard connects
 as a `dashboard` role; the runtime agent connects as `agent`. The bridge relays
 messages between them and never interprets them.

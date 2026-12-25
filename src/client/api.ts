@@ -1,13 +1,13 @@
-import type { Manifest } from '../schema/manifest.js';
-import type { StyleIndex } from '../schema/styles.js';
-import type { Diagnostic, DiagnosticsFile } from '../schema/diagnostics.js';
+import type { Manifest } from '@snoopui/core/schema/manifest.js';
+import type { StyleIndex } from '@snoopui/core/schema/styles.js';
+import type { Diagnostic, DiagnosticsFile } from '@snoopui/core/schema/diagnostics.js';
 import {
   isAgentMessage,
   type AgentMessage,
   type DashboardMessage,
   type MeasuredElement,
   type RelayEnvelope,
-} from '../runtime/protocol.js';
+} from '@snoopui/core/runtime/protocol.js';
 
 const API_PREFIX = '/__snoop';
 
@@ -55,6 +55,28 @@ export interface SweepSettings {
 }
 
 export const DEFAULT_SWEEP: SweepSettings = { routes: [], maxRoutes: 20, settleMs: 800 };
+
+export interface ComponentTest {
+  name: string;
+  file: string | undefined;
+  status: 'passed' | 'failed' | 'skipped';
+  durationMs: number | undefined;
+  message: string | undefined;
+}
+
+export interface ComponentTestResult {
+  componentId: string;
+  file: string;
+  diagnostics: Diagnostic[];
+  runner: 'vitest' | 'jest' | null;
+  runnerError: string | undefined;
+  files: string[];
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  tests: ComponentTest[];
+}
 
 export interface SocketHandlers {
   onOpen?: () => void;
@@ -122,6 +144,28 @@ export async function postMeasured(
 
   const body = (await response.json()) as { diagnostics?: Diagnostic[] };
   return Array.isArray(body.diagnostics) ? body.diagnostics : [];
+}
+
+/**
+ * Run Snoop diagnostics plus the project's Vitest/Jest tests for one component.
+ */
+export async function fetchComponentTests(
+  token: string,
+  componentId: string,
+): Promise<ComponentTestResult> {
+  const url = new URL(`${API_PREFIX}/tests`, window.location.href);
+  url.searchParams.set('component', componentId);
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json', 'x-snoop-token': token },
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? `Snoop API request failed: ${response.status}`);
+  }
+
+  return (await response.json()) as ComponentTestResult;
 }
 
 /**

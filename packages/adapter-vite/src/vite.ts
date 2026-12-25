@@ -4,10 +4,11 @@ import { fileURLToPath } from 'node:url';
 import type { Plugin, ViteDevServer } from 'vite';
 import { loadConfig } from '@snoopui/core/config.js';
 import { createSnoopMiddleware, normalizeBasePath } from '@snoopui/core/server/http.js';
-import { createScanService } from '@snoopui/core/server/service.js';
+import { createScanService, emptyManifest, emptyStyleIndex } from '@snoopui/core/server/service.js';
 import { createSnoopWebSocket } from '@snoopui/core/server/ws.js';
 import { shouldTagFile, tagSource } from '@snoopui/core/runtime/tagging.js';
 import { toPosixPath } from '@snoopui/core/utils/paths.js';
+import { createCanvasPlugin } from './canvas.js';
 
 const AXE_CORE_URL = '/__snoop/axe-core.js';
 
@@ -97,10 +98,17 @@ export function resolveServerHost(server: ViteDevServer): string {
 export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
   let dispose: (() => void) | undefined;
   let root = process.cwd();
+  let service: ReturnType<typeof createScanService> | undefined;
 
+  const canvasPlugin = createCanvasPlugin(() => ({
+    root,
+    manifest: service?.getSnapshot().manifest ?? emptyManifest(),
+    styles: service?.getStyles() ?? emptyStyleIndex(),
+  }));
   const axeCorePlugin = createAxeCorePlugin();
 
   return [
+    canvasPlugin,
     axeCorePlugin,
     {
       name: 'snoop-ui',
@@ -164,7 +172,7 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
         const appUrl = options.appUrl ?? config.appUrl;
         const clientDir = options.clientDir ?? findClientDir();
 
-        const service = createScanService({
+        const scanService = createScanService({
           cwd,
           include: config.include,
           exclude: config.exclude,
@@ -179,13 +187,15 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
             );
           },
         });
+        service = scanService;
 
-        const bridge = createSnoopWebSocket({ service });
+        const bridge = createSnoopWebSocket({ service: scanService });
 
         server.middlewares.use(
           createSnoopMiddleware({
-            service,
+            service: scanService,
             clientDir,
+            root: cwd,
             basePath,
             appUrl,
             sweep: config.sweep,
@@ -213,7 +223,7 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
 
           timer = setTimeout(() => {
             timer = undefined;
-            void service.refresh();
+            void scanService.refresh();
           }, 120);
         };
 
@@ -234,7 +244,7 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
           server.watcher.off('all', onFileChange);
           server.httpServer?.off('upgrade', onUpgrade);
           bridge.close();
-          service.dispose();
+          scanService.dispose();
         };
 
         server.httpServer?.once('close', () => {
@@ -247,11 +257,11 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
         // `transformRequest` (used for CSS Modules) needs the plugin container to
         // be fully ready. Defer the first scan until the server is listening.
         if (server.httpServer?.listening) {
-          void service.refresh();
+          void scanService.refresh();
         } else if (server.httpServer) {
-          server.httpServer.once('listening', () => void service.refresh());
+          server.httpServer.once('listening', () => void scanService.refresh());
         } else {
-          void service.refresh();
+          void scanService.refresh();
         }
       },
 

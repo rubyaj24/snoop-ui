@@ -1,39 +1,24 @@
 # Examples
 
-Demo apps live here. Both render the same component tree so scanner and style
-resolver results can be compared.
-
-- `demo-modern` — React 19, Vite 8, Tailwind 4, CSS `@theme`
-- `demo-legacy` — React 18, Vite 7, Tailwind 3, `tailwind.config.*` theme
-
-`demo-tokens` is a separate showcase. It is not part of the mirrored pair, so it
-has its own component set and is not covered by the golden manifest.
-
-- `demo-tokens` — React 19, Vite 8, plain CSS custom properties, CSS Modules,
-  and inline styles (no Tailwind). It defines colour, spacing, and radius
-  tokens and plants one finding per rule so the dashboard has something to show:
-
-  | Where                             | Rule                    | Finding                                         |
-  | --------------------------------- | ----------------------- | ----------------------------------------------- |
-  | `Card.module.css` `border-radius` | `token/hardcoded-match` | `20px` matches `--radius-lg`                    |
-  | `Badge.module.css` `color`        | `token/hardcoded-match` | `#713fff` matches `--color-accent`              |
-  | `Card.module.css` `gap`           | `token/near-match`      | `15px` is 1 px from `--space-4`                 |
-  | `Alert.module.css` `border`       | `token/undefined-var`   | `--colour-danger` is a typo of `--color-danger` |
-
-Each demo links the local `snoop-ui` package and registers the dev-only Vite
-plugin.
+- `demo-vite` — React 19, Vite 8, Tailwind 4 with CSS `@theme`; the human-facing
+  workbench showcase. Used by browser parity and the quickstart e2e.
+- `demo-next` — Next.js App Router demo for `snoop-ui/next`.
+- `demo-modern` / `demo-legacy` — mirrored React 19 + Vite 8 + Tailwind 4 and
+  React 18 + Vite 6 + Tailwind 3 compatibility fixtures. They must stay
+  byte-identical and match `tests/golden/demo.manifest.json`; `demo-legacy` also
+  exercises Tailwind v3 `resolveConfig`.
 
 ```bash
 pnpm install
 pnpm build
 
-# Run one demo
-pnpm --dir examples/demo-modern dev
-pnpm --dir examples/demo-tokens dev
+# Run a demo
+pnpm --dir examples/demo-vite dev
+pnpm --dir examples/demo-next dev
 
-# Scan one demo
-cd examples/demo-modern
+# Scan the Vite demo
+cd examples/demo-vite
 pnpm snoop scan
 ```
 
-`examples/demo-*/dist` is build output and is ignored by Git.
+`examples/demo-*/dist` and `.next` are build output and are ignored by Git.

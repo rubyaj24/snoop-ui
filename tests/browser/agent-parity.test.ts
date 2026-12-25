@@ -11,7 +11,7 @@ import type { ElementDetail, MeasuredElement } from '../../src/runtime/protocol.
 import { createStyleIndexer } from '../../src/styles/provenance.js';
 import { findBrowser, launchBrowser, type Browser, type Page } from './cdp.js';
 
-const demoRoot = resolve(import.meta.dirname, '../../examples/demo-modern');
+const demoRoot = resolve(import.meta.dirname, '../../examples/demo-vite');
 const builtPlugin = resolve(import.meta.dirname, '../../dist/vite.js');
 const builtAgent = resolve(import.meta.dirname, '../../dist/runtime/agent.js');
 

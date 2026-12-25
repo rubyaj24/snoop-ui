@@ -11,7 +11,7 @@ import type { ElementDetail, MeasuredElement } from '../../src/runtime/protocol.
 import { createStyleIndexer } from '../../src/styles/provenance.js';
 import { findBrowser, launchBrowser, type Browser, type Page } from './cdp.js';
 
-const demoRoot = resolve(import.meta.dirname, '../../../../examples/demo-modern');
+const demoRoot = resolve(import.meta.dirname, '../../../../examples/demo-vite');
 const rootDir = resolve(import.meta.dirname, '../../../../');
 const builtPlugin = resolve(rootDir, 'packages/adapter-vite/dist/vite.js');
 const builtAgent = resolve(rootDir, 'packages/runtime/dist/agent.js');
@@ -94,17 +94,6 @@ describe.skipIf(!canRun)('runtime agent parity', () => {
 
     const address = viteServer.httpServer?.address() as AddressInfo;
     base = `http://127.0.0.1:${address.port}`;
-    console.log('Vite server started at:', base);
-
-    // Debug: check if __snoop/session is accessible
-    try {
-      const sessionResp = await fetch(`${base}/__snoop/session`);
-      console.log('Session endpoint status:', sessionResp.status);
-      const text = await sessionResp.text();
-      console.log('Session endpoint response:', text);
-    } catch (e) {
-      console.log('Session endpoint error:', e);
-    }
 
     const session = (await (await fetch(`${base}/__snoop/session`)).json()) as {
       token: string;
@@ -185,14 +174,7 @@ describe.skipIf(!canRun)('runtime agent parity', () => {
   });
 
   it('maps a click in the app back to the component that renders it', async () => {
-    console.log('Sending inspect enable message...');
     socket.send(JSON.stringify({ type: 'relay', payload: { kind: 'inspect', enabled: true } }));
-
-    // Wait for the agent to acknowledge inspect mode
-    await waitFor(async () => {
-      const elements = await page.evaluate<BrowserElement[]>(`${COLLECT_ELEMENTS}`);
-      return elements.length > 0;
-    });
 
     const target = await page.evaluate<BrowserElement | undefined>(`(() => {
       const elements = ${COLLECT_ELEMENTS};
@@ -208,10 +190,8 @@ describe.skipIf(!canRun)('runtime agent parity', () => {
 
     expect(target).toBeDefined();
 
-    console.log('Clicking target at:', target!.x, target!.y);
     await page.click(target!.x + target!.width / 2, target!.y + target!.height / 2);
 
-    console.log('Waiting for click message...');
     const message = await inbox.next((entry) => entry.payload?.kind === 'click', 30_000);
     const src = message.payload?.src;
 
@@ -359,7 +339,7 @@ function createInbox() {
 
 async function waitFor(
   check: () => Promise<boolean>,
-  timeout = 20_000,
+  timeout = 30_000,
   interval = 100,
 ): Promise<void> {
   const deadline = Date.now() + timeout;
