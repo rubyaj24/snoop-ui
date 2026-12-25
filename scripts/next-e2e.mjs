@@ -68,6 +68,7 @@ try {
 
   const session = await (await fetch(`${snoopBase}/__snoop/session`)).json();
   assert.equal(session.basePath, '/ui');
+  assert.equal(session.canvas, false, 'The Next adapter should fall back to the app inspector');
   assert.ok(session.token.length > 0);
 
   const styles = await fetch(`${snoopBase}/__snoop/styles`);

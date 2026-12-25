@@ -336,6 +336,7 @@ async function launchSnoopServer(opts: {
     service: scanService,
     clientDir,
     root: process.cwd(),
+    canvas: false,
     basePath: opts.basePath,
     appUrl: opts.appUrl,
     agents: wsServer,

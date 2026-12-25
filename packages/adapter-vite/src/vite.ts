@@ -196,6 +196,7 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
             service: scanService,
             clientDir,
             root: cwd,
+            canvas: true,
             basePath,
             appUrl,
             sweep: config.sweep,

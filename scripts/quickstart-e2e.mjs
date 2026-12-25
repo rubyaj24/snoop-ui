@@ -53,6 +53,7 @@ try {
   assert.equal(session.basePath, '/ui');
   assert.equal(session.appUrl, '/');
   assert.ok(typeof session.token === 'string' && session.token.length > 0);
+  assert.equal(session.canvas, true, 'The Vite adapter should advertise canvas support');
 
   const deadline = Date.now() + 20_000;
   let status;
@@ -84,6 +85,16 @@ try {
   }
 
   assert.ok(manifest.errors.length === 0, 'The demo scan reported source errors');
+
+  const button = manifest.nodes.find((node) => node.name === 'Button');
+  assert.ok(button, 'Button is missing from the manifest');
+  const canvas = await fetch(
+    `${base}/__snoop/canvas.html?component=${encodeURIComponent(button.id)}`,
+  );
+  assert.equal(canvas.status, 200, 'The isolated canvas did not load');
+  assert.match(canvas.headers.get('content-type') ?? '', /text\/html/);
+  const canvasHtml = await canvas.text();
+  assert.match(canvasHtml, /data-snoop-canvas-url="\/@fs\//);
 
   socket = new WebSocket(`ws://127.0.0.1:${testPort}/__snoop/ws?token=${session.token}`, {
     headers: { Origin: base },

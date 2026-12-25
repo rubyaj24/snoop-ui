@@ -2632,6 +2632,15 @@ button.chip:disabled {
   overflow: auto;
 }
 
+.canvas-notice {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--status-warning-surface, #fff8e6);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
 /* Per-component test results */
 .test-run-bar {
   display: flex;

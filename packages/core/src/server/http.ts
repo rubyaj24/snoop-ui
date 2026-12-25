@@ -21,6 +21,8 @@ export interface SnoopMiddlewareOptions {
   clientDir: string;
   /** Project root used to locate the local Vitest/Jest runner and test files. */
   root?: string;
+  /** Whether the adapter serves the isolated component canvas. */
+  canvas?: boolean;
   basePath?: string;
   appUrl?: string;
   /** Optional editor link template, for example `vscode://file/{file}:{line}:{col}`. */
@@ -158,6 +160,7 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
           token: options.service.token,
           basePath,
           appUrl,
+          canvas: options.canvas ?? false,
           sweep: options.sweep ?? DEFAULT_SWEEP,
           ...(options.editor ? { editor: options.editor } : {}),
         });
