@@ -28,9 +28,9 @@ interface UsagePanelProps {
 function editorHref(template: string | undefined, site: CallSite): string | null {
   return template
     ? template
-        .replace('{file}', site.file)
-        .replace('{line}', String(site.line))
-        .replace('{col}', String(site.col))
+        .replace('{file}', () => site.file.split('/').map(encodeURIComponent).join('/'))
+        .replace('{line}', () => String(site.line))
+        .replace('{col}', () => String(site.col))
     : null;
 }
 
@@ -54,7 +54,6 @@ function UsageItem({ row, manifest, byId, editor, open, badge, onToggle, onSelec
     () => (open ? callSitesFor(manifest.usageSites, manifest.nodes, row.id) : []),
     [open, manifest, row.id],
   );
-  const panelId = `usage-details-${row.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   return (
     <li class="usage-row">
       <div class="usage-row-main">
@@ -62,8 +61,7 @@ function UsageItem({ row, manifest, byId, editor, open, badge, onToggle, onSelec
           type="button"
           class="usage-toggle"
           aria-expanded={open}
-          aria-controls={panelId}
-          aria-label={`${open ? 'Hide' : 'Show'} details for ${row.name}`}
+          aria-label={`Details for ${row.name}`}
           onClick={onToggle}
         >
           <span aria-hidden="true">{open ? '▾' : '▸'}</span>
@@ -91,7 +89,7 @@ function UsageItem({ row, manifest, byId, editor, open, badge, onToggle, onSelec
         </dl>
       </div>
       {open && (
-        <div class="usage-details" id={panelId}>
+        <div class="usage-details">
           {row.dead && <p class="usage-reason">{DEAD_REASON}</p>}
           <p>
             <strong>Rendered by:</strong>{' '}
@@ -270,7 +268,6 @@ export function UsagePanel({ manifest, scanning, editor, onSelect }: UsagePanelP
             .map((cluster) => {
               const isCollapsed = collapsed.has(cluster.id);
               const limit = shown[cluster.id] ?? CLUSTER_PAGE_SIZE;
-              const bodyId = `usage-cluster-${cluster.id}`;
               return (
                 <div key={cluster.id} class="usage-cluster">
                   <h2>
@@ -278,7 +275,6 @@ export function UsagePanel({ manifest, scanning, editor, onSelect }: UsagePanelP
                       type="button"
                       class="usage-cluster-toggle"
                       aria-expanded={!isCollapsed}
-                      aria-controls={bodyId}
                       onClick={() => setCollapsed(toggle(collapsed, cluster.id))}
                     >
                       <span aria-hidden="true">{isCollapsed ? '▸' : '▾'}</span> {cluster.label}{' '}
@@ -287,7 +283,7 @@ export function UsagePanel({ manifest, scanning, editor, onSelect }: UsagePanelP
                   </h2>
                   <p class="usage-description">{cluster.description}</p>
                   {!isCollapsed && (
-                    <div id={bodyId}>
+                    <div>
                       <ul class="usage-list">
                         {cluster.rows.slice(0, limit).map((row) => renderRow(row))}
                       </ul>

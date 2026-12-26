@@ -212,6 +212,14 @@ export default withSnoop(
 );
 ```
 
+If `snoop.config.ts` is invalid, the adapter logs one warning and ignores the
+whole file, so valid fields such as `tokens`, `sweep`, and `editor` also fall
+back to defaults until the config is fixed.
+
+Import aliases come from `tsconfig.json` or `jsconfig.json` (`paths`, `baseUrl`,
+and relative `extends`). Aliases inherited from a package `extends` are not
+followed.
+
 ## Port and origins
 
 The Snoop server binds to `127.0.0.1` on a fixed port, 4123 by default. Change it

@@ -77,7 +77,12 @@ describe('snoop.config in the Next adapter', () => {
       "export default { include: ['none/**'] };\n",
     );
     const port = await start();
-    await new Promise((r) => setTimeout(r, 500));
+    let status = await getJson(port, '/__snoop/status');
+    for (let i = 0; i < 40 && status.body.status !== 'ready'; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      status = await getJson(port, '/__snoop/status');
+    }
+    expect(status.body.status).toBe('ready');
     const manifest = await getJson(port, '/__snoop/manifest');
     expect(manifest.body.nodes).toEqual([]);
   });
