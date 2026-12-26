@@ -1,6 +1,9 @@
 import type { Manifest } from '../schema/manifest.js';
 import type { StyleIndex } from '../schema/styles.js';
 
+/** `var(--name)` and `var(--name, fallback)`; capture 1 is the custom property. */
+const VAR_REFERENCE = /var\(\s*(--[\w-]+)/g;
+
 export interface ImpactGraph {
   tokenToRules: Record<string, string[]>;
   ruleToComponents: Record<string, string[]>;
@@ -21,7 +24,7 @@ export function computeImpactGraph(manifest: Manifest, styleIndex: StyleIndex): 
   // 1. Build token → rules mapping
   for (const rule of styleIndex.rules) {
     for (const declaration of rule.declarations) {
-      const tokenMatches = declaration.value.matchAll(/var\((--[\w-]+)\)/g);
+      const tokenMatches = declaration.value.matchAll(VAR_REFERENCE);
       for (const match of tokenMatches) {
         const token = match[1];
         if (!token) continue;
@@ -89,7 +92,14 @@ export function computeImpactGraph(manifest: Manifest, styleIndex: StyleIndex): 
   const circularTokens = detectCircularTokens(manifest.tokens);
 
   // 5. Find unused tokens (defined but never referenced)
+  // A token used only inside another token's definition (`--brand: var(--purple-600)`)
+  // is still in use.
   const referencedTokens = new Set(Object.keys(tokenToRules));
+  for (const value of Object.values(manifest.tokens)) {
+    for (const match of value.matchAll(VAR_REFERENCE)) {
+      if (match[1]) referencedTokens.add(match[1]);
+    }
+  }
   const definedTokens = new Set(Object.keys(manifest.tokens));
   const unusedTokens = [...definedTokens].filter((t) => !referencedTokens.has(t));
 
@@ -130,7 +140,7 @@ function detectCircularTokens(tokens: Record<string, string>): string[][] {
 
   // Build adjacency list: token -> tokens it references
   for (const [token, value] of Object.entries(tokens)) {
-    const refs = value.matchAll(/var\((--[\w-]+)\)/g);
+    const refs = value.matchAll(VAR_REFERENCE);
     const deps = [...refs].map((m) => m[1] ?? '').filter(Boolean);
     graph.set(token, deps);
   }

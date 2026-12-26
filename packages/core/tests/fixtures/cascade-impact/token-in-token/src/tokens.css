@@ -1,0 +1,9 @@
+:root {
+  --purple-600: #7c3aed;
+  --brand: var(--purple-600);
+  --orphan: #000;
+}
+
+.Banner {
+  color: var(--brand);
+}

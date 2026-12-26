@@ -164,6 +164,8 @@ The Inspector header shows the selected component name, its kinds, and usage onc
 | **Code**       | Source location, export kind, Open in editor, and the skeleton block                                                                                |
 | **Quality**    | Per-component issues, with buttons that open the drawer on Diagnostics or Test results                                                              |
 
+Impact attributes a rule to components through CSS Modules and selectors that contain the component name. Tailwind v4 utility classes (such as `bg-brand`) are not attributed to the components that use them, so a token used only through utilities can show fewer affected components than it has. Tokens referenced from another token's definition count as used.
+
 ### Usages
 
 The Code section has a Source tab and a Usages tab. Usages shows two lists for the selected component:
