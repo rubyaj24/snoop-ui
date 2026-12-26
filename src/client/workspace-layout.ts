@@ -9,10 +9,16 @@ export const INSPECTOR_SECTIONS: readonly {
   tabs: readonly InspectorTab[];
 }[] = [
   { id: 'properties', label: 'Properties', tabs: ['props', 'states'] },
-  { id: 'appearance', label: 'Appearance', tabs: ['styles', 'cascade', 'impact'] },
-  { id: 'code', label: 'Code', tabs: [] },
+  { id: 'appearance', label: 'Appearance', tabs: ['styles', 'cascade', 'impact', 'tokens'] },
+  { id: 'code', label: 'Code', tabs: ['code'] },
   { id: 'quality', label: 'Quality', tabs: ['issues'] },
 ];
+
+/** Section tab label; Quality carries the selected component's issue count. */
+export function sectionLabel(id: InspectorSection, issueCount = 0): string {
+  const label = INSPECTOR_SECTIONS.find((section) => section.id === id)?.label ?? id;
+  return id === 'quality' ? `${label} · ${issueCount}` : label;
+}
 
 /** The section that contains an inspector tab, or undefined for tabs with no section. */
 export function sectionForTab(tab: InspectorTab): InspectorSection | undefined {

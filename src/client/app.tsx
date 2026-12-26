@@ -110,29 +110,8 @@ export function App() {
   const [styles, setStyles] = useState<StyleIndex | null>(null);
   const [focusSrc, setFocusSrc] = useState<string | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('props');
-  const [moreOpen, setMoreOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerRequested, setDrawerRequested] = useState<DrawerTab | undefined>(undefined);
-  const moreRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setMoreOpen(false);
-      moreRef.current?.querySelector<HTMLElement>('button')?.focus();
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    moreRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [moreOpen]);
   const [testResult, setTestResult] = useState<ComponentTestResult | null>(null);
   const [testsLoading, setTestsLoading] = useState(false);
   const [testsError, setTestsError] = useState<string | null>(null);
@@ -860,6 +839,10 @@ export function App() {
     setDrawerRequested('diagnostics');
     setDrawerOpen(true);
   };
+  const openDrawer = (tab: DrawerTab) => {
+    setDrawerRequested(tab);
+    setDrawerOpen(true);
+  };
   const selectedIssues = selectedDiagnostics.length;
   const selectedLine = selected?.loc?.start.line;
   const editorHref =
@@ -1004,9 +987,7 @@ export function App() {
               showSkeleton={showSkeleton}
               inspectorTab={inspectorTab}
               setInspectorTab={setInspectorTab}
-              moreOpen={moreOpen}
-              setMoreOpen={setMoreOpen}
-              moreRef={moreRef}
+              openDrawer={openDrawer}
               selectedIssues={selectedIssues}
               selectedDiagnostics={selectedDiagnostics}
               activeDetail={activeDetail}
