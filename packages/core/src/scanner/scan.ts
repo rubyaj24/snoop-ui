@@ -52,6 +52,8 @@ export interface ScanProjectOptions {
   extractCandidate?: Partial<ExtractCandidateConfig>;
   /** Rule severities and `'off'` switches from `snoop.config.ts`. */
   rules?: Partial<ResolvedConfig['rules']>;
+  /** Extra import aliases (string prefix to absolute path), for example from Vite. */
+  aliases?: Record<string, string>;
   /** Cache parsed files by content hash. Enabled by default. */
   cache?: boolean;
   /** Resolve Vite CSS Modules class names. The dev plugin supplies this. */
@@ -209,7 +211,9 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
 
   const usageSites: UsageSite[] = [];
 
-  const resolveImport = createImportResolver(cwd, fileSet);
+  const resolveImport = createImportResolver(cwd, fileSet, {
+    ...(options.aliases ? { aliases: options.aliases } : {}),
+  });
 
   // Export names imported from each file, including every barrel on the way.
   const importedExportNames = new Map<string, Set<string>>();

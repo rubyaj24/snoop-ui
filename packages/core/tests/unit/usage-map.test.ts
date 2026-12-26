@@ -158,3 +158,51 @@ describe('Usage map: re-exports, entry points, and dead code', () => {
     expect(JSON.stringify(second.manifest)).toBe(JSON.stringify(first.manifest));
   });
 });
+
+describe('Import alias resolution', () => {
+  const include = ['**/*.{js,jsx,ts,tsx}'];
+
+  it('resolves tsconfig paths and baseUrl imports like relative imports', async () => {
+    const { manifest } = await scanProject({
+      cwd: resolve(fixturesDir, 'alias-paths'),
+      cache: false,
+      include,
+    });
+    const app = 'cmp:src/App.tsx#App';
+    expect(manifest.usageMap['cmp:src/components/Card.tsx#Card']).toEqual([app]);
+    expect(manifest.usageMap['cmp:src/components/Button.tsx#Button']).toEqual([app]);
+    const dead = manifest.deadComponents.map((d) => d.name);
+    expect(dead).not.toContain('Card');
+    expect(dead).not.toContain('Button');
+  });
+
+  it('follows a relative extends chain', async () => {
+    const { manifest } = await scanProject({
+      cwd: resolve(fixturesDir, 'alias-extends'),
+      cache: false,
+      include,
+    });
+    expect(manifest.usageMap['cmp:lib/Panel.tsx#Panel']).toEqual(['cmp:lib/Shell.tsx#Shell']);
+  });
+
+  it('does not fail the scan on an invalid tsconfig', async () => {
+    const { manifest } = await scanProject({
+      cwd: resolve(fixturesDir, 'alias-invalid-tsconfig'),
+      cache: false,
+      include,
+    });
+    expect(manifest.errors).toEqual([]);
+    expect(manifest.usageMap['cmp:src/Leaf.tsx#Leaf']).toEqual(['cmp:src/Root.tsx#Root']);
+  });
+
+  it('resolves the optional aliases map', async () => {
+    const cwd = resolve(fixturesDir, 'alias-option');
+    const { manifest } = await scanProject({
+      cwd,
+      cache: false,
+      include,
+      aliases: { '~ui': resolve(cwd, 'src') },
+    });
+    expect(manifest.usageMap['cmp:src/Icon.tsx#Icon']).toEqual(['cmp:src/Bar.tsx#Bar']);
+  });
+});

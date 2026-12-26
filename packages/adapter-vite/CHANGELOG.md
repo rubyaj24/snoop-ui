@@ -6,6 +6,8 @@
 
 - 54c8f0b: 0.6.0 workspace release. The manifest records JSX call sites as `usageSites`, the session reports project `capabilities` (framework, React, Tailwind, test runner), and `/ui` gains a Usages tab, a capabilities popover, and collapsible panels. The dashboard `select` message accepts an optional `nth` so stepping through rendered instances highlights the exact element.
 
+- Pass string-keyed Vite `resolve.alias` entries to the scanner so aliased imports resolve.
+
 ### Patch Changes
 
 - Updated dependencies [54c8f0b]

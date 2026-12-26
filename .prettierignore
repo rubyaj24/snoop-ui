@@ -21,3 +21,6 @@ coverage/
 .vscode/
 *.swp
 *.swo
+
+# Intentionally unformatted tsconfig fixtures (comments, garbage)
+packages/core/tests/fixtures/usage-map/alias-*/tsconfig.json
