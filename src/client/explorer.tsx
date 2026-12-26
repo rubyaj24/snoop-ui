@@ -10,6 +10,7 @@ import {
   type StatusFilter,
 } from './explorer-filters.js';
 import type { RouteResult, ViewMode } from './types.js';
+import { isActiveRoute } from './component-usages.js';
 
 type ExplorerMode = 'application' | 'components';
 
@@ -29,7 +30,7 @@ export interface ExplorerProps {
   deadIds: ReadonlySet<string>;
   discoveredRoutes: readonly string[];
   routeResults: ReadonlyMap<string, RouteResult>;
-  currentRoute: string;
+  currentRoute: string | undefined;
   viewMode: ViewMode;
   setViewMode(mode: ViewMode): void;
   navigateIframe(url: string): void;
@@ -107,7 +108,7 @@ export function Explorer({
             <ul class="tree route-list">
               {discoveredRoutes.map((route) => {
                 const status = routeStatus(route, routeResults);
-                const active = viewMode === 'inspector' && route === currentRoute;
+                const active = isActiveRoute(viewMode, route, currentRoute);
                 return (
                   <li key={route} role="none">
                     <button

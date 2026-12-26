@@ -1,4 +1,5 @@
 import type { Manifest } from '@snoopui/core/schema/manifest.js';
+import type { ProjectCapabilities } from '@snoopui/core/schema/session.js';
 import type { StyleIndex } from '@snoopui/core/schema/styles.js';
 import type { Diagnostic, DiagnosticsFile } from '@snoopui/core/schema/diagnostics.js';
 import {
@@ -44,6 +45,8 @@ export interface SessionInfo {
   appUrl: string;
   /** Whether the current adapter serves the isolated component canvas. */
   canvas?: boolean;
+  /** Detected framework, versions, and test runner of the host project. */
+  capabilities?: ProjectCapabilities;
   /** Optional editor link template, for example `vscode://file/{file}:{line}:{col}`. */
   editor?: string;
   /** Route sweep settings from `snoop.config.ts`, with defaults applied. */

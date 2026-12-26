@@ -58,6 +58,17 @@ import { Workspace } from './workspace.js';
 import { Inspector } from './inspector.js';
 import { Drawer } from './drawer.js';
 import { selectDrawerTab, type DrawerTab } from './workspace-layout.js';
+import {
+  buildCapabilityReport,
+  callSitesFor,
+  readPanels,
+  renderedInstances,
+  safeLocalStorage,
+  stepIndex,
+  writePanels,
+  type CallSite,
+  type PanelId,
+} from './component-usages.js';
 import type {
   ConnectionState,
   RouteResult,
@@ -110,7 +121,15 @@ export function App() {
   const [styles, setStyles] = useState<StyleIndex | null>(null);
   const [focusSrc, setFocusSrc] = useState<string | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('props');
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [panels, setPanels] = useState(() => readPanels(safeLocalStorage()));
+  const [instanceIndex, setInstanceIndex] = useState(-1);
+  const drawerOpen = panels.drawer;
+  const setDrawerOpen = useCallback((open: boolean) => {
+    setPanels((current) => ({ ...current, drawer: open }));
+  }, []);
+  const togglePanel = useCallback((id: PanelId) => {
+    setPanels((current) => ({ ...current, [id]: !current[id] }));
+  }, []);
   const [drawerRequested, setDrawerRequested] = useState<DrawerTab | undefined>(undefined);
   const [testResult, setTestResult] = useState<ComponentTestResult | null>(null);
   const [testsLoading, setTestsLoading] = useState(false);
@@ -319,7 +338,14 @@ export function App() {
   }, [session]);
 
   useEffect(() => {
+    writePanels(safeLocalStorage(), panels);
+  }, [panels]);
+
+  useEffect(() => {
     viewModeRef.current = viewMode;
+    // The last app route must not linger once the canvas replaces the app.
+    setIframeRoute(undefined);
+    setInstanceIndex(-1);
     // Measurements from the other frame must not leak into the new mode.
     setElements([]);
     elementsRef.current = [];
@@ -822,7 +848,7 @@ export function App() {
 
   // Normalized route of the app iframe, updated on every iframe load so the
   // Explorer highlight compares like with like (sweep routes are normalized).
-  const currentRoute = iframeRoute ?? 'unknown';
+  const currentRoute = iframeRoute;
   // Application mode lists configured routes, passively recorded routes, and
   // routes discovered by a sweep, deduplicated and sorted.
   const explorerRoutes = useMemo(() => {
@@ -835,6 +861,50 @@ export function App() {
     }
     return [...set].sort();
   }, [discoveredRoutes, routeResults, session]);
+  const callSites = useMemo(
+    () =>
+      selected && snapshot
+        ? callSitesFor(snapshot.manifest.usageSites, snapshot.manifest.nodes, selected.id)
+        : [],
+    [selected, snapshot],
+  );
+  const instances = useMemo(
+    () =>
+      selected && containment
+        ? renderedInstances(elements, (src) => containment.contains(selected.id, src))
+        : [],
+    [selected, containment, elements],
+  );
+  useEffect(() => setInstanceIndex(-1), [selectedId]);
+  const stepInstance = useCallback(
+    (direction: 1 | -1) => {
+      const next = stepIndex(instanceIndex, instances.length, direction);
+      setInstanceIndex(next);
+      const target = instances[next];
+      const socket = socketRef.current;
+      if (target && socket && socket.readyState === WebSocket.OPEN) {
+        sendRelay(socket, { kind: 'select', srcs: [target.src], reveal: true });
+      }
+    },
+    [instanceIndex, instances],
+  );
+  const siteHref = (site: CallSite): string | null =>
+    session?.editor
+      ? session.editor
+          .replace('{file}', site.file)
+          .replace('{line}', String(site.line))
+          .replace('{col}', String(site.col))
+      : null;
+  const capabilityReport = useMemo(
+    () =>
+      buildCapabilityReport({
+        capabilities: session?.capabilities,
+        canvas: session?.canvas === true,
+        cssModules: styles?.rules.some((rule) => rule.module) ?? false,
+        tailwindInUse: styles?.tailwind ?? false,
+      }),
+    [session, styles],
+  );
   const issueTotal = allDiagnostics.length;
   const drawerTab = selectDrawerTab({
     requested: drawerRequested,
@@ -887,6 +957,7 @@ export function App() {
         status={status}
         stats={stats}
         drawerOpen={drawerOpen}
+        capabilityReport={capabilityReport}
         openDiagnostics={openDiagnostics}
         goTo={goTo}
       />
@@ -934,27 +1005,35 @@ export function App() {
           )}
 
           <main class="workbench" hidden={usagePage || diffPage}>
-            <Explorer
-              session={session}
-              snapshot={snapshot}
-              index={index}
-              filtered={filtered}
-              query={query}
-              setQuery={setQuery}
-              refresh={refresh}
-              selectedId={selectedId}
-              selectComponent={selectComponent}
-              collapsed={collapsed}
-              toggleCollapsed={toggleCollapsed}
-              diagnosticCounts={diagnosticCounts}
-              deadIds={deadIds}
-              discoveredRoutes={explorerRoutes}
-              routeResults={routeResults}
-              currentRoute={currentRoute}
-              viewMode={viewMode}
-              setViewMode={setViewMode}
-              navigateIframe={navigateIframe}
+            <PanelRail
+              id="explorer"
+              label="Explorer"
+              open={panels.explorer}
+              onToggle={togglePanel}
             />
+            <div class="panel-host" hidden={!panels.explorer}>
+              <Explorer
+                session={session}
+                snapshot={snapshot}
+                index={index}
+                filtered={filtered}
+                query={query}
+                setQuery={setQuery}
+                refresh={refresh}
+                selectedId={selectedId}
+                selectComponent={selectComponent}
+                collapsed={collapsed}
+                toggleCollapsed={toggleCollapsed}
+                diagnosticCounts={diagnosticCounts}
+                deadIds={deadIds}
+                discoveredRoutes={explorerRoutes}
+                routeResults={routeResults}
+                currentRoute={currentRoute}
+                viewMode={viewMode}
+                setViewMode={setViewMode}
+                navigateIframe={navigateIframe}
+              />
+            </div>
 
             <Workspace
               session={session}
@@ -984,39 +1063,52 @@ export function App() {
               canvasNotice={canvasNotice}
             />
 
-            <Inspector
-              snapshot={snapshot}
-              styles={styles}
-              selected={selected}
-              sourceKinds={sourceKinds}
-              usageLabel={usageLabel}
-              usageCount={usageCount}
-              selectedLine={selectedLine}
-              editorHref={editorHref}
-              skeleton={skeleton}
-              showSkeleton={showSkeleton}
-              inspectorTab={inspectorTab}
-              setInspectorTab={setInspectorTab}
-              openDrawer={openDrawer}
-              selectedIssues={selectedIssues}
-              selectedDiagnostics={selectedDiagnostics}
-              activeDetail={activeDetail}
-              detail={detail}
-              agentConnected={agentConnected}
-              viewMode={viewMode}
-              showBoxModel={showBoxModel}
-              selectedSources={selectedSources}
-              styleCards={styleCards}
-              sweptRoutes={sweptRoutes}
-              selectionSrcs={selectionSrcs}
-              elements={elements}
-              socket={socketRef.current}
-              handleViewportChange={handleViewportChange}
-              viewportWidth={viewportWidth}
-              foundationToken={foundationToken}
-              tokenList={tokenList}
-              tokenFilter={tokenFilter}
-              setTokenFilter={setTokenFilter}
+            <div class="panel-host" hidden={!panels.inspector}>
+              <Inspector
+                snapshot={snapshot}
+                styles={styles}
+                selected={selected}
+                sourceKinds={sourceKinds}
+                usageLabel={usageLabel}
+                usageCount={usageCount}
+                selectedLine={selectedLine}
+                editorHref={editorHref}
+                callSites={callSites}
+                siteHref={siteHref}
+                instances={instances}
+                instanceIndex={instanceIndex}
+                stepInstance={stepInstance}
+                skeleton={skeleton}
+                showSkeleton={showSkeleton}
+                inspectorTab={inspectorTab}
+                setInspectorTab={setInspectorTab}
+                openDrawer={openDrawer}
+                selectedIssues={selectedIssues}
+                selectedDiagnostics={selectedDiagnostics}
+                activeDetail={activeDetail}
+                detail={detail}
+                agentConnected={agentConnected}
+                viewMode={viewMode}
+                showBoxModel={showBoxModel}
+                selectedSources={selectedSources}
+                styleCards={styleCards}
+                sweptRoutes={sweptRoutes}
+                selectionSrcs={selectionSrcs}
+                elements={elements}
+                socket={socketRef.current}
+                handleViewportChange={handleViewportChange}
+                viewportWidth={viewportWidth}
+                foundationToken={foundationToken}
+                tokenList={tokenList}
+                tokenFilter={tokenFilter}
+                setTokenFilter={setTokenFilter}
+              />
+            </div>
+            <PanelRail
+              id="inspector"
+              label="Inspector"
+              open={panels.inspector}
+              onToggle={togglePanel}
             />
           </main>
           <Drawer
@@ -1046,6 +1138,33 @@ export function App() {
         </>
       )}
     </div>
+  );
+}
+
+function PanelRail({
+  id,
+  label,
+  open,
+  onToggle,
+}: {
+  id: PanelId;
+  label: string;
+  open: boolean;
+  onToggle(id: PanelId): void;
+}) {
+  return (
+    <button
+      type="button"
+      class={`panel-rail panel-rail-${id}`}
+      aria-expanded={open}
+      aria-label={`${open ? 'Collapse' : 'Expand'} ${label}`}
+      title={`${open ? 'Collapse' : 'Expand'} ${label}`}
+      onClick={() => onToggle(id)}
+    >
+      <span aria-hidden="true">
+        {open ? (id === 'explorer' ? '‹' : '›') : id === 'explorer' ? '›' : '‹'}
+      </span>
+    </button>
   );
 }
 

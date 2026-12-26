@@ -9,7 +9,17 @@ import {
 
 describe('workspace layout helpers', () => {
   it('places every inspector tab in exactly one section', () => {
-    const all = ['props', 'states', 'styles', 'cascade', 'impact', 'tokens', 'code', 'issues'];
+    const all = [
+      'props',
+      'states',
+      'styles',
+      'cascade',
+      'impact',
+      'tokens',
+      'code',
+      'usages',
+      'issues',
+    ];
     const placed = INSPECTOR_SECTIONS.flatMap((section) => section.tabs);
     expect([...placed].sort()).toEqual([...all].sort());
   });
