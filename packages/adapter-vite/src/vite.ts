@@ -15,8 +15,8 @@ const AXE_CORE_URL = '/__snoop/axe-core.js';
 
 /**
  * Vite plugin to serve the axe-core module at a known URL.
- * The agent fetches it as text and evaluates it to avoid virtual module
- * resolution issues with dynamic imports.
+ * The agent fetches the browser build as text and evaluates it to avoid
+ * virtual module resolution issues with dynamic imports.
  */
 function createAxeCorePlugin(): Plugin {
   let axeCoreCode: string | null = null;
@@ -29,10 +29,9 @@ function createAxeCorePlugin(): Plugin {
       try {
         const axeModule = await import('axe-core');
         const axe = axeModule.default ?? axeModule;
-        // Serialize as a self-executing module that can be evaluated
-        axeCoreCode = `export default ${JSON.stringify(axe, (key, value) =>
-          typeof value === 'function' ? value.toString() : value,
-        )};`;
+        // `axe.source` is the full browser build; the agent evaluates it and
+        // reads `window.axe`.
+        axeCoreCode = typeof axe.source === 'string' ? axe.source : null;
       } catch {
         axeCoreCode = null;
       }
