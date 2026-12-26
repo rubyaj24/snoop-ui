@@ -495,9 +495,8 @@ export function Inspector({
         <ImpactView manifest={snapshot?.manifest ?? null} styleIndex={styles} />
       )}
 
-      <div class="mvp-notice">
-        <span>MVP · Snoop is read-only; nothing here changes your source.</span>
-        <span class="link">Apply to source is planned for v1.</span>
+      <div class="inspector-note">
+        <span>Read-only: Snoop never changes your source files.</span>
       </div>
     </aside>
   );
