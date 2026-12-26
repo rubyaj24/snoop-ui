@@ -1459,10 +1459,135 @@ button.chip:disabled {
   color: var(--text-secondary);
 }
 
-.usage-tabs {
+.usage-toolbar {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
   margin: 16px 0;
+}
+
+.usage-toolbar .segmented {
+  flex: 0 0 auto;
+}
+
+.usage-toolbar .segmented-item {
+  height: 28px;
+  padding: 0 12px;
+}
+
+.usage-search {
+  flex: 1 1 200px;
+  max-width: 320px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+}
+
+.usage-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.usage-sort select {
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+}
+
+.usage-search:focus-visible,
+.usage-sort select:focus-visible,
+.usage-toggle:focus-visible,
+.usage-cluster-toggle:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+.usage-cluster-toggle,
+.usage-toggle {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.usage-row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.usage-ident {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+}
+
+.usage-counts {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+}
+
+.usage-counts div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 48px;
+}
+
+.usage-counts dt {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.usage-counts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.usage-badge {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--action-tint);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.usage-details {
+  width: 100%;
+  padding: 4px 0 8px 28px;
+  font-size: 13px;
+}
+
+.usage-details p {
+  margin: 4px 0;
+}
+
+.usage-sites {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.usage-reason {
+  margin: 4px 0 0 28px;
+  color: var(--text-secondary);
 }
 
 .usage-count {
@@ -1479,7 +1604,7 @@ button.chip:disabled {
 .usage-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 4px 12px;
   padding: 6px 0;
   border-bottom: 1px solid var(--border);
