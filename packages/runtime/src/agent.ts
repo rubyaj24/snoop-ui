@@ -187,7 +187,11 @@ async function run(options: AgentOptions): Promise<void> {
               impact: v.impact,
             }),
           );
-          send({ kind: 'detail', detail: withAxe });
+          // The selection may have moved while axe ran; a stale result would
+          // replace the detail of the newer selection.
+          if (state.selectedSrcs[0] === src && (nth === undefined || state.selectedNth === nth)) {
+            send({ kind: 'detail', detail: withAxe });
+          }
         }
       } catch {
         // Ignore axe errors
