@@ -15,11 +15,7 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
-    "types": [],
-    "baseUrl": ".",
-    "paths": {
-      "@rubyaj24/core/*": ["../core/src/*"]
-    }
+    "types": []
   },
   "include": ["src/**/*", "tests/**/*"],
   "exclude": ["dist", "node_modules"]
