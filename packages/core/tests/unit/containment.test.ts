@@ -41,6 +41,7 @@ const manifest: Manifest = {
   edges: [],
   errors: [],
   usageMap: {},
+  usageSites: [],
   deadComponents: [],
   unusedExports: [],
   jsxBlocks: [],

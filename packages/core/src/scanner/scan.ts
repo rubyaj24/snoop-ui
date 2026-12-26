@@ -14,6 +14,7 @@ import {
   type Edge,
   type Manifest,
   type ScanError,
+  type UsageSite,
 } from '../schema/manifest.js';
 import { MANIFEST_VERSION } from '../schema/version.js';
 import { scanStyles } from '../styles/scan.js';
@@ -206,6 +207,8 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
     }
   };
 
+  const usageSites: UsageSite[] = [];
+
   const resolveImport = createImportResolver(cwd, fileSet);
 
   // Export names imported from each file, including every barrel on the way.
@@ -388,6 +391,19 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
         target =
           components.find((component) => component.name === usage.local) ??
           importTargets.get(usage.local);
+      }
+
+      if (target) {
+        const targetId = componentIds.get(target);
+        if (targetId) {
+          usageSites.push({
+            target: targetId,
+            from: (source && componentIds.get(source)) ?? null,
+            file: analysis.file,
+            line: usage.loc.start.line,
+            col: usage.loc.start.col,
+          });
+        }
       }
 
       if (!source) {
@@ -589,6 +605,7 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
       edges: [...edges.values()],
       errors,
       usageMap,
+      usageSites,
       deadComponents,
       unusedExports,
       jsxBlocks,

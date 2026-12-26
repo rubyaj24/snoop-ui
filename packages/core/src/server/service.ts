@@ -66,6 +66,7 @@ export function emptyManifest(): Manifest {
     edges: [],
     errors: [],
     usageMap: {},
+    usageSites: [],
     deadComponents: [],
     unusedExports: [],
     jsxBlocks: [],

@@ -128,6 +128,18 @@ export const ManifestJsxBlockSchema = z.object({
 });
 export type ManifestJsxBlock = z.infer<typeof ManifestJsxBlockSchema>;
 
+/** One JSX call site of a component: where `<Target />` is written. */
+export const UsageSiteSchema = z.object({
+  /** Component id that is rendered. */
+  target: z.string().min(1),
+  /** Component id of the smallest enclosing component, or null at module level. */
+  from: z.string().min(1).nullable(),
+  file: PosixPathSchema,
+  line: z.number().int().positive(),
+  col: z.number().int().positive(),
+});
+export type UsageSite = z.infer<typeof UsageSiteSchema>;
+
 export const ManifestSchema = z.object({
   version: z.literal(MANIFEST_VERSION),
   tokens: TokenTableSchema.default({}),
@@ -135,6 +147,7 @@ export const ManifestSchema = z.object({
   edges: z.array(EdgeSchema).default([]),
   errors: z.array(ScanErrorSchema).default([]),
   usageMap: UsageMapSchema.default({}),
+  usageSites: z.array(UsageSiteSchema).default([]),
   deadComponents: z.array(DeadComponentSchema).default([]),
   unusedExports: z.array(UnusedExportSchema).default([]),
   jsxBlocks: z.array(ManifestJsxBlockSchema).default([]),
@@ -172,6 +185,13 @@ export function sortManifest(manifest: Manifest): Manifest {
     }),
     usageMap: Object.fromEntries(
       Object.entries(manifest.usageMap ?? {}).sort(([a], [b]) => compareStrings(a, b)),
+    ),
+    usageSites: [...(manifest.usageSites ?? [])].sort(
+      (a, b) =>
+        compareStrings(a.target, b.target) ||
+        compareStrings(a.file, b.file) ||
+        a.line - b.line ||
+        a.col - b.col,
     ),
     deadComponents: [...(manifest.deadComponents ?? [])].sort((a, b) =>
       compareStrings(`${a.file}\u0000${a.name}`, `${b.file}\u0000${b.name}`),

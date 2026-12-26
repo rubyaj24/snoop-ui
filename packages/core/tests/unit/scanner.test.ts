@@ -95,6 +95,42 @@ describe('scanProject', () => {
     ]);
   });
 
+  it('records every JSX call site of a component with file, line and column', async () => {
+    const cwd = await createProject({
+      'src/App.tsx': `import { Card } from './components/Card';
+
+export default function App() {
+  return (
+    <main>
+      <Card title="a" />
+      <Card title="b" />
+    </main>
+  );
+}
+`,
+      'src/components/Card.tsx': card,
+    });
+
+    const { manifest } = await scanProject({ cwd, cache: false });
+
+    expect(manifest.usageSites).toEqual([
+      {
+        target: 'cmp:src/components/Card.tsx#Card',
+        from: 'cmp:src/App.tsx#App',
+        file: 'src/App.tsx',
+        line: 6,
+        col: 7,
+      },
+      {
+        target: 'cmp:src/components/Card.tsx#Card',
+        from: 'cmp:src/App.tsx#App',
+        file: 'src/App.tsx',
+        line: 7,
+        col: 7,
+      },
+    ]);
+  });
+
   it('emits an import edge for a single-component module without JSX evidence', async () => {
     const cwd = await createProject({
       'src/Card.tsx': card,
