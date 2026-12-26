@@ -67,7 +67,9 @@ export function createImportResolver(
   };
 
   return (fromFile, rawSource) => {
-    const source = rawSource.split(/[?#]/)[0] ?? rawSource;
+    // Strip a `?query` or `#hash` suffix, but keep a leading `#` (package imports).
+    const suffix = rawSource.slice(1).search(/[?#]/);
+    const source = suffix === -1 ? rawSource : rawSource.slice(0, suffix + 1);
     if (!source) {
       return undefined;
     }
