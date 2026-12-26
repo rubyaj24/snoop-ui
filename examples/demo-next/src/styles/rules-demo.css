@@ -1,0 +1,36 @@
+/* INTENTIONAL BUGS for the Snoop layout and accessibility rules. */
+
+/* layout/proximity: two chips only 2px apart (threshold is 10px). */
+.chip-row {
+  display: flex;
+}
+.chip {
+  display: inline-block;
+  width: 48px;
+  height: 48px;
+  background: var(--accent);
+  margin-right: 2px;
+}
+.chip-row--spaced .chip {
+  margin-right: 16px;
+}
+
+/* layout/zero-size: rendered element with no box. */
+.zero-box {
+  width: 0;
+  height: 0;
+}
+
+/* layout/overflow: content wider than its box. */
+.overflow-box {
+  width: 120px;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+}
+
+/* a11y/contrast: #b8b8c4 on white is about 1.9:1. */
+.low-contrast {
+  color: #b8b8c4;
+  background: #ffffff;
+}

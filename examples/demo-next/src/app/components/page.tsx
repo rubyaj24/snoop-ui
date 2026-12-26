@@ -1,10 +1,10 @@
 'use client';
 
-import { Badge } from '@/components/Badge';
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
-import { GroupButton } from '@/components/GroupButton';
-import { Layout } from '@/components/Layout';
+import { Badge } from '../../components/Badge';
+import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
+import { GroupButton } from '../../components/GroupButton';
+import { Layout } from '../../components/Layout';
 {
   /* @Input */
 }
@@ -14,8 +14,8 @@ import { Layout } from '@/components/Layout';
 {
   /* @GroupButton */
 }
-import { Input } from '@/components/Input';
-import { Stat } from '@/components/Stat';
+import { Input } from '../../components/Input';
+import { Stat } from '../../components/Stat';
 
 export default function ComponentsPage() {
   return (

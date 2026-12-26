@@ -1,9 +1,19 @@
-'use client';
-
 import Link from 'next/link';
-import { Card } from '@/components/Card';
-import { Layout } from '@/components/Layout';
-import { Badge } from '@/components/Badge';
+import { Badge } from '../components/Badge';
+import { FeatureGrid } from '../components/FeatureGrid';
+import { FeatureTile } from '../components/FeatureTile';
+import { Layout } from '../components/Layout';
+
+// Every link here is same-origin, so the route sweep can discover the pages by
+// following links. /old-dashboard redirects to /dashboard on purpose.
+const tiles = [
+  { href: '/components', title: 'Components', tag: 'props, states', text: 'Buttons, inputs, stats.' },
+  { href: '/dashboard', title: 'Dashboard', tag: 'proximity', text: 'Close and spaced buttons.' },
+  { href: '/tokens', title: 'Tokens', tag: 'token rules', text: 'Hardcoded, near, undefined.' },
+  { href: '/rules', title: 'Rules', tag: 'nested routes', text: 'Layout, errors, contrast.' },
+  { href: '/extract', title: 'Extract', tag: 'extract-candidate', text: 'Large and repeated JSX.' },
+  { href: '/old-dashboard', title: 'Redirect', tag: 'redirect', text: 'Redirects to /dashboard.' },
+];
 
 export default function Home() {
   return (
@@ -13,40 +23,16 @@ export default function Home() {
         <Badge label="App Router" />
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-        <Card title="Components Library" className="h-full">
-          <p className="text-sm text-muted-foreground mb-4">
-            Interactive components with live Snoop inspection.
-          </p>
-          <Link href="/components">
-            <button className="w-full btn-primary">View Components</button>
-          </Link>
-        </Card>
-
-        <Card title="Dashboard" className="h-full">
-          <p className="text-sm text-muted-foreground mb-4">
-            Token analysis, proximity checks, and rule status.
-          </p>
-          <Link href="/dashboard">
-            <button className="w-full btn-primary">View Dashboard</button>
-          </Link>
-        </Card>
-
-        <Card title="Token Analysis" className="h-full">
-          <p className="text-sm text-muted-foreground mb-4">
-            Hardcoded matches, near matches, undefined variables.
-          </p>
-          <Link href="/tokens">
-            <button className="w-full btn-primary">View Tokens</button>
-          </Link>
-        </Card>
-      </div>
-
-      <style jsx>{`
-        .btn-primary {
-          @apply px-4 py-2 bg-accent text-white rounded-md font-medium hover:opacity-90 transition-opacity;
-        }
-      `}</style>
+      <FeatureGrid>
+        {tiles.map((tile) => (
+          <FeatureTile key={tile.href} title={tile.title} tag={tile.tag}>
+            <p className="text-sm text-muted-foreground mb-4">{tile.text}</p>
+            <Link href={tile.href} className="btn-primary">
+              Open {tile.title}
+            </Link>
+          </FeatureTile>
+        ))}
+      </FeatureGrid>
     </Layout>
   );
 }
