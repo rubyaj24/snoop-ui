@@ -2,8 +2,6 @@ import {
   collectMeasuredElements,
   describeElement,
   findSourceElement,
-  toRect,
-  isVisible,
 } from '@snoopui/core/runtime/measure.js';
 import { createOverlay, type Overlay, type OverlayItem } from '@snoopui/core/runtime/overlay.js';
 import {
@@ -101,7 +99,7 @@ async function run(options: AgentOptions): Promise<void> {
   document.head.appendChild(pseudoStyle);
 
   // Lazy-load axe-core on demand from known URL
-  async function ensureAxeCore(): Promise<{ run: Function } | null> {
+  async function ensureAxeCore(): Promise<AxeCore | null> {
     if (state.axeCore) return state.axeCore;
     try {
       // Fetch axe-core from known URL and evaluate it
@@ -110,7 +108,6 @@ async function run(options: AgentOptions): Promise<void> {
         return null;
       }
       const code = await response.text();
-      // eslint-disable-next-line no-new-func
       const axeModule = new Function('return ' + code)();
       state.axeCore = axeModule.default ?? axeModule;
       return state.axeCore;
@@ -423,9 +420,9 @@ async function run(options: AgentOptions): Promise<void> {
         // Apply pseudo-states by adding a data attribute that CSS can target
         const allPseudos = [...pseudoSet];
         if (allPseudos.length > 0) {
-          element.dataset.snoopPseudo = allPseudos.join(' ');
+          (element as HTMLElement).dataset.snoopPseudo = allPseudos.join(' ');
         } else {
-          delete element.dataset.snoopPseudo;
+          delete (element as HTMLElement).dataset.snoopPseudo;
         }
 
         // Re-measure and re-describe to pick up style changes
@@ -516,9 +513,16 @@ interface State {
   observer: MutationObserver | undefined;
   listening: boolean;
   isolateEnabled: boolean;
-  axeCore: { run: Function } | null;
+  axeCore: AxeCore | null;
   /** Pseudo-states currently forced on elements. Key is src, value is set of pseudo-states. */
   pseudoStates: Map<string, Set<PseudoState>>;
+}
+
+interface AxeCore {
+  run: (
+    context: Element,
+    options: object,
+  ) => Promise<{ violations: { id: string; description: string; impact: string }[] }>;
 }
 
 async function fetchToken(endpoint: string): Promise<string | undefined> {
