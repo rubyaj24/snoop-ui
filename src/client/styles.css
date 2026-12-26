@@ -757,10 +757,15 @@ ul {
   border-radius: 8px;
   background: var(--action-tint);
   color: var(--text-accent);
+  box-shadow: inset 0 0 0 1px var(--action-primary);
   font-size: 11px;
   font-weight: 500;
   line-height: 18px;
   white-space: nowrap;
+}
+
+.surface-light .chip {
+  color: var(--action-primary-hover);
 }
 
 .chip-dot {
@@ -770,13 +775,26 @@ ul {
   background: currentColor;
 }
 
-button.chip.is-off {
+button.chip.is-off,
+.surface-light button.chip.is-off {
   background: transparent;
   color: var(--text-secondary);
+  box-shadow: inset 0 0 0 1px var(--border-default);
 }
 
-button.chip:hover:not(:disabled) {
+button.chip.is-off:hover:not(:disabled) {
   background: var(--surface-card-hover);
+}
+
+/* Active chips keep their tint on hover so they never turn white. */
+button.chip:not(.is-off):hover:not(:disabled) {
+  background: var(--action-tint-hover, var(--action-tint));
+  filter: brightness(0.96);
+}
+
+button.chip:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
 }
 
 button.chip:disabled {
