@@ -58,6 +58,11 @@ describe('isAgentMessage', () => {
     }
   });
 
+  it('accepts detail-missing with and without an instance index', () => {
+    expect(isAgentMessage({ kind: 'detail-missing', src: 'src/App.tsx:1:1' })).toBe(true);
+    expect(isAgentMessage({ kind: 'detail-missing', src: 'src/App.tsx:1:1', nth: 2 })).toBe(true);
+  });
+
   it('rejects malformed or unknown messages', () => {
     const messages = [
       null,
@@ -69,6 +74,8 @@ describe('isAgentMessage', () => {
       { kind: 'detail', detail: { ...detail, matchedRules: [{ selector: '.button' }] } },
       { kind: 'click', src: '' },
       { kind: 'hover', src: 42 },
+      { kind: 'detail-missing', src: '' },
+      { kind: 'detail-missing', src: 'src/App.tsx:1:1', nth: -1 },
     ];
 
     for (const message of messages) {

@@ -242,6 +242,17 @@ describe.skipIf(!canRun)('runtime agent parity', () => {
     expect(detail?.style.height).toBe(computed.height);
   });
 
+  it('answers a selection that has no rendered element with detail-missing', async () => {
+    const missing = 'src/Nowhere.tsx:1:1';
+    socket.send(JSON.stringify({ type: 'relay', payload: { kind: 'select', srcs: [missing] } }));
+
+    const message = await inbox.next(
+      (entry) => entry.payload?.kind === 'detail-missing' && entry.payload.src === missing,
+    );
+
+    expect(message.payload?.src).toBe(missing);
+  });
+
   it('selects the nth rendered instance of a repeated source', async () => {
     const group = await page.evaluate<BrowserElement[]>(`(() => {
       const elements = ${COLLECT_ELEMENTS}.filter((element) => element.visible);

@@ -248,3 +248,33 @@ export function isDiffPath(pathname: string, basePath: string): boolean {
   const base = basePath.replace(/\/+$/, '');
   return pathname.replace(/\/+$/, '') === `${base}/diff`;
 }
+
+export interface UsageViewCounts {
+  clusters: number;
+  dead: number;
+  exports: number;
+}
+
+/**
+ * Tab counts for the usage panel. With no search they are the manifest totals;
+ * with a search they count what the filtered lists show.
+ */
+export function usageViewCounts(
+  query: string,
+  totals: Pick<UsageTotals, 'components' | 'dead' | 'unusedExports'>,
+  visible: readonly Pick<UsageRow, 'dead'>[],
+  unusedExports: readonly unknown[],
+): UsageViewCounts {
+  if (query.trim() === '') {
+    return {
+      clusters: totals.components,
+      dead: totals.dead,
+      exports: totals.unusedExports,
+    };
+  }
+  return {
+    clusters: visible.length,
+    dead: visible.filter((row) => row.dead).length,
+    exports: unusedExports.length,
+  };
+}

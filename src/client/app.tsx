@@ -52,6 +52,12 @@ import type { StyleIndex } from '@snoopui/core/schema/styles.js';
 import { UsagePanel } from './usage-panel.js';
 import { DiffPage } from './diff-page.js';
 import { isUsagePath, isDiffPath } from './usage.js';
+import {
+  CONNECT_HINT_DELAY_MS,
+  DETAIL_TIMEOUT_MS,
+  detailWaitState,
+  reconnectDelay,
+} from './stuck.js';
 import { Header } from './header.js';
 import { Explorer } from './explorer.js';
 import { Workspace } from './workspace.js';
@@ -95,8 +101,6 @@ function readIframeRoute(iframe: HTMLIFrameElement | null): string | undefined {
   }
 }
 
-const RECONNECT_DELAY = 1500;
-
 /** Most routes kept in the session results (oldest evicted first). */
 const MAX_ROUTE_RESULTS = 100;
 
@@ -117,6 +121,10 @@ export function App() {
   const [canvasNotice, setCanvasNotice] = useState<string | null>(null);
   const [elements, setElements] = useState<MeasuredElement[]>([]);
   const [detail, setDetail] = useState<ElementDetail | null>(null);
+  // Source the agent reported as not rendered, so the panel stops saying "Reading…".
+  const [detailMissing, setDetailMissing] = useState<string | null>(null);
+  const [detailTimedOut, setDetailTimedOut] = useState(false);
+  const [connectHintDue, setConnectHintDue] = useState(false);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsFile | null>(null);
   const [styles, setStyles] = useState<StyleIndex | null>(null);
   const [focusSrc, setFocusSrc] = useState<string | null>(null);
@@ -350,6 +358,7 @@ export function App() {
     setElements([]);
     elementsRef.current = [];
     setDetail(null);
+    setDetailMissing(null);
     setFocusSrc(null);
     lastSelectKey.current = null;
   }, [viewMode]);
@@ -436,6 +445,10 @@ export function App() {
           break;
         case 'detail':
           setDetail(message.detail);
+          setDetailMissing(null);
+          break;
+        case 'detail-missing':
+          setDetailMissing(message.src);
           break;
         case 'click': {
           const componentId = containmentRef.current?.resolve(message.src);
@@ -460,11 +473,13 @@ export function App() {
     let closed = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let socket: WebSocket | null = null;
+    let attempt = 0;
 
     function open(): void {
       setConnection('connecting');
       socket = connectSocket(session?.token ?? '', {
         onOpen() {
+          attempt = 0;
           setConnection('open');
           const current = socketRef.current;
           if (current && current.readyState === WebSocket.OPEN) {
@@ -484,7 +499,8 @@ export function App() {
         onClose() {
           if (closed) return;
           setConnection('closed');
-          retry = setTimeout(open, RECONNECT_DELAY);
+          retry = setTimeout(open, reconnectDelay(attempt));
+          attempt += 1;
         },
       });
       socket?.addEventListener('error', () => socket?.close());
@@ -815,6 +831,37 @@ export function App() {
   // Ignore element details that belong to a component that is no longer selected.
   const activeDetail =
     detail && selected && containment?.contains(selected.id, detail.src) ? detail : null;
+  const detailWaiting = selectedSources.length > 0 && !activeDetail;
+  useEffect(() => {
+    setDetailMissing(null);
+  }, [selectionSrcs]);
+  useEffect(() => {
+    setDetailTimedOut(false);
+    if (!detailWaiting || !agentConnected) return;
+    const timer = setTimeout(() => setDetailTimedOut(true), DETAIL_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [detailWaiting, agentConnected, selectionSrcs]);
+  useEffect(() => {
+    setConnectHintDue(false);
+    if (agentConnected) return;
+    const timer = setTimeout(() => setConnectHintDue(true), CONNECT_HINT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [agentConnected, viewMode]);
+  const detailWait = detailWaitState({
+    missing: detailMissing !== null && selectionSrcs[0] === detailMissing,
+    timedOut: detailTimedOut,
+  });
+  /** Ask the agent again: re-send the selection, and nudge the preview to report. */
+  const retryPreview = useCallback(() => {
+    setDetailTimedOut(false);
+    setDetailMissing(null);
+    setConnectHintDue(false);
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      sendRelay(socket, { kind: 'sync' });
+      sendRelay(socket, { kind: 'select', srcs: selectionRef.current });
+    }
+  }, []);
   const styleCards = useMemo(
     () =>
       activeDetail && indexer
@@ -1090,6 +1137,9 @@ export function App() {
                 activeDetail={activeDetail}
                 detail={detail}
                 agentConnected={agentConnected}
+                connectHintDue={connectHintDue}
+                detailWait={detailWait}
+                onRetry={retryPreview}
                 viewMode={viewMode}
                 showBoxModel={showBoxModel}
                 selectedSources={selectedSources}

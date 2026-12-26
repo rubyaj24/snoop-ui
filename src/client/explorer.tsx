@@ -11,6 +11,7 @@ import {
 } from './explorer-filters.js';
 import type { RouteResult, ViewMode } from './types.js';
 import { isActiveRoute } from './component-usages.js';
+import { explorerListState } from './stuck.js';
 
 type ExplorerMode = 'application' | 'components';
 
@@ -59,6 +60,11 @@ export function Explorer({
 }: ExplorerProps) {
   const [mode, setMode] = useState<ExplorerMode>('components');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const listState = explorerListState(
+    snapshot !== null,
+    snapshot?.status ?? 'idle',
+    index?.nodes.length ?? 0,
+  );
   const searching = query.trim() !== '';
   const statusFiltered = statusFilter !== 'all';
   const visible = filterByStatus(filtered, statusFilter, diagnosticCounts, deadIds);
@@ -167,9 +173,11 @@ export function Explorer({
           </div>
 
           <section class="explorer-section" aria-label="Components">
-            {!snapshot ? (
-              <div class="muted-note">Scanning the project…</div>
-            ) : index && index.nodes.length === 0 ? (
+            {listState === 'scanning' ? (
+              <div class="muted-note" role="status">
+                Scanning the project…
+              </div>
+            ) : listState === 'empty' ? (
               <div class="empty-note">
                 <strong>No components found</strong>
                 <p>
