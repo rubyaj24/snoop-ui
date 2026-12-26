@@ -115,9 +115,16 @@ const MAX_STYLE_CARDS = 12;
 const RECONNECT_DELAY = 1500;
 
 const Icons = {
-  plus: (
+  scan: (
     <svg viewBox="0 0 18 18" fill="none" class="icon" aria-hidden="true">
-      <path d="M9 3V15M3 9H15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <path
+        d="M3 6.5V4.5A1.5 1.5 0 0 1 4.5 3H6.5M11.5 3H13.5A1.5 1.5 0 0 1 15 4.5V6.5M15 11.5V13.5A1.5 1.5 0 0 1 13.5 15H11.5M6.5 15H4.5A1.5 1.5 0 0 1 3 13.5V11.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="9" cy="9" r="1.5" fill="currentColor" />
     </svg>
   ),
   search: (
@@ -1063,7 +1070,7 @@ export function App() {
                   title="Rescan the project"
                   aria-label="Rescan the project"
                 >
-                  {Icons.plus}
+                  {Icons.scan}
                 </button>
               </div>
 
