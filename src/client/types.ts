@@ -19,6 +19,8 @@ export interface SweepProgress {
   current?: string;
   /** Routes that never reported measurements before the timeout. */
   skipped: string[];
+  /** Routes that redirected, keyed by the requested route. */
+  redirects: Record<string, string>;
 }
 
 export interface SweepRuntime {

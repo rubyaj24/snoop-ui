@@ -3,6 +3,24 @@ import type { Diagnostic } from '@snoopui/core/schema/diagnostics.js';
 /** Time the dashboard waits for one route before moving on. */
 export const ROUTE_TIMEOUT_MS = 10_000;
 
+/**
+ * Decide what to do with a swept route once the iframe has settled. An app may
+ * redirect, so the result belongs to `resolved`. When an earlier route in the
+ * same sweep already produced `resolved`, the redirect is recorded but the
+ * measurements are not committed again, so the first result is not overwritten.
+ */
+export function planRouteResult(
+  route: string,
+  resolved: string,
+  committed: ReadonlySet<string>,
+): { target: string; commit: boolean; redirectedTo?: string } {
+  return {
+    target: resolved,
+    commit: !(resolved !== route && committed.has(resolved)),
+    ...(resolved !== route ? { redirectedTo: resolved } : {}),
+  };
+}
+
 /** Extensions that are served as HTML or no document at all. Anything else is skipped. */
 const HTML_EXTENSIONS = new Set(['html', 'htm']);
 

@@ -39,6 +39,7 @@ import {
   mergeFindings,
   nextRoutes,
   normalizeRoute,
+  planRouteResult,
 } from './sweep.js';
 import { buildContainmentIndex, type ContainmentIndex } from '@snoopui/core/scanner/containment.js';
 import { createStyleIndexer } from '@snoopui/core/styles/provenance.js';
@@ -90,7 +91,7 @@ const EMPTY_DIAGNOSTICS: readonly Diagnostic[] = [];
 
 const emptyDocument = { querySelectorAll: () => [] as never[] };
 
-const IDLE_SWEEP: SweepProgress = { phase: 'idle', done: 0, total: 0, skipped: [] };
+const IDLE_SWEEP: SweepProgress = { phase: 'idle', done: 0, total: 0, skipped: [], redirects: {} };
 
 function readIframeRoute(iframe: HTMLIFrameElement | null): string | undefined {
   try {
@@ -731,6 +732,8 @@ export function App() {
     }
     const visited = new Set<string>();
     const skipped: string[] = [];
+    const redirects: Record<string, string> = {};
+    const committed = new Set<string>();
 
     const progress = (phase: SweepPhase, current?: string): void => {
       const pending = nextRoutes(queue, visited, settings.maxRoutes).length;
@@ -740,6 +743,7 @@ export function App() {
         total: visited.size + pending,
         ...(current ? { current } : {}),
         skipped: [...skipped],
+        redirects: { ...redirects },
       });
     };
 
@@ -768,7 +772,9 @@ export function App() {
         // An app may redirect, so key the result by where the iframe actually is.
         const resolved = readIframeRoute(iframe) ?? route;
         visited.add(resolved);
-        await commitRoute(resolved, measured);
+        const plan = planRouteResult(route, resolved, committed);
+        if (plan.redirectedTo) redirects[route] = plan.redirectedTo;
+        if (plan.commit && (await commitRoute(plan.target, measured))) committed.add(plan.target);
 
         try {
           const found = discoverLinks(iframe.contentDocument ?? emptyDocument, origin);
