@@ -7,14 +7,19 @@ import { join, resolve } from 'node:path';
  * dev only, but they still have to stay small. The build fails when a budget is
  * exceeded.
  */
-const root = resolve(import.meta.dirname, '..');
+const repoRoot = resolve(import.meta.dirname, '..');
 const maxRawBytes = 1024;
 
 const budgets = [
   {
     name: 'runtime agent',
     max: 40 * maxRawBytes,
-    files: ['dist/runtime/agent.js'],
+    files: ['packages/runtime/dist/agent.js'],
+  },
+  {
+    name: 'next agent',
+    max: 40 * maxRawBytes,
+    files: ['packages/adapter-next/dist/agent/agent.js'],
   },
   {
     name: 'dashboard javascript',
@@ -37,13 +42,13 @@ async function cssAssets() {
 }
 
 async function assetFiles(extension) {
-  const directory = join(root, 'dist', 'client', 'assets');
+  const directory = join(repoRoot, 'packages', 'adapter-vite', 'dist', 'client', 'assets');
 
   try {
     const entries = await readdir(directory);
     return entries
       .filter((entry) => entry.endsWith(extension) && !entry.endsWith('.map'))
-      .map((entry) => join('dist', 'client', 'assets', entry));
+      .map((entry) => join('packages', 'adapter-vite', 'dist', 'client', 'assets', entry));
   } catch {
     return [];
   }
@@ -62,7 +67,7 @@ for (const budget of budgets) {
   let gzip = 0;
 
   for (const file of budget.files) {
-    const contents = await readFile(join(root, file));
+    const contents = await readFile(join(repoRoot, file));
     raw += contents.byteLength;
     gzip += gzipSync(contents).byteLength;
   }
@@ -75,7 +80,7 @@ for (const budget of budgets) {
     console.error(line);
 
     for (const file of budget.files) {
-      const contents = await readFile(join(root, file));
+      const contents = await readFile(join(repoRoot, file));
       console.error(`  - ${file}: ${format(contents.byteLength)}`);
     }
 

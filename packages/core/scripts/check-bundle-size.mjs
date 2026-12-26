@@ -17,6 +17,11 @@ const budgets = [
     files: ['packages/runtime/dist/agent.js'],
   },
   {
+    name: 'next agent',
+    max: 40 * maxRawBytes,
+    files: ['packages/adapter-next/dist/agent/agent.js'],
+  },
+  {
     name: 'dashboard javascript',
     max: 150 * maxRawBytes,
     files: await javascriptAssets(),

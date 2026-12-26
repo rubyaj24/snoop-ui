@@ -7,7 +7,12 @@ import { WebSocket } from 'ws';
 const root = resolve(import.meta.dirname, '..');
 const demoRoot = join(root, 'examples/demo-vite');
 
-if (!existsSync(join(root, 'dist/client/index.html')) || !existsSync(join(root, 'dist/vite.js'))) {
+const adapterDist = join(root, 'packages/adapter-vite/dist');
+
+if (
+  !existsSync(join(adapterDist, 'client/index.html')) ||
+  !existsSync(join(adapterDist, 'vite.js'))
+) {
   console.error('Build the package before running the quickstart e2e: pnpm build');
   process.exit(1);
 }
