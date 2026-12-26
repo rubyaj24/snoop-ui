@@ -13,7 +13,7 @@ rewrites paths can break it.
 
 `/ui` returned a 503 because the dashboard bundle is missing. Build the Snoop
 package with `pnpm build` (the published package ships the built dashboard).
-The client is served from `dist/client`.
+The client is served from the adapter package: `packages/adapter-vite/dist/client`.
 
 ## Live updates show “Offline”
 
