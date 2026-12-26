@@ -1,4 +1,4 @@
-import { Layout } from '../../components/Layout';
+import { Layout } from '@/components/Layout';
 
 // INTENTIONAL: this page is a "component/extract-candidate" target.
 // 1. The first <section> is a large block of hardcoded markup with no components.

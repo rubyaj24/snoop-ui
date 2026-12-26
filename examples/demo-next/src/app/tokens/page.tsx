@@ -1,6 +1,6 @@
-import { Badge } from '../../components/Badge';
-import { Layout } from '../../components/Layout';
-import { TokenDemo } from '../../components/demo/TokenDemo';
+import { Badge } from '@/components/Badge';
+import { Layout } from '@/components/Layout';
+import { TokenDemo } from '@/components/demo/TokenDemo';
 
 export default function TokensPage() {
   return (

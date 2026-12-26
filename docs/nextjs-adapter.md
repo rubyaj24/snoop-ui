@@ -174,6 +174,16 @@ See [Concepts](concepts.md) for the manifest and diagnostics model.
 
 ## Configuration
 
+`withSnoop` options (below) control the server. Scan and rule settings come from
+`snoop.config.ts` in the project root, the same file the Vite adapter reads:
+`include`, `exclude`, `tokens`, `extractCandidate`, rule severities, `sweep`, and
+`editor`. When it omits `include`/`exclude`, the adapter uses `**/*.{jsx,tsx}`
+and a default exclude list (including `.next`). If the file cannot be loaded or
+fails validation, the adapter prints one warning and uses those defaults; the
+dev server keeps running. `basePath` and `appUrl` from `withSnoop` take
+precedence over the config file. Imports through `tsconfig.json` `paths` (such as
+`@/components/Card`) are resolved by the scanner.
+
 ```ts
 interface SnoopNextOptions {
   /** Dashboard base path. Default: '/ui' */
@@ -295,8 +305,8 @@ pnpm next:e2e:turbo    # Turbopack
 
 ### Motion previews
 
-| Feature         | Preview                                                                                         |
-| --------------- | ----------------------------------------------------------------------------------------------- |
+| Feature         | Preview                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------- |
 | **Select Card** | ![Select Card](assets/motion/Snoop%20UI%20%C2%B7%20Motion%2001%20%C2%B7%20Select%20card.gif) |
 | **Inspect Gap** | ![Inspect Gap](assets/motion/Snoop%20UI%20%C2%B7%20Motion%2002%20%C2%B7%20Inspect%20gap.gif) |
 

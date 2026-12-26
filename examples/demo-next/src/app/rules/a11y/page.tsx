@@ -1,5 +1,5 @@
-import { Layout } from '../../../components/Layout';
-import { A11yDemo } from '../../../components/demo/A11yDemo';
+import { Layout } from '@/components/Layout';
+import { A11yDemo } from '@/components/demo/A11yDemo';
 
 export default function A11yRulesPage() {
   return (

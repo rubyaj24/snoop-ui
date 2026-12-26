@@ -1,11 +1,11 @@
 'use client';
 
-import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
-import { GroupButton } from '../../components/GroupButton';
-import { Layout } from '../../components/Layout';
-import { Stat } from '../../components/Stat';
+import { Badge } from '@/components/Badge';
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { GroupButton } from '@/components/GroupButton';
+import { Layout } from '@/components/Layout';
+import { Stat } from '@/components/Stat';
 
 export default function Dashboard() {
   return (
