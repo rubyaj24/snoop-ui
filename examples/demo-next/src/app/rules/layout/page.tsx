@@ -1,5 +1,5 @@
-import { Layout } from '../../../components/Layout';
-import { LayoutDemo } from '../../../components/demo/LayoutDemo';
+import { Layout } from '@/components/Layout';
+import { LayoutDemo } from '@/components/demo/LayoutDemo';
 
 export default function LayoutRulesPage() {
   return (

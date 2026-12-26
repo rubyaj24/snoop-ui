@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { Badge } from '../../components/Badge';
-import { Card } from '../../components/Card';
-import { Layout } from '../../components/Layout';
+import { Badge } from '@/components/Badge';
+import { Card } from '@/components/Card';
+import { Layout } from '@/components/Layout';
 
 // Index of the nested /rules/* routes.
 export default function RulesIndex() {

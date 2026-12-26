@@ -8,6 +8,8 @@
 
 - Resolve `tsconfig`/`jsconfig` `paths` and `baseUrl` imports (with relative `extends`) in the scanner, so alias imports such as `@/components/Card` count toward the usage map and dead-code detection.
 
+- `loadConfig` accepts `defaults` (applied under the user config) and `skipFile`, so adapters can keep their own scan defaults.
+
 ## 0.5.0
 
 ### Minor Changes

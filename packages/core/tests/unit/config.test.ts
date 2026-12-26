@@ -21,6 +21,25 @@ afterEach(async () => {
 });
 
 describe('loadConfig', () => {
+  it('applies adapter defaults under the user config', async () => {
+    const none = await createProject();
+    expect((await loadConfig({ cwd: none, defaults: { include: ['**/*.tsx'] } })).include).toEqual([
+      '**/*.tsx',
+    ]);
+
+    const some = await createProject();
+    await writeFile(join(some, 'snoop.config.mjs'), "export default { tokens: ['--a'] };\n");
+    const config = await loadConfig({ cwd: some, defaults: { include: ['**/*.tsx'] } });
+    expect(config.include).toEqual(['**/*.tsx']);
+    expect(config.tokens).toEqual(['--a']);
+
+    const own = await createProject();
+    await writeFile(join(own, 'snoop.config.mjs'), "export default { include: ['x/**'] };\n");
+    expect((await loadConfig({ cwd: own, defaults: { include: ['**/*.tsx'] } })).include).toEqual([
+      'x/**',
+    ]);
+  });
+
   it('returns defaults when no config exists', async () => {
     const cwd = await createProject();
     const config = await loadConfig({ cwd });

@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { Badge } from '../components/Badge';
-import { FeatureGrid } from '../components/FeatureGrid';
-import { FeatureTile } from '../components/FeatureTile';
-import { Layout } from '../components/Layout';
+import { Badge } from '@/components/Badge';
+import { FeatureGrid } from '@/components/FeatureGrid';
+import { FeatureTile } from '@/components/FeatureTile';
+import { Layout } from '@/components/Layout';
 
 // Every link here is same-origin, so the route sweep can discover the pages by
 // following links. /old-dashboard redirects to /dashboard on purpose.

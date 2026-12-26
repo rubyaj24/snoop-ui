@@ -1,13 +1,13 @@
 'use client';
 
-import { Card } from '../../../components/Card';
-import { Layout } from '../../../components/Layout';
+import { Card } from '@/components/Card';
+import { Layout } from '@/components/Layout';
 import {
   BrokenImageDemo,
   ConsoleErrorDemo,
   MissingPropDemo,
   RenderErrorDemo,
-} from '../../../components/demo/ErrorDemo';
+} from '@/components/demo/ErrorDemo';
 
 export default function ErrorRulesPage() {
   return (

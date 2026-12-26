@@ -14,6 +14,13 @@ const CONFIG_FILES = [
 export interface LoadConfigOptions {
   cwd?: string;
   configFile?: string;
+  /**
+   * Values applied under the user's config before validation. Adapters use this
+   * to keep their own include/exclude defaults when the config omits them.
+   */
+  defaults?: Partial<SnoopConfig>;
+  /** Skip reading a config file and use only `defaults`. */
+  skipFile?: boolean;
 }
 
 export function defineConfig(config: SnoopConfig): SnoopConfig {
@@ -51,10 +58,10 @@ export async function findConfigFile(options: LoadConfigOptions = {}): Promise<s
 }
 
 export async function loadConfig(options: LoadConfigOptions = {}): Promise<ResolvedConfig> {
-  const configFile = await findConfigFile(options);
+  const configFile = options.skipFile ? undefined : await findConfigFile(options);
 
   if (!configFile) {
-    return ConfigSchema.parse({});
+    return ConfigSchema.parse({ ...options.defaults });
   }
 
   const jiti = createJiti(import.meta.url, { interopDefault: true });
@@ -70,7 +77,9 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   }
 
   const raw = isRecord(loaded) && 'default' in loaded ? loaded.default : loaded;
-  const result = ConfigSchema.safeParse(raw);
+  const result = ConfigSchema.safeParse(
+    options.defaults && isRecord(raw) ? { ...options.defaults, ...raw } : (raw ?? options.defaults),
+  );
 
   if (!result.success) {
     const details = result.error.issues

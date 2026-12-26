@@ -294,6 +294,34 @@ export async function stopSnoopServer(): Promise<void> {
   }
 }
 
+const DEFAULT_INCLUDE = ['**/*.{jsx,tsx}'];
+const DEFAULT_EXCLUDE = [
+  '**/node_modules/**',
+  '**/dist/**',
+  '**/build/**',
+  '**/.next/**',
+  '**/coverage/**',
+  '**/.snoop/**',
+  '**/*.test.{js,jsx,ts,tsx}',
+  '**/*.spec.{js,jsx,ts,tsx}',
+  '**/*.stories.{js,jsx,ts,tsx}',
+];
+
+/** Loads snoop.config.ts. A bad config warns once and falls back to defaults. */
+async function loadSnoopConfig(cwd: string) {
+  const { loadConfig } = await import('@snoopui/core/config.js');
+  const defaults = { include: DEFAULT_INCLUDE, exclude: DEFAULT_EXCLUDE };
+  try {
+    return await loadConfig({ cwd, defaults });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `[snoop] Could not read snoop.config.ts, using defaults instead. ${reason.split('\n')[0]}`,
+    );
+    return await loadConfig({ cwd, defaults, skipFile: true });
+  }
+}
+
 async function launchSnoopServer(opts: {
   basePath: string;
   appUrl: string;
@@ -312,21 +340,16 @@ async function launchSnoopServer(opts: {
   const clientDir = findClientDir();
   const agentFile = resolve(__dirname, 'agent', 'agent.js');
 
+  const cwd = process.cwd();
+  const config = await loadSnoopConfig(cwd);
+
   const scanService = createScanService({
-    cwd: process.cwd(),
-    include: ['**/*.{jsx,tsx}'],
-    exclude: [
-      '**/node_modules/**',
-      '**/dist/**',
-      '**/build/**',
-      '**/.next/**',
-      '**/coverage/**',
-      '**/.snoop/**',
-      '**/*.test.{js,jsx,ts,tsx}',
-      '**/*.spec.{js,jsx,ts,tsx}',
-      '**/*.stories.{js,jsx,ts,tsx}',
-    ],
-    tokens: [],
+    cwd,
+    include: config.include,
+    exclude: config.exclude,
+    tokens: config.tokens,
+    extractCandidate: config.extractCandidate,
+    config,
     cache: opts.cache,
   });
 
@@ -335,11 +358,13 @@ async function launchSnoopServer(opts: {
   const middleware = createSnoopMiddleware({
     service: scanService,
     clientDir,
-    root: process.cwd(),
+    root: cwd,
     canvas: false,
     framework: 'next',
     basePath: opts.basePath,
     appUrl: opts.appUrl,
+    sweep: config.sweep,
+    ...(config.editor ? { editor: config.editor } : {}),
     agents: wsServer,
     agentFile,
     allowedOrigins,
