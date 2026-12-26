@@ -1,68 +1,59 @@
 # UI Reference
 
-Complete reference for the Snoop dashboard UI (`/ui`). The dashboard is a four-panel layout built with Preact and plain CSS.
+Reference for the Snoop dashboard UI (`/ui`). The dashboard is built with Preact and plain CSS. Since 0.6.0 (unreleased) it has five regions: a global header, an Explorer, a Workspace, an Inspector, and a bottom drawer.
 
 ## Layout Overview
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ Top Bar                                                                      │
-│ [Snoop UI] [Scan status] [Live indicator] [App connected] [Inspect] [Refresh]│
-├──────────────┬───────────────────────────┬─────────────────┬────────────────┤
-│              │                           │                 │                │
-│  Explorer    │       Preview             │    Detail       │    Issues      │
-│  (286px)     │       (1fr)               │    (348px)      │    (348px)     │
-│              │                           │                 │                │
-├──────────────┴───────────────────────────┴─────────────────┴────────────────┤
+│ Header: brand, host, connection, scan status, issues, Usage map, Diff, Open │
+├──────────────┬───────────────────────────────────────┬──────────────────────┤
+│ Explorer     │ Workspace                             │ Inspector            │
+│              │ [Canvas | App] toolbar                │ Properties           │
+│ modes        │ ┌───────────────────────────────────┐ │ Appearance           │
+│ search       │ │ preview only                      │ │ Code                 │
+│ tree         │ └───────────────────────────────────┘ │ Quality              │
+│ filters      │                                       │                      │
+├──────────────┴───────────────────────────────────────┴──────────────────────┤
+│ Drawer (opens on demand): Diagnostics | Test results                         │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
+
+There is no footer status bar. Its connection, app-connected, scan status, and cached-file information lives in the header. The screenshots and GIFs under `docs/assets` were captured before this layout and may not match it exactly.
 
 ---
 
-## Top Bar
+## Header
 
-| Element            | Description                                                     |
-| ------------------ | --------------------------------------------------------------- |
-| **Brand**          | Snoop logo + "React component inspector" tagline                |
-| **Scan status**    | Pill showing `Idle` / `Scanning` / `Up to date` / `Scan failed` |
-| **Stats**          | Component count, edge count, files parsed, cached files         |
-| **Live indicator** | WebSocket connection status: `Live` / `Connecting` / `Offline`  |
-| **App connected**  | Runtime agent status: `App connected` / `No app`                |
-| **Inspect button** | Toggle click-to-inspect mode (requires app connection)          |
-| **Refresh button** | Trigger manual rescan                                           |
-
-### Status Pills
-
-```css
-.status-pill.is-ready {
-  background: var(--green-soft);
-  color: var(--green);
-}
-.status-pill.is-scanning {
-  background: var(--amber-soft);
-  color: var(--amber);
-}
-.status-pill.is-error {
-  background: var(--red-soft);
-  color: var(--red);
-}
-```
+| Element                          | Description                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| **Brand**                        | Snoop wordmark                                                                      |
+| **Host name**                    | The project or host name as plain text. There is no project switcher                |
+| **Workbench / Usage map / Diff** | Links between the workbench and the `/ui/usage` and diff routes                     |
+| **Connection**                   | WebSocket status: `Live` / `Connecting` / `Offline`                                 |
+| **App connected**                | Runtime agent status: `App connected` / `No app`                                    |
+| **Scan status**                  | `Idle` / `Scanning` / `Up to date` / `Scan failed`, with the number of cached files |
+| **Issue count**                  | Button that toggles the bottom drawer on the Diagnostics tab                        |
+| **Open app**                     | Opens the running app in a new browser tab. This link appears once, in the header   |
 
 ---
 
-## Explorer Panel (Left)
+## Explorer (Left)
 
-### Component Tree
+The Explorer has a mode toggle, search, the tree, status filters, and a rescan button. It no longer holds a usage card, a second "Components" title, or the Foundations section. Design tokens now live in the Inspector under Appearance.
 
-Hierarchical tree built from `renders` edges in the manifest.
+### Modes
 
-**Features:**
+- **Components** shows the component tree built from `renders` edges in the manifest.
+- **Application** lists `discoveredRoutes` with the `routeResults` status of each. Selecting a route switches the Workspace to App mode and navigates the iframe to it. The list is empty until a route sweep has discovered routes.
 
-- **Search** — Filter by component name, file, or export name (`⌘ K` shortcut)
-- **Expand/collapse** — Chevron toggles for parent components
-- **Selection** — Click to select component for Detail panel
-- **Issue badges** — Green dot (no issues) / Red dot (has issues) with count
+### Search and filters
 
-### Tree Row Structure
+- **Search** filters by component name, file, or export name (`⌘ K` focuses it).
+- **Status filters** `All`, `Issues`, and `Unused` are views over existing data (`diagnosticCounts` and `deadIds`). Any filter other than `All` shows a flat list.
+- **Rescan** triggers a manual scan.
+
+### Tree row
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -76,23 +67,13 @@ Hierarchical tree built from `renders` edges in the manifest.
   └─ Expand/collapse toggle
 ```
 
-### Sections
-
-| Section             | Content                                              |
-| ------------------- | ---------------------------------------------------- |
-| **Components**      | Hierarchical tree of all components                  |
-| **Foundations**     | Design token conflicts (spacing, colors, typography) |
-| **Component Usage** | Usage count + "View usage map" link                  |
-
-### Warnings
-
-Collapsible section showing scan warnings (parse errors, missing files, etc.).
+Scan warnings (parse errors, missing files) appear in a collapsible section.
 
 ---
 
 ## Usage Map (`/ui/usage`)
 
-The **Usage map** button in the top bar opens `/ui/usage` (under the dashboard
+The **Usage map** link in the header opens `/ui/usage` (under the dashboard
 base path). The page is read-only and built from the manifest, so it needs no
 running agent. The inspector stays mounted underneath, so returning keeps the
 preview state.
@@ -109,98 +90,57 @@ records. Selecting a name returns to the inspector with that component selected.
 
 ---
 
-## Preview Panel (Center)
+## Workspace (Center)
+
+The Workspace holds a compact toolbar and the preview. The preview area contains only the canvas notice, the iframe, and the measurement overlay. Diagnostics, the selection header, and the skeleton panel are elsewhere (drawer and Inspector).
 
 ### Toolbar
 
-| Control      | Description                            |
-| ------------ | -------------------------------------- |
-| **App URL**  | Current preview URL (click to copy)    |
-| **Reload**   | Reload iframe (`previewKey` increment) |
-| **Open tab** | Open app in new browser tab            |
+| Control                           | Description                                                                                                                                                                                                       |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Canvas / App**                  | Canvas renders the selected component in isolation. App shows the running app in a same-origin iframe. Canvas is disabled, with a fallback to App, when the session reports `canvas: false` (the Next.js adapter) |
+| **Inspect**                       | Toggle click-to-inspect (requires an app connection)                                                                                                                                                              |
+| **Box model**                     | Chip that toggles the margin, border, and padding overlay                                                                                                                                                         |
+| **Skeleton**                      | Chip that shows the skeleton block in the Inspector Code section                                                                                                                                                  |
+| **Isolate**                       | App mode only. Isolates the selected element                                                                                                                                                                      |
+| **Back / Forward / Reload / URL** | App mode only. Navigate the iframe                                                                                                                                                                                |
 
-### Iframe Preview
-
-The running application embedded in a same-origin iframe. Features:
-
-- **Box model overlay** — Toggle to show margins/padding/borders
-- **Skeleton view** — Toggle to show structure-only wireframes
-- **Viewport selector** — Desktop / Mobile presets
-- **Zoom** — 50% / 100% / 200%
-- **Issue markers** — Red badges on elements with diagnostics
-
-### Preview Note
-
-> "The preview is the running app. Select a component to inspect the facts from the last static scan."
+The old static "Desktop" and "100%" labels were removed. There is no zoom control. The viewport control is in the Inspector States view.
 
 ---
 
 ## Motion Demos
 
-The Figma design includes motion demos demonstrating key interactions:
+The Figma design includes motion demos of key interactions. They predate the 0.6.0 layout, so control positions differ.
 
 ### Select Card
-
-Demonstrates clicking a card to select it and view its measurements.
 
 ![Select Card](/docs/assets/motion/select-card.gif)
 
 ### Inspect Gap
 
-Demonstrates clicking a gap to inspect spacing and see near-match diagnostics.
-
 ![Inspect Gap](/docs/assets/motion/inspect-gap.gif)
 
 ### Box Model Toggle
-
-Demonstrates toggling the Box Model overlay to see margins, borders, and padding.
 
 ![Box Model Toggle](/docs/assets/motion/box-model-toggle.gif)
 
 ### Skeleton Toggle
 
-Demonstrates toggling Skeleton view to see structure-only wireframes.
-
 ![Skeleton Toggle](/docs/assets/motion/skeleton-toggle.gif)
 
 ---
 
-## Detail Panel (Right)
+## Inspector (Right)
 
-### Header
+The Inspector header shows the selected component name, its kinds, and usage once. With nothing selected, or when the component is not rendered, each section shows a short empty state that says so. A segmented control switches sub-views inside a section.
 
-| Element             | Description                         |
-| ------------------- | ----------------------------------- |
-| **Component glyph** | `</>` icon in accent color          |
-| **Component name**  | Large heading                       |
-| **File location**   | `file:line:col` (monospace)         |
-| **Badge**           | Runtime tag (e.g., `div`, `button`) |
-| **Open source**     | Editor link (if configured)         |
-
-### Inspector Tabs
-
-Props, Styles, Issues (with its count) and Tests are always visible. States,
-Cascade and Impact live under a **More** menu at the end of the row. When one of
-them is active, the button shows its name (for example "Cascade") with the active
-style. The menu closes on selection, Escape, or an outside click, and supports
-arrow-key navigation.
-
-### Metadata Grid
-
-| Field       | Example                 |
-| ----------- | ----------------------- |
-| **Export**  | `default` / `named`     |
-| **Node ID** | `cmp:src/Card.tsx#Card` |
-
-### Geometry
-
-Measured elements from the runtime agent:
-
-| Element    | Tag   | Dimensions | Position |
-| ---------- | ----- | ---------- | -------- |
-| `div.card` | `div` | 480 × 260  | 172, 176 |
-
-> Shows "Not rendered on the current route" when component has no measured elements.
+| Section        | Sub-views and content                                                                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Properties** | Props (declared props from react-docgen, runtime values) and States (pseudo-states and the viewport control)                                        |
+| **Appearance** | Styles (computed styles with provenance and the box model), Cascade, Impact, and Tokens (design token foundations with the color/typography filter) |
+| **Code**       | Source location, export kind, Open in editor, and the skeleton block                                                                                |
+| **Quality**    | Per-component issues, with buttons that open the drawer on Diagnostics or Test results                                                              |
 
 ### Computed Style
 
@@ -212,50 +152,30 @@ Table of highlighted CSS properties with provenance:
 | `color`     | `#111129` | `css` · `inferred` · `globals.css:45` · `.card { color: var(--ink-950) }` |
 | `font-size` | `16px`    | `tailwind` · `exact` · `tailwind.config.js` · `text-base`                 |
 
-**Source badges:**
+**Source badges:** `inline` (amber), `css` (default), `module` (purple), `tailwind` (green), `unknown` (red).
 
-- `inline` (amber) — Inline `style` prop
-- `css` (default) — Global stylesheet
-- `module` (purple) — CSS Module
-- `tailwind` (green) — Tailwind utility
-- `unknown` (red) — Could not resolve
-
-**Confidence:**
-
-- `exact` (green) — Extracted from source
-- `inferred` (amber) — Best guess from cascade
+**Confidence:** `exact` (green, extracted from source) and `inferred` (amber, best guess from the cascade).
 
 ### Props
 
-Documented props from react-docgen:
-
 | Name      | Type                       | Required | Default     |
 | --------- | -------------------------- | -------- | ----------- |
-| `title`   | `string`                   | Yes      | —           |
+| `title`   | `string`                   | Yes      | none        |
 | `variant` | `'primary' \| 'secondary'` | No       | `'primary'` |
 
-### Relationships
+### Geometry
 
-| Section         | Description                                     |
-| --------------- | ----------------------------------------------- |
-| **Renders**     | Components this component renders (children)    |
-| **Rendered by** | Components that render this component (parents) |
+Measured elements come from the runtime agent. A component with no measured elements shows "Not rendered on the current route".
 
 ---
 
-## Issues Panel (Far Right)
+## Drawer (Bottom)
 
-### Summary
+The drawer opens from the header issue count or from the Quality section buttons. It has two tabs and no Console tab.
 
-Severity badges with counts:
+### Diagnostics
 
-- 🔴 `X errors`
-- 🟠 `Y warnings`
-- 🔵 `Z info`
-
-### Issue List
-
-Each issue shows:
+Severity counts (errors, warnings, info), the issue list, and the route sweep panel.
 
 ```
 ┌────────────────────────────────────────────────────────────┐
@@ -268,21 +188,15 @@ Each issue shows:
 └────────────────────────────────────────────────────────────┘
 ```
 
-**Fields:**
+**Fields:** rule code, severity (`error` / `warning` / `info`), message, file and range, confidence (`EXTRACTED` / `INFERRED`), an optional fix suggestion, and route chips. Measured findings list the routes they were seen on, for example `/` and `/pricing`, with `+N` when there are more.
 
-- **Code** — Rule identifier (e.g., `token/hardcoded-match`)
-- **Severity** — `error` / `warning` / `info`
-- **Message** — Human-readable description
-- **File + range** — Source location
-- **Confidence** — `EXTRACTED` / `INFERRED`
-- **Fix** — Optional text edit suggestion
-- **Route chips** — Measured findings list the routes they were seen on, for
-  example `/` and `/pricing`, with `+N` when there are more
+### Test results
+
+Per-component tests (Snoop diagnostics for the selected component) and the project's own Vitest/Jest tests filtered to that component, from `GET /__snoop/tests`.
 
 ### Route Sweep
 
-The top of the Issues tab holds the sweep panel. Measured rules only see what is
-rendered, so one page never covers the whole app. Snoop widens coverage two ways:
+The sweep panel sits at the top of the Diagnostics tab. Measured rules only see what is rendered, so one page never covers the whole app. Snoop widens coverage two ways:
 
 - **Passive.** Every route you visit in the preview is measured once the agent
   goes quiet (`sweep.settleMs`). Re-measuring a route, for example after a hot
@@ -323,11 +237,16 @@ baseline. `a11y/contrast` and `a11y/axe` stay selection-only.
 
 ## Responsive Breakpoints
 
-| Width        | Layout                                                  |
-| ------------ | ------------------------------------------------------- |
-| `> 1060px`   | 4-column grid                                           |
+| Width       | Layout                                                                |
+| ----------- | --------------------------------------------------------------------- |
+| `> 1200px`  | Explorer, Workspace, and Inspector side by side, drawer at the bottom |
+| `<= 1200px` | Panes stack in a single column and the page scrolls                   |
+| `<= 800px`  | The header wraps onto several lines                                   |
+
+------------ | ------------------------------------------------------- |
+| `> 1060px` | 4-column grid |
 | `820–1060px` | Tree left (full height), Preview + Detail stacked right |
-| `< 820px`    | Single column: Tree → Preview → Detail → Issues         |
+| `< 820px` | Single column: Tree → Preview → Detail → Issues |
 
 ---
 
