@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { scanSummary } from '../../src/client/status.js';
 import { PRIMARY_TABS, OVERFLOW_TABS } from '../../src/client/inspector-tabs.js';
 import {
   INSPECTOR_SECTIONS,
@@ -17,7 +18,7 @@ describe('workspace layout helpers', () => {
   it('finds the section for a tab', () => {
     expect(sectionForTab('props')).toBe('properties');
     expect(sectionForTab('cascade')).toBe('appearance');
-    expect(sectionForTab('tests')).toBe('quality');
+    expect(sectionForTab('issues')).toBe('quality');
   });
 
   it('lets an explicit drawer choice win', () => {
@@ -36,5 +37,14 @@ describe('workspace layout helpers', () => {
     expect(headerSummary(null, 0)).toBe('Waiting for the first scan');
     expect(headerSummary(12, 1)).toBe('12 components · 1 issue');
     expect(headerSummary(12, 0)).toBe('12 components · 0 issues');
+  });
+});
+
+describe('scan summary', () => {
+  it('folds scan status and cached files into one label', () => {
+    expect(scanSummary('ready', { files: 40, cachedFiles: 38 })).toBe(
+      'Up to date · 40 files · 38 cached',
+    );
+    expect(scanSummary('scanning', undefined)).toBe('Scanning');
   });
 });

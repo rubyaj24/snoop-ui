@@ -1,9 +1,8 @@
 import type { RefObject } from 'preact';
 import type { Dispatch, StateUpdater } from 'preact/hooks';
 import type { ComponentNode } from '@snoopui/core/schema/manifest.js';
-import type { Diagnostic } from '@snoopui/core/schema/diagnostics.js';
 import type { SessionInfo } from './api.js';
-import { diagnosticTitle, formatLocation, type SkeletonRow } from './insights.js';
+import type { SkeletonRow } from './insights.js';
 import { Icons } from './icons.js';
 import type { SweepProgress, ViewMode } from './types.js';
 
@@ -37,8 +36,6 @@ export interface WorkspaceProps {
   agentConnected: boolean;
   sweepProgress: SweepProgress;
   canvasNotice: string | null;
-  primaryIssue: Diagnostic | undefined;
-  selectedIssues: number;
   skeleton: SkeletonRow[];
   selectionSrcs: string[];
 }
@@ -73,8 +70,6 @@ export function Workspace({
   agentConnected,
   sweepProgress,
   canvasNotice,
-  primaryIssue,
-  selectedIssues,
   skeleton,
   selectionSrcs,
 }: WorkspaceProps) {
@@ -261,23 +256,6 @@ export function Workspace({
           <div class="canvas-empty">Loading preview…</div>
         )}
       </div>
-
-      {primaryIssue && (
-        <div class="issue-banner" role="status">
-          <span class="issue-title">
-            {selectedIssues > 1 ? `01 ` : ''}
-            {diagnosticTitle(primaryIssue)}
-          </span>
-          <span class="issue-detail">
-            {primaryIssue.message} ·{' '}
-            {formatLocation({
-              file: primaryIssue.file,
-              line: primaryIssue.range.start.line,
-            })}
-            {selectedIssues > 1 ? ` · +${selectedIssues - 1} more` : ''}
-          </span>
-        </div>
-      )}
 
       {showSkeleton && (
         <div class="skeleton-panel">

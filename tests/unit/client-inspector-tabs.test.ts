@@ -12,7 +12,7 @@ describe('inspector tabs', () => {
 
   it('shows the active overflow section on the More button', () => {
     expect(moreLabel('props')).toBe('More');
-    expect(moreLabel('tests')).toBe('More');
+    expect(moreLabel('issues')).toBe('More');
     expect(moreLabel('cascade')).toBe('Cascade');
   });
 

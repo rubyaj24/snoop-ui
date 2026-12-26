@@ -197,12 +197,74 @@ ul {
   white-space: nowrap;
 }
 
-.workspace-summary {
-  font-size: 14px;
+.topbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topbar-link {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.topbar-link:hover,
+.topbar-link.is-active {
+  color: var(--text-primary);
+  background: var(--action-tint);
+}
+
+.topbar-status {
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.issue-count {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
   line-height: 20px;
   font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
+}
+
+.issue-count:hover,
+.issue-count.is-active {
+  background: var(--action-tint);
+  color: var(--text-accent);
+}
+
+/* Bottom drawer ---------------------------------------------------------- */
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  max-height: 40dvh;
+  border-top: 1px solid var(--border);
+  background: var(--surface-card);
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px;
+  flex: none;
+}
+
+.drawer-body {
+  overflow-y: auto;
+  min-height: 0;
 }
 
 /* Buttons (40px) --------------------------------------------------------- */
@@ -1177,29 +1239,7 @@ button.chip:disabled {
   color: var(--text-accent);
 }
 
-/* Status bar (32px) ------------------------------------------------------ */
-
-.status-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  height: 32px;
-  padding: 0 24px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-card);
-  font-size: 11px;
-  line-height: 18px;
-  color: var(--text-secondary);
-  flex: none;
-}
-
-.status-left,
-.status-right {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
+/* Connection indicator (header) ------------------------------------------ */
 
 .connection-indicator {
   display: flex;

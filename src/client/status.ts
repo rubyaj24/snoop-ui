@@ -24,3 +24,12 @@ export function connectionLabel(connection: ConnectionState): string {
       return 'Live updates offline; retrying';
   }
 }
+
+/** Scan status with the cached file count, folded into the header. */
+export function scanSummary(
+  status: ScanStatus,
+  stats: { files: number; cachedFiles: number } | undefined,
+): string {
+  const label = statusLabel(status);
+  return stats ? `${label} · ${stats.files} files · ${stats.cachedFiles} cached` : label;
+}
