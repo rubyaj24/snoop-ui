@@ -22,13 +22,6 @@
       "@snoopui/core/*": ["./packages/core/src/*"]
     }
   },
-  "include": [
-    "src",
-    "tests",
-    "vitest.config.ts",
-    "tsup.config.ts",
-    "vite.client.config.ts",
-    "vite.runtime.config.ts"
-  ],
-  "exclude": ["dist", "node_modules", "tests/fixtures"]
+  "include": ["src/client", "tests/unit/client-*.test.ts", "vitest.config.ts", "vite.client.config.ts"],
+  "exclude": ["dist", "node_modules"]
 }
