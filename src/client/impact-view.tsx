@@ -1,4 +1,3 @@
-import { h } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import type { Manifest } from '@snoopui/core/schema/manifest.js';
 import type { StyleIndex } from '@snoopui/core/schema/styles.js';
@@ -24,13 +23,6 @@ interface TokenNode {
   isUnused: boolean;
 }
 
-interface RuleNode {
-  id: string;
-  selector: string;
-  tokenCount: number;
-  componentCount: number;
-}
-
 interface ComponentNode {
   id: string;
   name: string;
@@ -40,7 +32,9 @@ interface ComponentNode {
 }
 
 export function ImpactView({ manifest, styleIndex }: ImpactViewProps) {
-  const [activeTab, setActiveTab] = useState<'tokens' | 'components' | 'circular' | 'unused'>('tokens');
+  const [activeTab, setActiveTab] = useState<'tokens' | 'components' | 'circular' | 'unused'>(
+    'tokens',
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
 
@@ -113,11 +107,10 @@ export function ImpactView({ manifest, styleIndex }: ImpactViewProps) {
     }
 
     // Detect circular tokens
-    const circularTokens: string[][] = [];
     const graph = new Map<string, string[]>();
     for (const [token, value] of Object.entries(manifest.tokens)) {
       const refs = value.matchAll(/var\((--[\w-]+)\)/g);
-      const deps = [...refs].map((m) => m[1]).filter(Boolean);
+      const deps = [...refs].map((m) => m[1]).filter((dep): dep is string => Boolean(dep));
       graph.set(token, deps);
     }
 
@@ -139,7 +132,7 @@ export function ImpactView({ manifest, styleIndex }: ImpactViewProps) {
           cycle.push(neighbor);
           let minIdx = 0;
           for (let i = 1; i < cycle.length; i++) {
-            if (cycle[i] < cycle[minIdx]) minIdx = i;
+            if ((cycle[i] as string) < (cycle[minIdx] as string)) minIdx = i;
           }
           const minValue = cycle[minIdx]!;
           const normalized = [...cycle.slice(minIdx), ...cycle.slice(0, minIdx), minValue];
@@ -165,15 +158,23 @@ export function ImpactView({ manifest, styleIndex }: ImpactViewProps) {
 
     return {
       tokenToRules: Object.fromEntries(Object.entries(tokenToRules).map(([k, v]) => [k, [...v]])),
-      ruleToComponents: Object.fromEntries(Object.entries(ruleToComponents).map(([k, v]) => [k, [...v]])),
-      componentToTokens: Object.fromEntries(Object.entries(componentToTokens).map(([k, v]) => [k, [...v]])),
+      ruleToComponents: Object.fromEntries(
+        Object.entries(ruleToComponents).map(([k, v]) => [k, [...v]]),
+      ),
+      componentToTokens: Object.fromEntries(
+        Object.entries(componentToTokens).map(([k, v]) => [k, [...v]]),
+      ),
       circularTokens: cycles,
       unusedTokens,
     };
   }, [manifest, styleIndex]);
 
   if (!manifest || !styleIndex) {
-    return <section class="impact-view"><p class="muted-note">No manifest or style index available.</p></section>;
+    return (
+      <section class="impact-view">
+        <p class="muted-note">No manifest or style index available.</p>
+      </section>
+    );
   }
 
   const tokenNodes: TokenNode[] = useMemo(() => {
@@ -196,47 +197,36 @@ export function ImpactView({ manifest, styleIndex }: ImpactViewProps) {
 
   const componentNodes: ComponentNode[] = useMemo(() => {
     if (!impactGraph) return [];
-    return Object.entries(impactGraph.componentToTokens).map(([compId, tokens]) => {
-      const component = manifest.nodes.find((n) => n.id === compId);
-      if (!component) return null;
-      const ruleIds = new Set<string>();
-      for (const token of tokens) {
-        const rules = impactGraph.tokenToRules[token] ?? [];
-        for (const ruleId of rules) ruleIds.add(ruleId);
-      }
-      return {
-        id: compId,
-        name: component.name,
-        file: component.file,
-        tokenCount: tokens.length,
-        ruleCount: ruleIds.size,
-      };
-    }).filter(Boolean) as ComponentNode[];
+    return Object.entries(impactGraph.componentToTokens)
+      .map(([compId, tokens]) => {
+        const component = manifest.nodes.find((n) => n.id === compId);
+        if (!component) return null;
+        const ruleIds = new Set<string>();
+        for (const token of tokens) {
+          const rules = impactGraph.tokenToRules[token] ?? [];
+          for (const ruleId of rules) ruleIds.add(ruleId);
+        }
+        return {
+          id: compId,
+          name: component.name,
+          file: component.file,
+          tokenCount: tokens.length,
+          ruleCount: ruleIds.size,
+        };
+      })
+      .filter(Boolean) as ComponentNode[];
   }, [impactGraph, manifest]);
-
-  const ruleNodes: RuleNode[] = useMemo(() => {
-    if (!impactGraph) return [];
-    return Object.entries(impactGraph.ruleToComponents).map(([ruleId, components]) => {
-      const rule = styleIndex.rules.find((r) => r.id === ruleId);
-      const tokenIds = new Set<string>();
-      for (const [token, rules] of Object.entries(impactGraph.tokenToRules)) {
-        if (rules.includes(ruleId)) tokenIds.add(token);
-      }
-      return {
-        id: ruleId,
-        selector: rule?.selector ?? ruleId,
-        tokenCount: tokenIds.size,
-        componentCount: components.length,
-      };
-    });
-  }, [impactGraph, styleIndex]);
 
   const filteredTokens = tokenNodes
     .filter((t) => t.token.toLowerCase().includes(searchQuery.toLowerCase()))
     .sort((a, b) => b.componentCount - a.componentCount);
 
   const filteredComponents = componentNodes
-    .filter((c) => c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.file.toLowerCase().includes(searchQuery.toLowerCase()))
+    .filter(
+      (c) =>
+        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.file.toLowerCase().includes(searchQuery.toLowerCase()),
+    )
     .sort((a, b) => b.tokenCount - a.tokenCount);
 
   return (
@@ -254,7 +244,7 @@ export function ImpactView({ manifest, styleIndex }: ImpactViewProps) {
           class="impact-search"
           placeholder="Filter tokens, components..."
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
         />
         <div class="impact-tabs" role="tablist">
           <button
@@ -305,50 +295,61 @@ export function ImpactView({ manifest, styleIndex }: ImpactViewProps) {
                     key={tokenNode.token}
                     class={`impact-token-row ${tokenNode.isCircular ? 'is-circular' : ''} ${tokenNode.isUnused ? 'is-unused' : ''}`}
                     open={selectedToken === tokenNode.token}
-                    onToggle={() => setSelectedToken(selectedToken === tokenNode.token ? null : tokenNode.token)}
+                    onToggle={() =>
+                      setSelectedToken(selectedToken === tokenNode.token ? null : tokenNode.token)
+                    }
                   >
                     <summary class="impact-token-summary">
                       <span class="impact-token-name">
                         <code>{tokenNode.token}</code>
-                        {tokenNode.isCircular && <span class="impact-badge circular">circular</span>}
+                        {tokenNode.isCircular && (
+                          <span class="impact-badge circular">circular</span>
+                        )}
                         {tokenNode.isUnused && <span class="impact-badge unused">unused</span>}
                       </span>
                       <span class="impact-token-stats">
-                        <span>{tokenNode.ruleCount} rule{tokenNode.ruleCount !== 1 ? 's' : ''}</span>
-                        <span>{tokenNode.componentCount} component{tokenNode.componentCount !== 1 ? 's' : ''}</span>
+                        <span>
+                          {tokenNode.ruleCount} rule{tokenNode.ruleCount !== 1 ? 's' : ''}
+                        </span>
+                        <span>
+                          {tokenNode.componentCount} component
+                          {tokenNode.componentCount !== 1 ? 's' : ''}
+                        </span>
                       </span>
                       <span class="chevron">▼</span>
                     </summary>
                     <div class="impact-token-detail">
                       <div class="impact-token-rules">
                         <h4>Rules using this token</h4>
-                        {impactGraph && impactGraph.tokenToRules[tokenNode.token]?.map((ruleId) => {
-                          const rule = styleIndex.rules.find((r) => r.id === ruleId);
-                          const components = impactGraph.ruleToComponents[ruleId] ?? [];
-                          return (
-                            <div key={ruleId} class="impact-rule-item">
-                              <code class="impact-rule-selector">{rule?.selector ?? ruleId}</code>
-                              <span class="impact-rule-components">
-                                {components.length} component{components.length !== 1 ? 's' : ''}
-                                {components.length > 0 && (
-                                  <details>
-                                    <summary>show</summary>
-                                    <ul class="impact-component-list">
-                                      {components.map((compId) => {
-                                        const comp = manifest.nodes.find((n) => n.id === compId);
-                                        return comp ? (
-                                          <li key={compId}>
-                                            <code>{comp.name}</code> <span class="muted">({comp.file})</span>
-                                          </li>
-                                        ) : null;
-                                      })}
-                                    </ul>
-                                  </details>
-                                )}
-                              </span>
-                            </div>
-                          );
-                        })}
+                        {impactGraph &&
+                          impactGraph.tokenToRules[tokenNode.token]?.map((ruleId) => {
+                            const rule = styleIndex.rules.find((r) => r.id === ruleId);
+                            const components = impactGraph.ruleToComponents[ruleId] ?? [];
+                            return (
+                              <div key={ruleId} class="impact-rule-item">
+                                <code class="impact-rule-selector">{rule?.selector ?? ruleId}</code>
+                                <span class="impact-rule-components">
+                                  {components.length} component{components.length !== 1 ? 's' : ''}
+                                  {components.length > 0 && (
+                                    <details>
+                                      <summary>show</summary>
+                                      <ul class="impact-component-list">
+                                        {components.map((compId) => {
+                                          const comp = manifest.nodes.find((n) => n.id === compId);
+                                          return comp ? (
+                                            <li key={compId}>
+                                              <code>{comp.name}</code>{' '}
+                                              <span class="muted">({comp.file})</span>
+                                            </li>
+                                          ) : null;
+                                        })}
+                                      </ul>
+                                    </details>
+                                  )}
+                                </span>
+                              </div>
+                            );
+                          })}
                       </div>
                     </div>
                   </details>
@@ -373,20 +374,26 @@ export function ImpactView({ manifest, styleIndex }: ImpactViewProps) {
                       </span>
                       <span class="impact-component-file">{comp.file}</span>
                       <span class="impact-component-stats">
-                        <span>{comp.tokenCount} token{comp.tokenCount !== 1 ? 's' : ''}</span>
-                        <span>{comp.ruleCount} rule{comp.ruleCount !== 1 ? 's' : ''}</span>
+                        <span>
+                          {comp.tokenCount} token{comp.tokenCount !== 1 ? 's' : ''}
+                        </span>
+                        <span>
+                          {comp.ruleCount} rule{comp.ruleCount !== 1 ? 's' : ''}
+                        </span>
                       </span>
                       <span class="chevron">▼</span>
                     </summary>
                     <div class="impact-component-detail">
-                      {impactGraph && impactGraph.componentToTokens[comp.id]?.map((token) => (
-                        <div key={token} class="impact-token-in-component">
-                          <code>{token}</code>
-                          <span class="impact-token-rules-count">
-                            {impactGraph.tokenToRules[token]?.length ?? 0} rule{impactGraph.tokenToRules[token]?.length !== 1 ? 's' : ''}
-                          </span>
-                        </div>
-                      ))}
+                      {impactGraph &&
+                        impactGraph.componentToTokens[comp.id]?.map((token) => (
+                          <div key={token} class="impact-token-in-component">
+                            <code>{token}</code>
+                            <span class="impact-token-rules-count">
+                              {impactGraph.tokenToRules[token]?.length ?? 0} rule
+                              {impactGraph.tokenToRules[token]?.length !== 1 ? 's' : ''}
+                            </span>
+                          </div>
+                        ))}
                     </div>
                   </details>
                 ))}
@@ -406,7 +413,10 @@ export function ImpactView({ manifest, styleIndex }: ImpactViewProps) {
                   <div key={idx} class="impact-circular-item">
                     <div class="impact-circular-path">
                       {cycle.map((token, i) => (
-                        <span key={i} class={`impact-circular-token ${i === cycle.length - 1 ? 'repeat' : ''}`}>
+                        <span
+                          key={i}
+                          class={`impact-circular-token ${i === cycle.length - 1 ? 'repeat' : ''}`}
+                        >
                           <code>{token}</code>
                           {i < cycle.length - 1 && <span class="arrow">→</span>}
                         </span>

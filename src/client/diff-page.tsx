@@ -1,14 +1,35 @@
-import { h } from 'preact';
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Manifest } from '@snoopui/core/schema/manifest.js';
 
 interface DiffResult {
-  tokens: { added: Array<{ token: string; to: string }>; removed: Array<{ token: string; from: string }>; changed: Array<{ token: string; from: string; to: string }> };
-  components: { added: Array<{ id: string; name: string; file: string }>; removed: Array<{ id: string; name: string; file: string }>; renamed: Array<{ id: string; name: string; file: string; from: { name: string; file: string }; to: { name: string; file: string } }> };
-  edges: { added: Array<{ from: string; to: string; relation: string }>; removed: Array<{ from: string; to: string; relation: string }> };
+  tokens: {
+    added: Array<{ token: string; to: string }>;
+    removed: Array<{ token: string; from: string }>;
+    changed: Array<{ token: string; from: string; to: string }>;
+  };
+  components: {
+    added: Array<{ id: string; name: string; file: string }>;
+    removed: Array<{ id: string; name: string; file: string }>;
+    renamed: Array<{
+      id: string;
+      name: string;
+      file: string;
+      from: { name: string; file: string };
+      to: { name: string; file: string };
+    }>;
+  };
+  edges: {
+    added: Array<{ from: string; to: string; relation: string }>;
+    removed: Array<{ from: string; to: string; relation: string }>;
+  };
   deadComponents: { added: string[]; removed: string[] };
   unusedExports: { added: string[]; removed: string[] };
-  usageMap: { added: Record<string, string[]>; removed: Record<string, string[]>; changed: Record<string, { from: string[]; to: string[] }> };
+  usageMap: {
+    added: Record<string, string[]>;
+    removed: Record<string, string[]>;
+    changed: Record<string, { from: string[]; to: string[] }>;
+  };
 }
 
 function formatDiffMarkdown(diff: DiffResult): string {
@@ -118,7 +139,13 @@ function diffManifests(from: Manifest, to: Manifest): DiffResult {
 
   const componentAdded: Array<{ id: string; name: string; file: string }> = [];
   const componentRemoved: Array<{ id: string; name: string; file: string }> = [];
-  const componentRenamed: Array<{ id: string; name: string; file: string; from: { name: string; file: string }; to: { name: string; file: string } }> = [];
+  const componentRenamed: Array<{
+    id: string;
+    name: string;
+    file: string;
+    from: { name: string; file: string };
+    to: { name: string; file: string };
+  }> = [];
 
   for (const [id, node] of toComponents) {
     if (!fromComponents.has(id)) {
@@ -221,7 +248,17 @@ interface DiffPageProps {
 type DiffViewMode = 'visual' | 'markdown';
 type DiffCategory = 'all' | 'tokens' | 'components' | 'edges' | 'dead' | 'unused' | 'usage';
 
-function DiffCategoryButton({ active, onClick, children, count }: { active: boolean; onClick: () => void; children: React.ReactNode; count: number }) {
+function DiffCategoryButton({
+  active,
+  onClick,
+  children,
+  count,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ComponentChildren;
+  count: number;
+}) {
   return (
     <button
       type="button"
@@ -234,14 +271,25 @@ function DiffCategoryButton({ active, onClick, children, count }: { active: bool
   );
 }
 
-function DiffSection({ title, items, renderItem, emptyMessage }: { title: string; items: any[]; renderItem: (item: any) => React.ReactNode; emptyMessage: string }) {
+function DiffSection<T>({
+  title,
+  items,
+  renderItem,
+}: {
+  title: string;
+  items: T[];
+  renderItem: (item: T) => ComponentChildren;
+  emptyMessage: string;
+}) {
   if (items.length === 0) return null;
   return (
     <section class="diff-section">
       <h3>{title}</h3>
       <ul class="diff-list">
         {items.map((item, idx) => (
-          <li key={idx} class="diff-item">{renderItem(item)}</li>
+          <li key={idx} class="diff-item">
+            {renderItem(item)}
+          </li>
         ))}
       </ul>
     </section>
@@ -254,8 +302,8 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
   const [viewMode, setViewMode] = useState<DiffViewMode>('visual');
   const [activeCategory, setActiveCategory] = useState<DiffCategory>('all');
 
-  const handleFromFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFromFile = (e: Event) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -287,7 +335,9 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
       <>
         <section class="diff-page">
           <header class="diff-header">
-            <button type="button" class="btn btn-ghost" onClick={onBack}>← Back</button>
+            <button type="button" class="btn btn-ghost" onClick={onBack}>
+              ← Back
+            </button>
             <h1>Snapshot Diff</h1>
           </header>
           <p class="muted-note">No current manifest available.</p>
@@ -296,14 +346,22 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
     );
   }
 
-  const categoryCounts = diff ? {
-    tokens: diff.tokens.added.length + diff.tokens.removed.length + diff.tokens.changed.length,
-    components: diff.components.added.length + diff.components.removed.length + diff.components.renamed.length,
-    edges: diff.edges.added.length + diff.edges.removed.length,
-    dead: diff.deadComponents.added.length + diff.deadComponents.removed.length,
-    unused: diff.unusedExports.added.length + diff.unusedExports.removed.length,
-    usage: Object.keys(diff.usageMap.added).length + Object.keys(diff.usageMap.removed).length + Object.keys(diff.usageMap.changed).length,
-  } : { tokens: 0, components: 0, edges: 0, dead: 0, unused: 0, usage: 0 };
+  const categoryCounts = diff
+    ? {
+        tokens: diff.tokens.added.length + diff.tokens.removed.length + diff.tokens.changed.length,
+        components:
+          diff.components.added.length +
+          diff.components.removed.length +
+          diff.components.renamed.length,
+        edges: diff.edges.added.length + diff.edges.removed.length,
+        dead: diff.deadComponents.added.length + diff.deadComponents.removed.length,
+        unused: diff.unusedExports.added.length + diff.unusedExports.removed.length,
+        usage:
+          Object.keys(diff.usageMap.added).length +
+          Object.keys(diff.usageMap.removed).length +
+          Object.keys(diff.usageMap.changed).length,
+      }
+    : { tokens: 0, components: 0, edges: 0, dead: 0, unused: 0, usage: 0 };
 
   const totalChanges = Object.values(categoryCounts).reduce((a, b) => a + b, 0);
 
@@ -311,7 +369,9 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
     <>
       <section class="diff-page">
         <header class="diff-header">
-          <button type="button" class="btn btn-ghost" onClick={handleBack}>← Back to Inspector</button>
+          <button type="button" class="btn btn-ghost" onClick={handleBack}>
+            ← Back to Inspector
+          </button>
           <h1>Snapshot Diff</h1>
         </header>
 
@@ -319,13 +379,11 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
           <div class="diff-setup">
             <div class="diff-setup-section">
               <h3>Compare with Baseline</h3>
-              <p class="muted-note">Load a baseline manifest (from <code>snoop scan --out</code>) to compare against the current scan.</p>
-              <input
-                type="file"
-                accept=".json"
-                onChange={handleFromFile}
-                class="diff-file-input"
-              />
+              <p class="muted-note">
+                Load a baseline manifest (from <code>snoop scan --out</code>) to compare against the
+                current scan.
+              </p>
+              <input type="file" accept=".json" onChange={handleFromFile} class="diff-file-input" />
               {fromManifest && (
                 <button type="button" class="btn" onClick={handleDiff}>
                   Run Diff
@@ -363,13 +421,48 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
                 </button>
               </div>
               <div class="diff-category-filter" role="tablist">
-                <DiffCategoryButton active={activeCategory === 'all'} onClick={() => setActiveCategory('all')} children="All" count={totalChanges} />
-                <DiffCategoryButton active={activeCategory === 'tokens'} onClick={() => setActiveCategory('tokens')} children="Tokens" count={categoryCounts.tokens} />
-                <DiffCategoryButton active={activeCategory === 'components'} onClick={() => setActiveCategory('components')} children="Components" count={categoryCounts.components} />
-                <DiffCategoryButton active={activeCategory === 'edges'} onClick={() => setActiveCategory('edges')} children="Edges" count={categoryCounts.edges} />
-                <DiffCategoryButton active={activeCategory === 'dead'} onClick={() => setActiveCategory('dead')} children="Dead" count={categoryCounts.dead} />
-                <DiffCategoryButton active={activeCategory === 'unused'} onClick={() => setActiveCategory('unused')} children="Unused" count={categoryCounts.unused} />
-                <DiffCategoryButton active={activeCategory === 'usage'} onClick={() => setActiveCategory('usage')} children="Usage" count={categoryCounts.usage} />
+                <DiffCategoryButton
+                  active={activeCategory === 'all'}
+                  onClick={() => setActiveCategory('all')}
+                  children="All"
+                  count={totalChanges}
+                />
+                <DiffCategoryButton
+                  active={activeCategory === 'tokens'}
+                  onClick={() => setActiveCategory('tokens')}
+                  children="Tokens"
+                  count={categoryCounts.tokens}
+                />
+                <DiffCategoryButton
+                  active={activeCategory === 'components'}
+                  onClick={() => setActiveCategory('components')}
+                  children="Components"
+                  count={categoryCounts.components}
+                />
+                <DiffCategoryButton
+                  active={activeCategory === 'edges'}
+                  onClick={() => setActiveCategory('edges')}
+                  children="Edges"
+                  count={categoryCounts.edges}
+                />
+                <DiffCategoryButton
+                  active={activeCategory === 'dead'}
+                  onClick={() => setActiveCategory('dead')}
+                  children="Dead"
+                  count={categoryCounts.dead}
+                />
+                <DiffCategoryButton
+                  active={activeCategory === 'unused'}
+                  onClick={() => setActiveCategory('unused')}
+                  children="Unused"
+                  count={categoryCounts.unused}
+                />
+                <DiffCategoryButton
+                  active={activeCategory === 'usage'}
+                  onClick={() => setActiveCategory('usage')}
+                  children="Usage"
+                  count={categoryCounts.usage}
+                />
               </div>
               <button type="button" class="btn" onClick={() => setDiff(null)}>
                 New Comparison
@@ -392,19 +485,32 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
                         <DiffSection
                           title="Tokens Added"
                           items={diff.tokens.added}
-                          renderItem={(t) => <span class="diff-token diff-added"><code>{t.token}</code> = <code>{t.to}</code></span>}
+                          renderItem={(t) => (
+                            <span class="diff-token diff-added">
+                              <code>{t.token}</code> = <code>{t.to}</code>
+                            </span>
+                          )}
                           emptyMessage="No tokens added"
                         />
                         <DiffSection
                           title="Tokens Removed"
                           items={diff.tokens.removed}
-                          renderItem={(t) => <span class="diff-token diff-removed"><code>{t.token}</code> = <code>{t.from}</code></span>}
+                          renderItem={(t) => (
+                            <span class="diff-token diff-removed">
+                              <code>{t.token}</code> = <code>{t.from}</code>
+                            </span>
+                          )}
                           emptyMessage="No tokens removed"
                         />
                         <DiffSection
                           title="Tokens Changed"
                           items={diff.tokens.changed}
-                          renderItem={(t) => <span class="diff-token diff-changed"><code>{t.token}</code>: <code class="diff-from">{t.from}</code> → <code class="diff-to">{t.to}</code></span>}
+                          renderItem={(t) => (
+                            <span class="diff-token diff-changed">
+                              <code>{t.token}</code>: <code class="diff-from">{t.from}</code> →{' '}
+                              <code class="diff-to">{t.to}</code>
+                            </span>
+                          )}
                           emptyMessage="No tokens changed"
                         />
                       </>
@@ -415,19 +521,32 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
                         <DiffSection
                           title="Components Added"
                           items={diff.components.added}
-                          renderItem={(c) => <span class="diff-component diff-added"><code>{c.name}</code> <span class="muted">({c.file})</span></span>}
+                          renderItem={(c) => (
+                            <span class="diff-component diff-added">
+                              <code>{c.name}</code> <span class="muted">({c.file})</span>
+                            </span>
+                          )}
                           emptyMessage="No components added"
                         />
                         <DiffSection
                           title="Components Removed"
                           items={diff.components.removed}
-                          renderItem={(c) => <span class="diff-component diff-removed"><code>{c.name}</code> <span class="muted">({c.file})</span></span>}
+                          renderItem={(c) => (
+                            <span class="diff-component diff-removed">
+                              <code>{c.name}</code> <span class="muted">({c.file})</span>
+                            </span>
+                          )}
                           emptyMessage="No components removed"
                         />
                         <DiffSection
                           title="Components Renamed"
                           items={diff.components.renamed}
-                          renderItem={(c) => <span class="diff-component diff-changed"><code>{c.from?.name}</code> → <code>{c.to?.name}</code> <span class="muted">({c.file})</span></span>}
+                          renderItem={(c) => (
+                            <span class="diff-component diff-changed">
+                              <code>{c.from?.name}</code> → <code>{c.to?.name}</code>{' '}
+                              <span class="muted">({c.file})</span>
+                            </span>
+                          )}
                           emptyMessage="No components renamed"
                         />
                       </>
@@ -438,13 +557,23 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
                         <DiffSection
                           title="Edges Added"
                           items={diff.edges.added}
-                          renderItem={(e) => <span class="diff-edge diff-added"><code>{e.from}</code> → <code>{e.to}</code> <span class="muted">({e.relation})</span></span>}
+                          renderItem={(e) => (
+                            <span class="diff-edge diff-added">
+                              <code>{e.from}</code> → <code>{e.to}</code>{' '}
+                              <span class="muted">({e.relation})</span>
+                            </span>
+                          )}
                           emptyMessage="No edges added"
                         />
                         <DiffSection
                           title="Edges Removed"
                           items={diff.edges.removed}
-                          renderItem={(e) => <span class="diff-edge diff-removed"><code>{e.from}</code> → <code>{e.to}</code> <span class="muted">({e.relation})</span></span>}
+                          renderItem={(e) => (
+                            <span class="diff-edge diff-removed">
+                              <code>{e.from}</code> → <code>{e.to}</code>{' '}
+                              <span class="muted">({e.relation})</span>
+                            </span>
+                          )}
                           emptyMessage="No edges removed"
                         />
                       </>
@@ -455,13 +584,21 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
                         <DiffSection
                           title="Dead Components Added"
                           items={diff.deadComponents.added}
-                          renderItem={(id) => <span class="diff-id diff-added"><code>{id}</code></span>}
+                          renderItem={(id) => (
+                            <span class="diff-id diff-added">
+                              <code>{id}</code>
+                            </span>
+                          )}
                           emptyMessage="No dead components added"
                         />
                         <DiffSection
                           title="Dead Components Removed"
                           items={diff.deadComponents.removed}
-                          renderItem={(id) => <span class="diff-id diff-removed"><code>{id}</code></span>}
+                          renderItem={(id) => (
+                            <span class="diff-id diff-removed">
+                              <code>{id}</code>
+                            </span>
+                          )}
                           emptyMessage="No dead components removed"
                         />
                       </>
@@ -472,13 +609,21 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
                         <DiffSection
                           title="Unused Exports Added"
                           items={diff.unusedExports.added}
-                          renderItem={(id) => <span class="diff-id diff-added"><code>{id}</code></span>}
+                          renderItem={(id) => (
+                            <span class="diff-id diff-added">
+                              <code>{id}</code>
+                            </span>
+                          )}
                           emptyMessage="No unused exports added"
                         />
                         <DiffSection
                           title="Unused Exports Removed"
                           items={diff.unusedExports.removed}
-                          renderItem={(id) => <span class="diff-id diff-removed"><code>{id}</code></span>}
+                          renderItem={(id) => (
+                            <span class="diff-id diff-removed">
+                              <code>{id}</code>
+                            </span>
+                          )}
                           emptyMessage="No unused exports removed"
                         />
                       </>
@@ -489,19 +634,33 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
                         <DiffSection
                           title="Usage Map Added"
                           items={Object.entries(diff.usageMap.added)}
-                          renderItem={([target, renderers]) => <span class="diff-usage diff-added"><code>{target}</code> ← {renderers.map(r => <code key={r}>{r}</code>).join(', ')}</span>}
+                          renderItem={([target, renderers]) => (
+                            <span class="diff-usage diff-added">
+                              <code>{target}</code> ←{' '}
+                              {renderers.map((r: string) => <code key={r}>{r}</code>).join(', ')}
+                            </span>
+                          )}
                           emptyMessage="No usage added"
                         />
                         <DiffSection
                           title="Usage Map Removed"
                           items={Object.entries(diff.usageMap.removed)}
-                          renderItem={([target, renderers]) => <span class="diff-usage diff-removed"><code>{target}</code> ← {renderers.map(r => <code key={r}>{r}</code>).join(', ')}</span>}
+                          renderItem={([target, renderers]) => (
+                            <span class="diff-usage diff-removed">
+                              <code>{target}</code> ←{' '}
+                              {renderers.map((r: string) => <code key={r}>{r}</code>).join(', ')}
+                            </span>
+                          )}
                           emptyMessage="No usage removed"
                         />
                         <DiffSection
                           title="Usage Map Changed"
                           items={Object.entries(diff.usageMap.changed)}
-                          renderItem={(e: [string, { from: string[]; to: string[] }]) => <span class="diff-usage diff-changed"><code>{e[0]}</code>: {e[1].from.join(', ')} → {e[1].to.join(', ')}</span>}
+                          renderItem={(e: [string, { from: string[]; to: string[] }]) => (
+                            <span class="diff-usage diff-changed">
+                              <code>{e[0]}</code>: {e[1].from.join(', ')} → {e[1].to.join(', ')}
+                            </span>
+                          )}
                           emptyMessage="No usage changed"
                         />
                       </>
