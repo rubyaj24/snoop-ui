@@ -1,14 +1,12 @@
-export type InspectorTab =
-  'props' | 'styles' | 'issues' | 'tests' | 'states' | 'cascade' | 'impact';
+export type InspectorTab = 'props' | 'styles' | 'issues' | 'states' | 'cascade' | 'impact';
 
-export const PRIMARY_TABS = ['props', 'styles', 'issues', 'tests'] as const;
+export const PRIMARY_TABS = ['props', 'styles', 'issues'] as const;
 export const OVERFLOW_TABS = ['states', 'cascade', 'impact'] as const;
 
 const LABELS: Record<InspectorTab, string> = {
   props: 'Props',
   styles: 'Styles',
   issues: 'Issues',
-  tests: 'Tests',
   states: 'States',
   cascade: 'Cascade',
   impact: 'Impact',

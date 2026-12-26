@@ -1,4 +1,7 @@
-import type { ScanSnapshot, SessionInfo } from './api.js';
+import type { ScanSnapshot, ScanStatus, SessionInfo } from './api.js';
+import { connectionLabel, scanSummary } from './status.js';
+import type { ConnectionState } from './types.js';
+import { headerSummary } from './workspace-layout.js';
 
 export interface HeaderProps {
   host: string;
@@ -8,6 +11,12 @@ export interface HeaderProps {
   issueTotal: number;
   usagePage: boolean;
   diffPage: boolean;
+  connection: ConnectionState;
+  agentConnected: boolean;
+  status: ScanStatus;
+  stats: { files: number; cachedFiles: number } | undefined;
+  drawerOpen: boolean;
+  openDiagnostics(): void;
   goTo(target: string): void;
 }
 
@@ -19,8 +28,20 @@ export function Header({
   issueTotal,
   usagePage,
   diffPage,
+  connection,
+  agentConnected,
+  status,
+  stats,
+  drawerOpen,
+  openDiagnostics,
   goTo,
 }: HeaderProps) {
+  const base = basePath.replace(/\/+$/, '');
+  const nav = [
+    { label: 'Workbench', href: basePath, current: !usagePage && !diffPage },
+    { label: 'Usage map', href: `${base}/usage`, current: usagePage },
+    { label: 'Diff', href: `${base}/diff`, current: diffPage },
+  ];
   return (
     <header class="topbar">
       <div class="brand">
@@ -29,30 +50,51 @@ export function Header({
           <span class="ui">UI</span>
         </div>
         <span class="brand-divider" aria-hidden="true" />
-        <div class="brand-path">
-          <span class="brand-project">{host}</span>
-          <span class="brand-separator">/</span>
-          <span class="brand-route">{session?.basePath ?? '/ui'}</span>
-        </div>
+        <span class="brand-project">{host}</span>
       </div>
 
+      <nav class="topbar-nav" aria-label="Views">
+        {nav.map((item) => (
+          <a
+            key={item.label}
+            class={item.current ? 'topbar-link is-active' : 'topbar-link'}
+            href={item.href}
+            aria-current={item.current ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              goTo(item.href);
+            }}
+          >
+            {item.label}
+          </a>
+        ))}
+      </nav>
+
       <div class="topbar-actions">
-        <span class="mvp-tag">Workbench · Local</span>
-        <span class="workspace-summary">
-          {snapshot
-            ? `${snapshot.manifest.nodes.length} components · ${issueTotal} ${issueTotal === 1 ? 'issue' : 'issues'}`
-            : 'Waiting for the first scan'}
+        <div class={`connection-indicator is-${connection}`} title={connectionLabel(connection)}>
+          <span class="connection-dot" aria-hidden="true" />
+          <span>
+            {connection === 'open'
+              ? 'Connected'
+              : connection === 'connecting'
+                ? 'Connecting…'
+                : 'Offline, retrying'}
+          </span>
+        </div>
+        <span class="topbar-status">{agentConnected ? 'App connected' : 'No app'}</span>
+        <span class="topbar-status" title={scanSummary(status, stats)}>
+          {scanSummary(status, stats)}
         </span>
-        <a
-          class="btn btn-secondary"
-          href={usagePage || diffPage ? basePath : `${basePath.replace(/\/+$/, '')}/usage`}
-          onClick={(e) => {
-            e.preventDefault();
-            goTo(usagePage || diffPage ? basePath : `${basePath.replace(/\/+$/, '')}/usage`);
-          }}
+        <button
+          type="button"
+          class={drawerOpen ? 'issue-count is-active' : 'issue-count'}
+          aria-expanded={drawerOpen}
+          aria-controls="diagnostics-drawer"
+          onClick={openDiagnostics}
+          title="Open diagnostics"
         >
-          {usagePage ? 'Inspector' : diffPage ? 'Inspector' : 'Usage map'}
-        </a>
+          {headerSummary(snapshot ? snapshot.manifest.nodes.length : null, issueTotal)}
+        </button>
         <a class="btn btn-secondary" href={session?.appUrl ?? '/'} target="_blank" rel="noreferrer">
           Open app
         </a>

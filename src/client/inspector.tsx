@@ -12,24 +12,18 @@ import {
   tabLabel,
   type InspectorTab,
 } from './inspector-tabs.js';
-import {
-  DEFAULT_SWEEP,
-  type ComponentTestResult,
-  type ScanSnapshot,
-  type SessionInfo,
-} from './api.js';
+import type { ScanSnapshot } from './api.js';
 import { diagnosticTitle, formatLocation, sourceLabel, type StyleCard } from './insights.js';
-import { findingKey, routeChips } from './sweep.js';
+import { findingKey } from './sweep.js';
+import { RouteChips } from './drawer.js';
 import { StatesPanel } from './states-panel.js';
 import { CascadeView } from './cascade-view.js';
 import { ImpactView } from './impact-view.js';
-import type { RouteResult, SweepProgress, ViewMode } from './types.js';
+import type { ViewMode } from './types.js';
 
 const MAX_STYLE_CARDS = 12;
-const MAX_ROUTE_ROWS = 20;
 
 export interface InspectorProps {
-  session: SessionInfo | null;
   snapshot: ScanSnapshot | null;
   styles: StyleIndex | null;
   selected: ComponentNode | null;
@@ -50,18 +44,7 @@ export interface InspectorProps {
   showBoxModel: boolean;
   selectedSources: string[];
   styleCards: StyleCard[];
-  sweepProgress: SweepProgress;
-  routeResults: ReadonlyMap<string, RouteResult>;
-  discoveredRoutes: string[];
-  sweptFindings: readonly unknown[];
   sweptRoutes: ReadonlyMap<string, string[]>;
-  runSweep(): Promise<void>;
-  abortSweep(): void;
-  clearSweep(): void;
-  testResult: ComponentTestResult | null;
-  testsLoading: boolean;
-  testsError: string | null;
-  runTests(id: string): Promise<void>;
   selectionSrcs: string[];
   elements: MeasuredElement[];
   socket: WebSocket | null;
@@ -70,7 +53,6 @@ export interface InspectorProps {
 }
 
 export function Inspector({
-  session,
   snapshot,
   styles,
   selected,
@@ -91,18 +73,7 @@ export function Inspector({
   showBoxModel,
   selectedSources,
   styleCards,
-  sweepProgress,
-  routeResults,
-  discoveredRoutes,
-  sweptFindings,
   sweptRoutes,
-  runSweep,
-  abortSweep,
-  clearSweep,
-  testResult,
-  testsLoading,
-  testsError,
-  runTests,
   selectionSrcs,
   elements,
   socket,
@@ -294,17 +265,6 @@ export function Inspector({
 
       {inspectorTab === 'issues' && (
         <div class="style-declarations">
-          <SweepPanel
-            settings={session?.sweep ?? DEFAULT_SWEEP}
-            progress={sweepProgress}
-            results={routeResults}
-            discovered={discoveredRoutes}
-            findingCount={sweptFindings.length}
-            disabled={!agentConnected || viewMode !== 'inspector'}
-            onSweep={() => void runSweep()}
-            onAbort={abortSweep}
-            onClear={clearSweep}
-          />
           {selectedDiagnostics.length === 0 ? (
             <div class="muted-note">No issues found for {selected?.name ?? 'this component'}.</div>
           ) : (
@@ -327,100 +287,6 @@ export function Inspector({
                 )}
               </div>
             ))
-          )}
-        </div>
-      )}
-
-      {inspectorTab === 'tests' && (
-        <div class="style-declarations">
-          <div class="test-run-bar">
-            <span class="section-title">Per-component tests</span>
-            <button
-              type="button"
-              class="chip"
-              disabled={!selected || testsLoading}
-              onClick={() => selected && void runTests(selected.id)}
-            >
-              <span class="chip-dot" aria-hidden="true" />
-              {testsLoading ? 'Running…' : 'Run tests'}
-            </button>
-          </div>
-
-          {!selected ? (
-            <div class="muted-note">Select a component to run its tests.</div>
-          ) : (
-            <>
-              <span class="section-title">Snoop diagnostics</span>
-              {(testResult?.diagnostics ?? selectedDiagnostics).length === 0 ? (
-                <div class="muted-note">No Snoop diagnostics for {selected.name}.</div>
-              ) : (
-                (testResult?.diagnostics ?? selectedDiagnostics).map((diagnostic) => (
-                  <div
-                    class="style-declaration style-declaration-error"
-                    key={diagnostic.fingerprint}
-                  >
-                    <div class="decl-header">
-                      <span class="decl-label">{diagnosticTitle(diagnostic)}</span>
-                      <span class="decl-value">{diagnostic.severity}</span>
-                    </div>
-                    <span class="decl-near-match">{diagnostic.message}</span>
-                    <span class="decl-file">
-                      {formatLocation({
-                        file: diagnostic.file,
-                        line: diagnostic.range.start.line,
-                      })}
-                    </span>
-                  </div>
-                ))
-              )}
-
-              <span class="section-title">Project tests</span>
-              {testsError ? (
-                <div class="style-declaration style-declaration-error">
-                  <span class="decl-label">Could not run tests</span>
-                  <span class="decl-near-match">{testsError}</span>
-                </div>
-              ) : !testResult ? (
-                <div class="muted-note">Run Vitest or Jest tests filtered to {selected.name}.</div>
-              ) : testResult.runnerError ? (
-                <div class="muted-note">{testResult.runnerError}</div>
-              ) : testResult.total === 0 ? (
-                <div class="muted-note">
-                  No {testResult.runner} tests found for {selected.name}.
-                </div>
-              ) : (
-                <>
-                  <div class="test-summary">
-                    <span class="decl-label">{testResult.runner}</span>
-                    <span class="test-status test-status-passed">{testResult.passed} passed</span>
-                    {testResult.failed > 0 && (
-                      <span class="test-status test-status-failed">{testResult.failed} failed</span>
-                    )}
-                    {testResult.skipped > 0 && (
-                      <span class="test-status test-status-skipped">
-                        {testResult.skipped} skipped
-                      </span>
-                    )}
-                  </div>
-                  {testResult.tests.map((test, index) => (
-                    <div
-                      class={`style-declaration${test.status === 'failed' ? ' style-declaration-error' : ''}`}
-                      key={`${test.name}:${String(index)}`}
-                    >
-                      <div class="decl-header">
-                        <span class="decl-label">{test.name}</span>
-                        <span class={`test-status test-status-${test.status}`}>{test.status}</span>
-                      </div>
-                      {test.durationMs !== undefined && (
-                        <span class="decl-source">{Math.round(test.durationMs)} ms</span>
-                      )}
-                      {test.message && <pre class="test-message">{test.message}</pre>}
-                      {test.file && <span class="decl-file">{test.file}</span>}
-                    </div>
-                  ))}
-                </>
-              )}
-            </>
           )}
         </div>
       )}
@@ -454,105 +320,6 @@ export function Inspector({
         <span class="link">Apply to source is planned for v1.</span>
       </div>
     </aside>
-  );
-}
-
-function RouteChips({ routes }: { routes: readonly string[] | undefined }) {
-  if (!routes || routes.length === 0) return null;
-  const { shown, more } = routeChips(routes);
-  return (
-    <span class="route-chips" title={routes.join(', ')}>
-      {shown.map((route) => (
-        <span class="route-chip" key={route}>
-          {route}
-        </span>
-      ))}
-      {more > 0 && <span class="route-chip">+{more}</span>}
-    </span>
-  );
-}
-
-interface SweepPanelProps {
-  settings: { routes: string[]; maxRoutes: number };
-  progress: SweepProgress;
-  results: ReadonlyMap<string, RouteResult>;
-  discovered: readonly string[];
-  findingCount: number;
-  disabled: boolean;
-  onSweep(): void;
-  onAbort(): void;
-  onClear(): void;
-}
-
-function SweepPanel(props: SweepPanelProps) {
-  const { progress, results, settings } = props;
-  const running = progress.phase === 'running';
-  const measured = [...results.keys()].sort();
-  const pending = [...new Set([...settings.routes, ...props.discovered])]
-    .filter((route) => !results.has(route))
-    .sort();
-  const rows = [...measured, ...pending].slice(0, MAX_ROUTE_ROWS);
-  const hidden = measured.length + pending.length - rows.length;
-
-  return (
-    <div class="sweep-panel">
-      <div class="sweep-actions">
-        {running ? (
-          <button type="button" class="chip" onClick={props.onAbort}>
-            Abort
-          </button>
-        ) : (
-          <button
-            type="button"
-            class="chip"
-            onClick={props.onSweep}
-            disabled={props.disabled}
-            title="Visit routes in the preview and measure each one. Nothing is clicked or submitted."
-          >
-            Sweep routes
-          </button>
-        )}
-        <button
-          type="button"
-          class="chip is-off"
-          onClick={props.onClear}
-          disabled={running || measured.length === 0}
-        >
-          Clear
-        </button>
-      </div>
-      <span class="sweep-summary" role="status">
-        {running
-          ? `Sweeping ${progress.done + 1} of ${progress.total}: ${progress.current ?? ''}`
-          : progress.phase === 'aborted'
-            ? `Sweep aborted after ${progress.done} of ${progress.total} routes.`
-            : progress.phase === 'done'
-              ? `Swept ${progress.done} ${progress.done === 1 ? 'route' : 'routes'}.`
-              : 'Routes you visit are measured automatically.'}
-        {measured.length > 0 &&
-          ` ${measured.length} measured · ${props.findingCount} ${props.findingCount === 1 ? 'finding' : 'findings'}.`}
-        {progress.skipped.length > 0 &&
-          ` No measurements from ${progress.skipped.join(', ')} (timed out).`}
-      </span>
-      {rows.length > 0 && (
-        <ul class="sweep-routes">
-          {rows.map((route) => {
-            const result = results.get(route);
-            return (
-              <li key={route} class="sweep-route">
-                <span class="route-chip">{route}</span>
-                <span class="sweep-route-count">
-                  {result
-                    ? `${result.diagnostics.length} ${result.diagnostics.length === 1 ? 'finding' : 'findings'}`
-                    : 'not measured'}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {hidden > 0 && <span class="sweep-summary">+{hidden} more routes</span>}
-    </div>
   );
 }
 

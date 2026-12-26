@@ -57,6 +57,7 @@ import { Explorer } from './explorer.js';
 import { Workspace } from './workspace.js';
 import { Inspector } from './inspector.js';
 import { Drawer } from './drawer.js';
+import { selectDrawerTab, type DrawerTab } from './workspace-layout.js';
 import type {
   ConnectionState,
   RouteResult,
@@ -110,6 +111,8 @@ export function App() {
   const [focusSrc, setFocusSrc] = useState<string | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('props');
   const [moreOpen, setMoreOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerRequested, setDrawerRequested] = useState<DrawerTab | undefined>(undefined);
   const moreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -845,8 +848,20 @@ export function App() {
     return 'unknown';
   }, [elements.length]); // Recompute when elements change
   const issueTotal = allDiagnostics.length;
+  const drawerTab = selectDrawerTab({
+    requested: drawerRequested,
+    testsLoading,
+    hasTestResult: testResult !== null,
+  });
+  const openDiagnostics = () => {
+    if (drawerOpen && drawerTab === 'diagnostics') {
+      setDrawerOpen(false);
+      return;
+    }
+    setDrawerRequested('diagnostics');
+    setDrawerOpen(true);
+  };
   const selectedIssues = selectedDiagnostics.length;
-  const primaryIssue = selectedDiagnostics[0];
   const selectedLine = selected?.loc?.start.line;
   const editorHref =
     selected && session?.editor
@@ -875,6 +890,12 @@ export function App() {
         issueTotal={issueTotal}
         usagePage={usagePage}
         diffPage={diffPage}
+        connection={connection}
+        agentConnected={agentConnected}
+        status={status}
+        stats={stats}
+        drawerOpen={drawerOpen}
+        openDiagnostics={openDiagnostics}
         goTo={goTo}
       />
 
@@ -977,14 +998,11 @@ export function App() {
               agentConnected={agentConnected}
               sweepProgress={sweepProgress}
               canvasNotice={canvasNotice}
-              primaryIssue={primaryIssue}
-              selectedIssues={selectedIssues}
               skeleton={skeleton}
               selectionSrcs={selectionSrcs}
             />
 
             <Inspector
-              session={session}
               snapshot={snapshot}
               styles={styles}
               selected={selected}
@@ -1005,18 +1023,7 @@ export function App() {
               showBoxModel={showBoxModel}
               selectedSources={selectedSources}
               styleCards={styleCards}
-              sweepProgress={sweepProgress}
-              routeResults={routeResults}
-              discoveredRoutes={discoveredRoutes}
-              sweptFindings={sweptFindings}
               sweptRoutes={sweptRoutes}
-              runSweep={runSweep}
-              abortSweep={abortSweep}
-              clearSweep={clearSweep}
-              testResult={testResult}
-              testsLoading={testsLoading}
-              testsError={testsError}
-              runTests={runTests}
               selectionSrcs={selectionSrcs}
               elements={elements}
               socket={socketRef.current}
@@ -1025,11 +1032,28 @@ export function App() {
             />
           </main>
           <Drawer
-            connection={connection}
-            host={host}
+            open={drawerOpen}
+            tab={drawerTab}
+            setTab={setDrawerRequested}
+            onClose={() => setDrawerOpen(false)}
+            session={session}
+            allDiagnostics={allDiagnostics}
+            selected={selected}
+            selectedDiagnostics={selectedDiagnostics}
             agentConnected={agentConnected}
-            status={status}
-            stats={stats}
+            viewMode={viewMode}
+            sweepProgress={sweepProgress}
+            routeResults={routeResults}
+            discoveredRoutes={discoveredRoutes}
+            sweptFindings={sweptFindings}
+            sweptRoutes={sweptRoutes}
+            runSweep={runSweep}
+            abortSweep={abortSweep}
+            clearSweep={clearSweep}
+            testResult={testResult}
+            testsLoading={testsLoading}
+            testsError={testsError}
+            runTests={runTests}
           />
         </>
       )}

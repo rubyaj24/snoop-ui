@@ -11,7 +11,7 @@ export const INSPECTOR_SECTIONS: readonly {
   { id: 'properties', label: 'Properties', tabs: ['props', 'states'] },
   { id: 'appearance', label: 'Appearance', tabs: ['styles', 'cascade', 'impact'] },
   { id: 'code', label: 'Code', tabs: [] },
-  { id: 'quality', label: 'Quality', tabs: ['issues', 'tests'] },
+  { id: 'quality', label: 'Quality', tabs: ['issues'] },
 ];
 
 /** The section that contains an inspector tab, or undefined for tabs with no section. */
