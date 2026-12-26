@@ -75,14 +75,17 @@ async function run(options: AgentOptions): Promise<void> {
 
   // Mark error boundaries
   if (typeof window !== 'undefined' && typeof window.ErrorEvent !== 'undefined') {
-    window.addEventListener('error', (event) => {
-      const sourceEl = event.target instanceof Element
-        ? event.target.closest('[data-snoop-src]')
-        : null;
-      if (sourceEl) {
-        sourceEl.setAttribute('data-snoop-error-boundary', 'true');
-      }
-    }, true);
+    window.addEventListener(
+      'error',
+      (event) => {
+        const sourceEl =
+          event.target instanceof Element ? event.target.closest('[data-snoop-src]') : null;
+        if (sourceEl) {
+          sourceEl.setAttribute('data-snoop-error-boundary', 'true');
+        }
+      },
+      true,
+    );
   }
 
   // Inject pseudo-state CSS
@@ -155,11 +158,13 @@ async function run(options: AgentOptions): Promise<void> {
           resultTypes: ['violations'],
         });
         if (results.violations.length > 0) {
-          detail.axeViolations = results.violations.map((v: { id: string; description: string; impact: string }) => ({
-            id: v.id,
-            message: v.description,
-            impact: v.impact,
-          }));
+          detail.axeViolations = results.violations.map(
+            (v: { id: string; description: string; impact: string }) => ({
+              id: v.id,
+              message: v.description,
+              impact: v.impact,
+            }),
+          );
         }
       } catch {
         // Ignore axe errors
