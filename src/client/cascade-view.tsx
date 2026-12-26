@@ -1,18 +1,8 @@
-import { h } from 'preact';
 import { useMemo } from 'preact/hooks';
-import type { Manifest, CascadeEntry } from '@snoopui/core/schema/manifest.js';
-import type { StyleIndex } from '@snoopui/core/schema/styles.js';
+import type { Manifest } from '@snoopui/core/schema/manifest.js';
+import type { InlineStyle, StyleIndex, StyleRule } from '@snoopui/core/schema/styles.js';
 import type { ElementDetail } from '@snoopui/core/runtime/protocol.js';
 import { formatLocation } from './insights.js';
-
-// parseSourceLocation copied from @snoopui/core/scanner/containment.ts
-function parseSourceLocation(src: string): { file: string; line: number; col: number } | undefined {
-  const match = /^(.*):(\d+):(\d+)$/.exec(src);
-  if (!match) return undefined;
-  const [, file, line, col] = match;
-  if (!file) return undefined;
-  return { file, line: Number(line), col: Number(col) };
-}
 
 // Browser-compatible cascade computation (copied from @snoopui/core/rules/cascade.ts)
 interface Specificity {
@@ -62,7 +52,9 @@ interface CascadeCandidate {
 }
 
 function specificityOf(selector: string): Specificity {
-  let id = 0, classCount = 0, typeCount = 0;
+  let id = 0,
+    classCount = 0,
+    typeCount = 0;
   const parts = selector.split(/,/);
   for (const part of parts) {
     const simpleSelectors = part.match(/([#.][\w-]+)|(\*|[a-z][\w-]*)/gi) ?? [];
@@ -116,7 +108,10 @@ function compareCascade(a: CascadeCandidate, b: CascadeCandidate): number {
 }
 
 function createStyleIndexer(index: StyleIndex) {
-  const staticRules = new Map<string, Array<{ rule: any; declaration: any }>>();
+  const staticRules = new Map<
+    string,
+    Array<{ rule: StyleRule; declaration: StyleRule['declarations'][number] | undefined }>
+  >();
 
   for (const rule of index.rules) {
     if (!staticRules.has(rule.selector)) staticRules.set(rule.selector, []);
@@ -127,7 +122,7 @@ function createStyleIndexer(index: StyleIndex) {
     }
   }
 
-  const inlineBySrc = new Map<string, any>();
+  const inlineBySrc = new Map<string, InlineStyle>();
   for (const inline of index.inlineStyles) {
     inlineBySrc.set(inline.src, inline);
   }
@@ -137,9 +132,8 @@ function createStyleIndexer(index: StyleIndex) {
       const provenance: Record<string, StyleSource> = {};
       const matchedRules = detail.matchedRules ?? [];
       const inlineStyle = detail.inlineStyle ?? {};
-      const classes = detail.classes ?? [];
 
-      for (const [property, value] of Object.entries(detail.style)) {
+      for (const property of Object.keys(detail.style)) {
         const candidates: CascadeCandidate[] = [];
 
         // Inline style
@@ -203,16 +197,16 @@ function createStyleIndexer(index: StyleIndex) {
         } else if (winner.selector !== 'style') {
           // Try to find in static index
           const staticMatches = staticRules.get(winner.selector) ?? [];
-          const matchingDecl = staticMatches.find((m) =>
-            m.declaration.property === property && m.declaration.value === winner.value
+          const matchingDecl = staticMatches.find(
+            (m) => m.declaration?.property === property && m.declaration.value === winner.value,
           );
           if (matchingDecl) {
             source = {
               kind: matchingDecl.rule.module ? 'css-module' : 'stylesheet',
               confidence: 'EXTRACTED',
               file: matchingDecl.rule.file,
-              line: matchingDecl.declaration.line,
-              col: matchingDecl.declaration.col,
+              line: matchingDecl.declaration?.line,
+              col: matchingDecl.declaration?.col,
               selector: matchingDecl.rule.selector,
               atRules: matchingDecl.rule.atRules,
             };
@@ -365,11 +359,24 @@ interface CascadeViewProps {
   manifest: Manifest | null;
   styleIndex: StyleIndex | null;
   selectedSources: readonly string[];
-  elements: readonly { src: string; tag: string; rect: { x: number; y: number; width: number; height: number; top: number; left: number; right: number; bottom: number } }[];
+  elements: readonly {
+    src: string;
+    tag: string;
+    rect: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      top: number;
+      left: number;
+      right: number;
+      bottom: number;
+    };
+  }[];
   detail: ElementDetail | null;
 }
 
-export function CascadeView({ manifest, styleIndex, selectedSources, elements, detail }: CascadeViewProps) {
+export function CascadeView({ manifest, styleIndex, selectedSources, detail }: CascadeViewProps) {
   const cascadeEntries = useMemo(() => {
     if (!manifest || !styleIndex || selectedSources.length === 0 || !detail) return [];
     if (!selectedSources.includes(detail.src)) return [];
@@ -383,19 +390,35 @@ export function CascadeView({ manifest, styleIndex, selectedSources, elements, d
   }, [manifest, styleIndex, selectedSources, detail]);
 
   if (!manifest || !styleIndex) {
-    return <section class="cascade-view"><p class="muted-note">No manifest or style index available.</p></section>;
+    return (
+      <section class="cascade-view">
+        <p class="muted-note">No manifest or style index available.</p>
+      </section>
+    );
   }
 
   if (selectedSources.length === 0) {
-    return <section class="cascade-view"><p class="muted-note">Select an element to see its cascade.</p></section>;
+    return (
+      <section class="cascade-view">
+        <p class="muted-note">Select an element to see its cascade.</p>
+      </section>
+    );
   }
 
   if (!detail || !selectedSources.includes(detail.src)) {
-    return <section class="cascade-view"><p class="muted-note">Inspect an element to see its cascade.</p></section>;
+    return (
+      <section class="cascade-view">
+        <p class="muted-note">Inspect an element to see its cascade.</p>
+      </section>
+    );
   }
 
   if (cascadeEntries.length === 0) {
-    return <section class="cascade-view"><p class="muted-note">No computed styles for this element.</p></section>;
+    return (
+      <section class="cascade-view">
+        <p class="muted-note">No computed styles for this element.</p>
+      </section>
+    );
   }
 
   return (
@@ -403,7 +426,8 @@ export function CascadeView({ manifest, styleIndex, selectedSources, elements, d
       <header class="cascade-header">
         <h2>Cascade View</h2>
         <p class="cascade-description">
-          CSS cascade for <code>{detail.tag}</code> ({detail.src.split('/').pop()}). Winning declaration first, then overridden declarations.
+          CSS cascade for <code>{detail.tag}</code> ({detail.src.split('/').pop()}). Winning
+          declaration first, then overridden declarations.
         </p>
       </header>
 
@@ -417,11 +441,7 @@ export function CascadeView({ manifest, styleIndex, selectedSources, elements, d
           Show conflicts only
         </label>
         <label class="cascade-filter">
-          <input
-            type="checkbox"
-            defaultChecked
-            title="Show inherited properties"
-          />
+          <input type="checkbox" defaultChecked title="Show inherited properties" />
           Show inherited
         </label>
       </div>
@@ -431,7 +451,9 @@ export function CascadeView({ manifest, styleIndex, selectedSources, elements, d
           <div key={`${entry.property}-${entry.winningSource.selector}`} class="cascade-entry">
             <div class="cascade-entry-header">
               <span class="cascade-property">{entry.property}</span>
-              <span class="cascade-value" title={entry.computedValue}>{entry.computedValue}</span>
+              <span class="cascade-value" title={entry.computedValue}>
+                {entry.computedValue}
+              </span>
               <span class="cascade-specificity" title="Specificity (ID, Class, Type)">
                 {formatSpecificity(entry.specificity)}
               </span>
@@ -442,13 +464,22 @@ export function CascadeView({ manifest, styleIndex, selectedSources, elements, d
               <div class="cascade-source cascade-winner">
                 <span class="cascade-source-badge winner">WINNER</span>
                 <div class="cascade-source-info">
-                  <span class="cascade-source-kind">{sourceKindLabel(entry.winningSource.kind)}</span>
-                  <span class="cascade-source-confidence">{confidenceBadge(entry.winningSource.confidence)}</span>
-                  {entry.winningSource.kind !== 'inherited' && entry.winningSource.kind !== 'unknown' && (
+                  <span class="cascade-source-kind">
+                    {sourceKindLabel(entry.winningSource.kind)}
+                  </span>
+                  <span class="cascade-source-confidence">
+                    {confidenceBadge(entry.winningSource.confidence)}
+                  </span>
+                  {entry.winningSource.kind !== 'unknown' && (
                     <span class="cascade-source-selector">{entry.winningSource.selector}</span>
                   )}
                   {entry.winningSource.file && (
-                    <span class="cascade-source-file">{formatLocation({ file: entry.winningSource.file, line: entry.winningSource.line })}</span>
+                    <span class="cascade-source-file">
+                      {formatLocation({
+                        file: entry.winningSource.file,
+                        line: entry.winningSource.line,
+                      })}
+                    </span>
                   )}
                   {entry.layer && <span class="cascade-layer">@layer {entry.layer}</span>}
                   {entry.inherited && <span class="cascade-layer inherited">inherited</span>}
@@ -459,7 +490,10 @@ export function CascadeView({ manifest, styleIndex, selectedSources, elements, d
               {entry.losingSources.length > 0 && (
                 <details class="cascade-losing">
                   <summary>
-                    <span>{entry.losingSources.length} overridden declaration{entry.losingSources.length > 1 ? 's' : ''}</span>
+                    <span>
+                      {entry.losingSources.length} overridden declaration
+                      {entry.losingSources.length > 1 ? 's' : ''}
+                    </span>
                     <span class="chevron">▼</span>
                   </summary>
                   <div class="cascade-losing-list">
@@ -467,12 +501,16 @@ export function CascadeView({ manifest, styleIndex, selectedSources, elements, d
                       <div key={idx} class="cascade-source cascade-loser">
                         <div class="cascade-source-info">
                           <span class="cascade-source-kind">{sourceKindLabel(source.kind)}</span>
-                          <span class="cascade-source-confidence">{confidenceBadge(source.confidence)}</span>
-                          {source.kind !== 'inherited' && source.kind !== 'unknown' && (
+                          <span class="cascade-source-confidence">
+                            {confidenceBadge(source.confidence)}
+                          </span>
+                          {source.kind !== 'unknown' && (
                             <span class="cascade-source-selector">{source.selector}</span>
                           )}
                           {source.file && (
-                            <span class="cascade-source-file">{formatLocation({ file: source.file, line: source.line })}</span>
+                            <span class="cascade-source-file">
+                              {formatLocation({ file: source.file, line: source.line })}
+                            </span>
                           )}
                         </div>
                       </div>

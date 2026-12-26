@@ -1,6 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useState } from 'preact/hooks';
 import { sendRelay } from './api.js';
-import type { MeasuredElement, DashboardMessage, PseudoState } from '@snoopui/core/runtime/protocol.js';
+import type {
+  MeasuredElement as ProtocolElement,
+  DashboardMessage,
+  PseudoState,
+} from '@snoopui/core/runtime/protocol.js';
+
+// The measured payload does not carry these fields today. They are read when a
+// future agent adds them, and treated as absent otherwise.
+type MeasuredElement = ProtocolElement & {
+  dataset?: { snoopPseudo?: string };
+  classes?: readonly string[];
+};
 
 const PSEUDO_STATES: readonly PseudoState[] = [
   'hover',
@@ -51,7 +62,9 @@ export function StatesPanel({
     for (const src of selectedSources) {
       const element = elements.find((el) => el.src === src);
       if (element?.dataset?.snoopPseudo) {
-        initial[src] = new Set(element.dataset.snoopPseudo.split(' ').filter(Boolean) as PseudoState[]);
+        initial[src] = new Set(
+          element.dataset.snoopPseudo.split(' ').filter(Boolean) as PseudoState[],
+        );
       }
     }
     setPseudoStates(initial);
@@ -63,8 +76,8 @@ export function StatesPanel({
     for (const src of selectedSources) {
       const element = elements.find((el) => el.src === src);
       if (element) {
-        const variantClasses = element.classes.filter((cls) =>
-          /^(variant|state|mode|theme|size|color)-/i.test(cls)
+        const variantClasses = (element.classes ?? []).filter((cls: string) =>
+          /^(variant|state|mode|theme|size|color)-/i.test(cls),
         );
         if (variantClasses.length > 0) {
           detected[src] = variantClasses;
@@ -97,7 +110,7 @@ export function StatesPanel({
         } as DashboardMessage);
       }
     },
-    [socket]
+    [socket],
   );
 
   const handleViewportPreset = useCallback(
@@ -109,7 +122,7 @@ export function StatesPanel({
       setCustomWidth('');
       onViewportChange(width);
     },
-    [onViewportChange]
+    [onViewportChange],
   );
 
   const handleCustomWidth = useCallback(
@@ -121,7 +134,7 @@ export function StatesPanel({
         onViewportChange(width);
       }
     },
-    [onViewportChange]
+    [onViewportChange],
   );
 
   if (selectedSources.length === 0) {
@@ -132,7 +145,7 @@ export function StatesPanel({
     );
   }
 
-  const firstSrc = selectedSources[0];
+  const firstSrc = selectedSources[0] as string;
   const firstElement = elements.find((el) => el.src === firstSrc);
   const activePseudos = pseudoStates[firstSrc] ?? new Set<PseudoState>();
 
@@ -141,7 +154,8 @@ export function StatesPanel({
       <div class="states-section">
         <h3>Pseudo-states</h3>
         <p class="states-description">
-          Force CSS pseudo-states on the selected element to inspect hover, focus, and active styles.
+          Force CSS pseudo-states on the selected element to inspect hover, focus, and active
+          styles.
         </p>
         <div class="pseudo-grid">
           {PSEUDO_STATES.map((pseudo) => (
@@ -149,7 +163,9 @@ export function StatesPanel({
               <input
                 type="checkbox"
                 checked={activePseudos.has(pseudo)}
-                onChange={(e) => togglePseudo(firstSrc, pseudo, e.target.checked)}
+                onChange={(e) =>
+                  togglePseudo(firstSrc, pseudo, (e.currentTarget as HTMLInputElement).checked)
+                }
               />
               <span class="pseudo-label">{PSEUDO_LABELS[pseudo]}</span>
             </label>
@@ -157,14 +173,15 @@ export function StatesPanel({
         </div>
       </div>
 
-      {variants[firstSrc] && variants[firstSrc].length > 0 && (
+      {(variants[firstSrc]?.length ?? 0) > 0 && (
         <div class="states-section">
           <h3>Detected Variants</h3>
           <p class="states-description">
-            Classes that look like variant modifiers (e.g., <code>variant-primary</code>, <code>size-lg</code>, <code>theme-dark</code>).
+            Classes that look like variant modifiers (e.g., <code>variant-primary</code>,{' '}
+            <code>size-lg</code>, <code>theme-dark</code>).
           </p>
           <ul class="variant-list">
-            {variants[firstSrc].map((variant) => (
+            {(variants[firstSrc] ?? []).map((variant: string) => (
               <li key={variant} class="variant-item">
                 <code>{variant}</code>
               </li>
@@ -217,9 +234,9 @@ export function StatesPanel({
       <div class="states-section">
         <h3>Element Classes</h3>
         <p class="states-description">All class names currently applied to the selected element.</p>
-        {firstElement?.classes.length ? (
+        {firstElement?.classes?.length ? (
           <ul class="class-list">
-            {firstElement.classes.map((cls) => (
+            {firstElement.classes.map((cls: string) => (
               <li key={cls} class="class-item">
                 <code>{cls}</code>
               </li>
