@@ -9,6 +9,7 @@ import {
   isDashboardMessage,
   type AgentMessage,
   type DashboardMessage,
+  type ElementDetail,
   type MeasuredElement,
   type PseudoState,
 } from '@snoopui/core/runtime/protocol.js';
@@ -57,6 +58,7 @@ async function run(options: AgentOptions): Promise<void> {
     listening: false,
     isolateEnabled: false,
     axeCore: null,
+    axeUnavailable: false,
     pseudoStates: new Map(),
   };
 
@@ -106,10 +108,13 @@ async function run(options: AgentOptions): Promise<void> {
   // Lazy-load axe-core on demand from known URL
   async function ensureAxeCore(): Promise<AxeCore | null> {
     if (state.axeCore) return state.axeCore;
+    // A failed load is remembered so every selection does not refetch it.
+    if (state.axeUnavailable) return null;
     try {
       // Fetch axe-core from known URL and evaluate it
       const response = await fetch('/__snoop/axe-core.js');
       if (!response.ok) {
+        state.axeUnavailable = true;
         return null;
       }
       const code = await response.text();
@@ -117,6 +122,7 @@ async function run(options: AgentOptions): Promise<void> {
       state.axeCore = axeModule.default ?? axeModule;
       return state.axeCore;
     } catch {
+      state.axeUnavailable = true;
       return null;
     }
   }
@@ -143,13 +149,20 @@ async function run(options: AgentOptions): Promise<void> {
   async function sendDetail(src: string, nth?: number): Promise<void> {
     const element = nth === undefined ? findElementBySource(src) : findInstance(src, nth);
     if (!element) {
+      send({ kind: 'detail-missing', src, ...(nth === undefined ? {} : { nth }) });
       return;
     }
 
     const detail = describeElement(element, window);
     if (!detail) {
+      send({ kind: 'detail-missing', src, ...(nth === undefined ? {} : { nth }) });
       return;
     }
+
+    // Send the styles right away. axe-core can be slow to load and run, and the
+    // dashboard must not wait for it. A second `detail` follows only when axe
+    // finds violations.
+    send({ kind: 'detail', detail });
 
     // Run axe-core if available (for a11y/axe rule)
     const axe = await ensureAxeCore();
@@ -160,20 +173,20 @@ async function run(options: AgentOptions): Promise<void> {
           resultTypes: ['violations'],
         });
         if (results.violations.length > 0) {
-          detail.axeViolations = results.violations.map(
+          const withAxe: ElementDetail = { ...detail };
+          withAxe.axeViolations = results.violations.map(
             (v: { id: string; description: string; impact: string }) => ({
               id: v.id,
               message: v.description,
               impact: v.impact,
             }),
           );
+          send({ kind: 'detail', detail: withAxe });
         }
       } catch {
         // Ignore axe errors
       }
     }
-
-    send({ kind: 'detail', detail });
   }
 
   function ensureOverlay(): Overlay {
@@ -528,6 +541,8 @@ interface State {
   listening: boolean;
   isolateEnabled: boolean;
   axeCore: AxeCore | null;
+  /** Set once axe-core failed to load, so the agent stops retrying. */
+  axeUnavailable: boolean;
   /** Pseudo-states currently forced on elements. Key is src, value is set of pseudo-states. */
   pseudoStates: Map<string, Set<PseudoState>>;
 }

@@ -79,6 +79,11 @@ export type AgentMessage =
   | { kind: 'presence'; connected: boolean }
   | { kind: 'elements'; elements: MeasuredElement[] }
   | { kind: 'detail'; detail: ElementDetail }
+  /**
+   * The agent could not find a rendered element for a selection, so no
+   * `detail` will follow. Older dashboards ignore this message.
+   */
+  | { kind: 'detail-missing'; src: string; nth?: number }
   | { kind: 'click'; src: string }
   | { kind: 'hover'; src: string | null };
 
@@ -127,6 +132,11 @@ export function isAgentMessage(value: unknown): value is AgentMessage {
       return isArray(value.elements, isMeasuredElement);
     case 'detail':
       return isElementDetail(value.detail);
+    case 'detail-missing':
+      return (
+        isNonEmptyString(value.src) &&
+        (value.nth === undefined || (Number.isInteger(value.nth) && (value.nth as number) >= 0))
+      );
     case 'click':
       return isNonEmptyString(value.src);
     case 'hover':

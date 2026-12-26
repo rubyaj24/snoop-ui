@@ -90,8 +90,44 @@ export interface SocketHandlers {
   onRelay?: (message: AgentMessage) => void;
 }
 
+/** Default limit for a Snoop API request. */
+export const REQUEST_TIMEOUT_MS = 15_000;
+/** The tests endpoint runs the project's test runner, so it gets longer. */
+export const TESTS_TIMEOUT_MS = 300_000;
+
+/**
+ * `fetch` that gives up after `timeoutMs`, so a stalled dev server cannot leave
+ * the dashboard waiting forever. A timeout rejects with a plain-language error.
+ */
+export async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (timedOut) {
+      throw new Error(
+        `Snoop did not answer within ${Math.round(timeoutMs / 1000)} seconds. Check that the dev server is still running, then retry.`,
+        { cause: error },
+      );
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchJson<T>(path: string): Promise<T> {
-  const response = await fetch(path, {
+  const response = await fetchWithTimeout(path, {
     headers: { Accept: 'application/json' },
     cache: 'no-store',
   });
@@ -132,7 +168,7 @@ export async function postMeasured(
   route: string,
   elements: readonly MeasuredElement[],
 ): Promise<Diagnostic[]> {
-  const response = await fetch(`${API_PREFIX}/measured`, {
+  const response = await fetchWithTimeout(`${API_PREFIX}/measured`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -160,10 +196,14 @@ export async function fetchComponentTests(
 ): Promise<ComponentTestResult> {
   const url = new URL(`${API_PREFIX}/tests`, window.location.href);
   url.searchParams.set('component', componentId);
-  const response = await fetch(url, {
-    headers: { Accept: 'application/json', 'x-snoop-token': token },
-    cache: 'no-store',
-  });
+  const response = await fetchWithTimeout(
+    url,
+    {
+      headers: { Accept: 'application/json', 'x-snoop-token': token },
+      cache: 'no-store',
+    },
+    TESTS_TIMEOUT_MS,
+  );
 
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string };

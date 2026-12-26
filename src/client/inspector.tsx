@@ -10,6 +10,7 @@ import type { ScanSnapshot } from './api.js';
 import type { SkeletonRow, TokenCategory, TokenStat } from './insights.js';
 import { diagnosticTitle, formatLocation, sourceLabel, type StyleCard } from './insights.js';
 import { findingKey } from './sweep.js';
+import { detailWaitMessage, waitingForPreview, type DetailWait } from './stuck.js';
 import { RouteChips } from './drawer.js';
 import { StatesPanel } from './states-panel.js';
 import { CascadeView } from './cascade-view.js';
@@ -43,6 +44,10 @@ export interface InspectorProps {
   activeDetail: ElementDetail | null;
   detail: ElementDetail | null;
   agentConnected: boolean;
+  /** True once the preview has been missing long enough to explain why. */
+  connectHintDue: boolean;
+  detailWait: DetailWait;
+  onRetry(): void;
   viewMode: ViewMode;
   showBoxModel: boolean;
   selectedSources: string[];
@@ -83,6 +88,9 @@ export function Inspector({
   activeDetail,
   detail,
   agentConnected,
+  connectHintDue,
+  detailWait,
+  onRetry,
   viewMode,
   showBoxModel,
   selectedSources,
@@ -194,7 +202,7 @@ export function Inspector({
                 <div class="muted-note">
                   {agentConnected
                     ? `${selected.name} is not rendered in the current ${viewMode === 'canvas' ? 'canvas' : 'page'}.`
-                    : 'Waiting for the canvas to connect.'}
+                    : waitingForPreview('canvas', connectHintDue)}
                 </div>
               )}
             </>
@@ -280,7 +288,7 @@ export function Inspector({
                       <div class="skeleton-row">
                         {agentConnected
                           ? 'This component is not rendered on the current page.'
-                          : 'Waiting for the app to connect.'}
+                          : waitingForPreview('app', connectHintDue)}
                       </div>
                     ) : (
                       skeleton.slice(0, 5).map((row) => (
@@ -354,7 +362,7 @@ export function Inspector({
                 <div class="muted-note">
                   {agentConnected
                     ? `${selected.name} is not rendered in the current ${viewMode === 'canvas' ? 'canvas' : 'page'}.`
-                    : 'Waiting for the preview to connect.'}
+                    : waitingForPreview('preview', connectHintDue)}
                 </div>
               ) : (
                 <div class="style-declaration">
@@ -408,8 +416,17 @@ export function Inspector({
                 : selectedSources.length === 0
                   ? agentConnected
                     ? `${selected?.name} is not rendered on the current page. Navigate the preview to a page that uses it.`
-                    : 'Waiting for the app preview to connect.'
-                  : 'Reading element styles…'}
+                    : waitingForPreview('app preview', connectHintDue)
+                  : detailWaitMessage(detailWait, selected?.name ?? 'The component')}
+              {((!agentConnected && connectHintDue) ||
+                (agentConnected && detailWait !== 'reading')) && (
+                <>
+                  {' '}
+                  <button type="button" class="link-button" onClick={onRetry}>
+                    Retry
+                  </button>
+                </>
+              )}
             </div>
           ) : styleCards.length === 0 ? (
             <div class="muted-note">

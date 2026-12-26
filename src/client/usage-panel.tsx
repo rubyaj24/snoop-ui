@@ -7,6 +7,7 @@ import {
   CLUSTER_PAGE_SIZE,
   DEAD_REASON,
   filterRows,
+  usageViewCounts,
   sortRows,
   usageTotals,
   type UsageManifest,
@@ -206,10 +207,11 @@ export function UsagePanel({ manifest, scanning, editor, onSelect }: UsagePanelP
       onSelect={onSelect}
     />
   );
+  const viewCounts = usageViewCounts(query, totals, visible, unused);
   const counts: Record<View, number> = {
-    clusters: totals.components,
-    dead: totals.dead,
-    exports: totals.unusedExports,
+    clusters: viewCounts.clusters,
+    dead: viewCounts.dead,
+    exports: viewCounts.exports,
   };
 
   return (
