@@ -203,13 +203,13 @@ pnpm dev
 
 | Feature         | Preview                                                                                         |
 | --------------- | ----------------------------------------------------------------------------------------------- |
-| **Select Card** | ![Select Card](../assets/motion/Snoop%20UI%20%C2%B7%20Motion%2001%20%C2%B7%20Select%20card.gif) |
-| **Inspect Gap** | ![Inspect Gap](../assets/motion/Snoop%20UI%20%C2%B7%20Motion%2002%20%C2%B7%20Inspect%20gap.gif) |
+| **Select Card** | ![Select Card](assets/motion/Snoop%20UI%20%C2%B7%20Motion%2001%20%C2%B7%20Select%20card.gif) |
+| **Inspect Gap** | ![Inspect Gap](assets/motion/Snoop%20UI%20%C2%B7%20Motion%2002%20%C2%B7%20Inspect%20gap.gif) |
 
 ---
 
 ## Related
 
-- [Next.js Adapter](../nextjs-adapter.md)
-- [Architecture Overview](../architecture.md)
-- [Style Resolution](../style-resolution.md)
+- [Next.js Adapter](nextjs-adapter.md)
+- [Architecture Overview](concepts.md)
+- [Style Resolution](styling/README.md)
