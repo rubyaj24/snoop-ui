@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { scanSummary } from '../../src/client/status.js';
-import { PRIMARY_TABS, OVERFLOW_TABS } from '../../src/client/inspector-tabs.js';
 import {
   INSPECTOR_SECTIONS,
   headerSummary,
@@ -10,7 +9,7 @@ import {
 
 describe('workspace layout helpers', () => {
   it('places every inspector tab in exactly one section', () => {
-    const all = [...PRIMARY_TABS, ...OVERFLOW_TABS];
+    const all = ['props', 'states', 'styles', 'cascade', 'impact', 'tokens', 'code', 'issues'];
     const placed = INSPECTOR_SECTIONS.flatMap((section) => section.tabs);
     expect([...placed].sort()).toEqual([...all].sort());
   });

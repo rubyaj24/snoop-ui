@@ -1,17 +1,11 @@
-import type { RefObject } from 'preact';
 import type { Dispatch, StateUpdater } from 'preact/hooks';
 import type { ComponentNode } from '@snoopui/core/schema/manifest.js';
 import type { Diagnostic } from '@snoopui/core/schema/diagnostics.js';
 import type { StyleIndex } from '@snoopui/core/schema/styles.js';
 import type { ElementDetail, MeasuredElement } from '@snoopui/core/runtime/protocol.js';
-import {
-  OVERFLOW_TABS,
-  PRIMARY_TABS,
-  isOverflowTab,
-  moreLabel,
-  tabLabel,
-  type InspectorTab,
-} from './inspector-tabs.js';
+import { selectionState, tabLabel, type InspectorTab } from './inspector-tabs.js';
+import { INSPECTOR_SECTIONS, sectionForTab, sectionLabel } from './workspace-layout.js';
+import type { DrawerTab } from './workspace-layout.js';
 import type { ScanSnapshot } from './api.js';
 import type { SkeletonRow, TokenCategory, TokenStat } from './insights.js';
 import { diagnosticTitle, formatLocation, sourceLabel, type StyleCard } from './insights.js';
@@ -37,9 +31,7 @@ export interface InspectorProps {
   showSkeleton: boolean;
   inspectorTab: InspectorTab;
   setInspectorTab(tab: InspectorTab): void;
-  moreOpen: boolean;
-  setMoreOpen: Dispatch<StateUpdater<boolean>>;
-  moreRef: RefObject<HTMLDivElement | null>;
+  openDrawer(tab: DrawerTab): void;
   selectedIssues: number;
   selectedDiagnostics: Diagnostic[];
   activeDetail: ElementDetail | null;
@@ -74,9 +66,7 @@ export function Inspector({
   showSkeleton,
   inspectorTab,
   setInspectorTab,
-  moreOpen,
-  setMoreOpen,
-  moreRef,
+  openDrawer,
   selectedIssues,
   selectedDiagnostics,
   activeDetail,
@@ -97,109 +87,58 @@ export function Inspector({
   tokenFilter,
   setTokenFilter,
 }: InspectorProps) {
+  const state = selectionState(selected !== null, activeDetail !== null);
+  const section = sectionForTab(inspectorTab) ?? 'properties';
+  const subTabs = INSPECTOR_SECTIONS.find((item) => item.id === section)?.tabs ?? [];
+
   return (
     <aside class="inspector" aria-label="Component properties">
       <div class="inspector-heading">
         <div class="inspector-identity">
           <span class="inspector-title">{selected?.name ?? 'No selection'}</span>
           <span class="inspector-subtitle">
-            {selected
-              ? `${selected.file}${selectedLine ? `:${selectedLine}` : ''} · ${[...sourceKinds, usageLabel].join(' · ')}`
-              : 'Select a component'}
+            {selected ? [...sourceKinds, usageLabel].join(' · ') : 'Select a component'}
           </span>
         </div>
-        {editorHref ? (
-          <a class="btn" href={editorHref}>
-            Open in editor
-          </a>
-        ) : (
-          <button
-            type="button"
-            class="btn"
-            disabled
-            title="Set the `editor` option in snoop.config.ts to enable this"
-          >
-            Open in editor
-          </button>
-        )}
       </div>
 
       <div class="tabs" role="tablist" aria-label="Inspector sections">
-        {PRIMARY_TABS.map((id) => (
+        {INSPECTOR_SECTIONS.map((item) => (
           <button
-            key={id}
+            key={item.id}
             type="button"
             role="tab"
-            aria-selected={inspectorTab === id}
-            class={inspectorTab === id ? 'tab is-active' : 'tab'}
-            onClick={() => setInspectorTab(id)}
-          >
-            {tabLabel(id, selectedIssues)}
-          </button>
-        ))}
-        <div class="tab-more" ref={moreRef}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isOverflowTab(inspectorTab)}
-            aria-haspopup="menu"
-            aria-expanded={moreOpen}
-            class={isOverflowTab(inspectorTab) ? 'tab is-active' : 'tab'}
-            onClick={() => setMoreOpen((open) => !open)}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowDown' && !moreOpen) {
-                event.preventDefault();
-                setMoreOpen(true);
-              }
+            aria-selected={section === item.id}
+            class={section === item.id ? 'tab is-active' : 'tab'}
+            onClick={() => {
+              if (section !== item.id && item.tabs[0]) setInspectorTab(item.tabs[0]);
             }}
           >
-            {moreLabel(inspectorTab)}
-            <span class="tab-caret" aria-hidden="true">
-              ▾
-            </span>
+            {sectionLabel(item.id, selectedIssues)}
           </button>
-          {moreOpen && (
-            <div
-              class="tab-menu"
-              role="menu"
-              aria-label="More inspector sections"
-              onKeyDown={(event) => {
-                const items = Array.from(
-                  event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-                );
-                const index = items.indexOf(document.activeElement as HTMLElement);
-                if (event.key === 'ArrowDown') {
-                  event.preventDefault();
-                  items[(index + 1) % items.length]?.focus();
-                } else if (event.key === 'ArrowUp') {
-                  event.preventDefault();
-                  items[(index - 1 + items.length) % items.length]?.focus();
-                }
-              }}
-            >
-              {OVERFLOW_TABS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="menuitem"
-                  class={inspectorTab === id ? 'tab-menu-item is-active' : 'tab-menu-item'}
-                  onClick={() => {
-                    setInspectorTab(id);
-                    setMoreOpen(false);
-                  }}
-                >
-                  {tabLabel(id)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        ))}
       </div>
+
+      {subTabs.length > 1 && (
+        <div class="segmented" role="group" aria-label={`${section} views`}>
+          {subTabs.map((id) => (
+            <button
+              key={id}
+              type="button"
+              class={inspectorTab === id ? 'segmented-item is-active' : 'segmented-item'}
+              aria-pressed={inspectorTab === id}
+              onClick={() => setInspectorTab(id)}
+            >
+              {tabLabel(id)}
+            </button>
+          ))}
+        </div>
+      )}
 
       {inspectorTab === 'props' && (
         <div class="style-declarations">
           {!selected ? (
-            <div class="muted-note">Select a component.</div>
+            <div class="muted-note">Select a component to see its props.</div>
           ) : (
             <>
               <span class="section-title">Declared props</span>
@@ -247,56 +186,13 @@ export function Inspector({
                     : 'Waiting for the canvas to connect.'}
                 </div>
               )}
-              <span class="section-title">Component</span>
-              <div class="style-declaration">
-                <div class="decl-header">
-                  <span class="decl-label">{selected.name}</span>
-                  <span class="decl-value">{selected.exportName ?? 'default'}</span>
-                </div>
-                <span class="decl-file">
-                  {formatLocation({
-                    file: selected.file,
-                    line: selected.loc?.start.line ?? 1,
-                  })}
-                </span>
-                <span class="decl-source">{usageLabel}</span>
-              </div>
-              {showSkeleton && (
-                <div class="skeleton-panel">
-                  <span class="section-title">Skeleton</span>
-                  <div class="skeleton-desc">
-                    {selected.name} · {skeleton.length} tagged{' '}
-                    {skeleton.length === 1 ? 'element' : 'elements'}
-                  </div>
-                  <div class="skeleton-diagram">
-                    {skeleton.length === 0 ? (
-                      <div class="skeleton-row">
-                        {agentConnected
-                          ? 'This component is not rendered on the current page.'
-                          : 'Waiting for the app to connect.'}
-                      </div>
-                    ) : (
-                      skeleton.slice(0, 5).map((row) => (
-                        <div
-                          key={row.src}
-                          class={
-                            row.src === selectionSrcs[0] ? 'skeleton-row is-focus' : 'skeleton-row'
-                          }
-                        >
-                          {`<${row.tag}> · line ${row.line}`}
-                        </div>
-                      ))
-                    )}
-                    {skeleton.length > 5 && (
-                      <div class="skeleton-row">+{skeleton.length - 5} more</div>
-                    )}
-                  </div>
-                </div>
-              )}
             </>
           )}
+        </div>
+      )}
 
-          <span class="section-title">Design tokens</span>
+      {inspectorTab === 'tokens' && (
+        <div class="style-declarations">
           {foundationToken ? (
             <div class="foundation-card">
               <span class="foundation-token">{foundationToken.name}</span>
@@ -333,16 +229,83 @@ export function Inspector({
         </div>
       )}
 
+      {inspectorTab === 'code' && (
+        <div class="style-declarations">
+          {!selected ? (
+            <div class="muted-note">Select a component to see its source.</div>
+          ) : (
+            <>
+              <div class="style-declaration">
+                <div class="decl-header">
+                  <span class="decl-label">Source</span>
+                  <span class="decl-value">{selected.exportName ?? 'default'}</span>
+                </div>
+                <span class="decl-file">
+                  {formatLocation({ file: selected.file, line: selectedLine ?? 1 })}
+                </span>
+                {editorHref ? (
+                  <a class="btn" href={editorHref}>
+                    Open in editor
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    class="btn"
+                    disabled
+                    title="Set the `editor` option in snoop.config.ts to enable this"
+                  >
+                    Open in editor
+                  </button>
+                )}
+              </div>
+              {showSkeleton && (
+                <div class="skeleton-panel">
+                  <span class="section-title">Skeleton</span>
+                  <div class="skeleton-desc">
+                    {skeleton.length} tagged {skeleton.length === 1 ? 'element' : 'elements'}
+                  </div>
+                  <div class="skeleton-diagram">
+                    {skeleton.length === 0 ? (
+                      <div class="skeleton-row">
+                        {agentConnected
+                          ? 'This component is not rendered on the current page.'
+                          : 'Waiting for the app to connect.'}
+                      </div>
+                    ) : (
+                      skeleton.slice(0, 5).map((row) => (
+                        <div
+                          key={row.src}
+                          class={
+                            row.src === selectionSrcs[0] ? 'skeleton-row is-focus' : 'skeleton-row'
+                          }
+                        >
+                          {`<${row.tag}> · line ${row.line}`}
+                        </div>
+                      ))
+                    )}
+                    {skeleton.length > 5 && (
+                      <div class="skeleton-row">+{skeleton.length - 5} more</div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
       {inspectorTab === 'styles' && (
         <div class="style-declarations">
           {showBoxModel && activeDetail && <BoxModel detail={activeDetail} />}
           {!activeDetail ? (
             <div class="muted-note">
-              {selectedSources.length === 0
-                ? agentConnected
-                  ? `${selected?.name ?? 'This component'} is not rendered on the current page. Navigate the preview to a page that uses it.`
-                  : 'Waiting for the app preview to connect.'
-                : 'Reading element styles…'}
+              {state === 'none'
+                ? 'Select a component to see its styles.'
+                : selectedSources.length === 0
+                  ? agentConnected
+                    ? `${selected?.name} is not rendered on the current page. Navigate the preview to a page that uses it.`
+                    : 'Waiting for the app preview to connect.'
+                  : 'Reading element styles…'}
             </div>
           ) : styleCards.length === 0 ? (
             <div class="muted-note">
@@ -366,7 +329,11 @@ export function Inspector({
       {inspectorTab === 'issues' && (
         <div class="style-declarations">
           {selectedDiagnostics.length === 0 ? (
-            <div class="muted-note">No issues found for {selected?.name ?? 'this component'}.</div>
+            <div class="muted-note">
+              {selected
+                ? `No issues found for ${selected.name}.`
+                : 'Select a component to see its issues.'}
+            </div>
           ) : (
             selectedDiagnostics.map((diagnostic) => (
               <div class="style-declaration style-declaration-error" key={diagnostic.fingerprint}>
@@ -388,6 +355,15 @@ export function Inspector({
               </div>
             ))
           )}
+          <div class="decl-source">
+            Component tests and the route sweep are in the drawer.{' '}
+            <button type="button" class="link-button" onClick={() => openDrawer('tests')}>
+              Open tests
+            </button>{' '}
+            <button type="button" class="link-button" onClick={() => openDrawer('diagnostics')}>
+              Open sweep
+            </button>
+          </div>
         </div>
       )}
 

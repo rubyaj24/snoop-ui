@@ -1,26 +1,29 @@
-export type InspectorTab = 'props' | 'styles' | 'issues' | 'states' | 'cascade' | 'impact';
-
-export const PRIMARY_TABS = ['props', 'styles', 'issues'] as const;
-export const OVERFLOW_TABS = ['states', 'cascade', 'impact'] as const;
+/** Inspector sub-views. Each belongs to exactly one section (see workspace-layout.ts). */
+export type InspectorTab =
+  'props' | 'states' | 'styles' | 'cascade' | 'impact' | 'tokens' | 'code' | 'issues';
 
 const LABELS: Record<InspectorTab, string> = {
   props: 'Props',
-  styles: 'Styles',
-  issues: 'Issues',
   states: 'States',
+  styles: 'Styles',
   cascade: 'Cascade',
   impact: 'Impact',
+  tokens: 'Tokens',
+  code: 'Source',
+  issues: 'Issues',
 };
 
-export function isOverflowTab(tab: InspectorTab): boolean {
-  return (OVERFLOW_TABS as readonly string[]).includes(tab);
+export function tabLabel(tab: InspectorTab): string {
+  return LABELS[tab];
 }
 
-export function tabLabel(tab: InspectorTab, issueCount = 0): string {
-  return tab === 'issues' ? `${LABELS.issues} · ${issueCount}` : LABELS[tab];
-}
+/** What the inspector knows about the selection, used to pick a compact empty state. */
+export type InspectorSelectionState = 'none' | 'not-rendered' | 'rendered';
 
-/** Label for the overflow button: the active overflow section's name, else "More". */
-export function moreLabel(active: InspectorTab): string {
-  return isOverflowTab(active) ? LABELS[active] : 'More';
+export function selectionState(
+  hasSelection: boolean,
+  hasRenderedElement: boolean,
+): InspectorSelectionState {
+  if (!hasSelection) return 'none';
+  return hasRenderedElement ? 'rendered' : 'not-rendered';
 }
