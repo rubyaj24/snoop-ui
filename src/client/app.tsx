@@ -28,6 +28,7 @@ import {
   buildStyleCards,
   diagnosticTitle,
   formatLocation,
+  sameElements,
   skeletonRows,
   sourceLabel,
   tokenCategory,
@@ -510,8 +511,11 @@ export function App() {
           // During a sweep, elements that arrive before the new document loads
           // belong to the outgoing page.
           if (sweepRef.current.active && !sweepRef.current.loaded) break;
-          setElements(message.elements);
-          elementsRef.current = message.elements;
+          // Skip the state update when the frame repeats the previous one.
+          if (!sameElements(elementsRef.current, message.elements)) {
+            setElements(message.elements);
+            elementsRef.current = message.elements;
+          }
           if (sweepRef.current.active) {
             if (sweepRef.current.loaded) sweepRef.current.settler?.bump();
           } else if (viewModeRef.current === 'inspector') {

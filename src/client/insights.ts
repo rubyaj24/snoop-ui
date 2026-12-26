@@ -269,3 +269,36 @@ export function formatLocation(source: { file?: string; line?: number }): string
 function normalizeValue(value: string): string {
   return value.trim().replace(/\s+/g, ' ').toLowerCase();
 }
+
+/**
+ * True when two measured payloads describe the same elements at the same
+ * geometry and state. The agent re-sends on scroll, resize, and mutation, so
+ * most messages repeat the previous frame; skipping state updates for them
+ * avoids re-rendering the whole dashboard.
+ */
+export function sameElements(
+  a: readonly MeasuredElement[],
+  b: readonly MeasuredElement[],
+): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i]!;
+    const y = b[i]!;
+    if (
+      x.src !== y.src ||
+      x.tag !== y.tag ||
+      x.naturalWidth !== y.naturalWidth ||
+      x.errorBoundary !== y.errorBoundary ||
+      x.rect.x !== y.rect.x ||
+      x.rect.y !== y.rect.y ||
+      x.rect.width !== y.rect.width ||
+      x.rect.height !== y.rect.height ||
+      (x.consoleErrors?.length ?? 0) !== (y.consoleErrors?.length ?? 0) ||
+      (x.consoleErrors ?? []).some((line, j) => line !== y.consoleErrors?.[j])
+    ) {
+      return false;
+    }
+  }
+  return true;
+}

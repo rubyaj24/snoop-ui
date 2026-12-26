@@ -7,6 +7,7 @@ import {
   sourceLabel,
   tokenCategory,
   tokenStats,
+  sameElements,
 } from '../../src/client/insights.js';
 import { computeDiagnosticCounts, diagnosticBelongsTo } from '../../src/client/tree.js';
 import type { ElementDetail, MeasuredElement } from '../../src/runtime/protocol.js';
@@ -218,5 +219,22 @@ describe('inspector helpers', () => {
       warnings: 0,
       infos: 0,
     });
+  });
+});
+
+describe('sameElements', () => {
+  const rect = { x: 1, y: 2, width: 3, height: 4, top: 2, left: 1, right: 4, bottom: 6 };
+  const el = (src: string, extra: object = {}) => ({ src, tag: 'div', rect, ...extra });
+
+  it('treats repeated frames as equal', () => {
+    expect(sameElements([el('a:1:1')], [el('a:1:1')])).toBe(true);
+    expect(sameElements([], [])).toBe(true);
+  });
+
+  it('detects geometry, length, and error changes', () => {
+    expect(sameElements([el('a:1:1')], [el('a:1:1', { rect: { ...rect, width: 9 } })])).toBe(false);
+    expect(sameElements([el('a:1:1')], [])).toBe(false);
+    expect(sameElements([el('a:1:1')], [el('a:1:1', { consoleErrors: ['x'] })])).toBe(false);
+    expect(sameElements([el('a:1:1')], [el('b:1:1')])).toBe(false);
   });
 });
