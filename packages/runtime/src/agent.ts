@@ -6,6 +6,7 @@ import {
 } from '@snoopui/core/runtime/measure.js';
 import { createOverlay, type Overlay, type OverlayItem } from '@snoopui/core/runtime/overlay.js';
 import {
+  compareInstanceRects,
   isDashboardMessage,
   type AgentMessage,
   type DashboardMessage,
@@ -118,8 +119,13 @@ async function run(options: AgentOptions): Promise<void> {
         return null;
       }
       const code = await response.text();
-      const axeModule = new Function('return ' + code)();
-      state.axeCore = axeModule.default ?? axeModule;
+      // The served file is axe-core's browser build, which sets `window.axe`.
+      const axeModule = new Function(`${code}\n;return window.axe;`)();
+      if (!axeModule) {
+        state.axeUnavailable = true;
+        return null;
+      }
+      state.axeCore = axeModule;
       return state.axeCore;
     } catch {
       state.axeUnavailable = true;
@@ -601,7 +607,7 @@ function findInstance(src: string, nth: number): Element | undefined {
     const rect = toOverlayRect(element);
     rects.set(element, { x: rect.x, y: rect.y });
   }
-  visible.sort((a, b) => rects.get(a)!.y - rects.get(b)!.y || rects.get(a)!.x - rects.get(b)!.x);
+  visible.sort((a, b) => compareInstanceRects(rects.get(a)!, rects.get(b)!));
   return visible[nth];
 }
 

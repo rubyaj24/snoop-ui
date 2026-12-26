@@ -21,6 +21,4 @@ export const PosixPathSchema = z
   .refine((value) => !value.includes('\\'), 'Use POSIX path separators');
 export type PosixPath = z.infer<typeof PosixPathSchema>;
 
-export function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
+export { compareStrings } from '../utils/compare.js';

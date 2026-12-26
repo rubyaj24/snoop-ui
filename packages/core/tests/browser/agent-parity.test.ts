@@ -284,6 +284,71 @@ describe.skipIf(!canRun)('runtime agent parity', () => {
     expect(Math.abs((rect?.x ?? -1) - group[nth]!.x)).toBeLessThanOrEqual(1);
   });
 
+  const INJECT_IMG = (src: string) => `(() => {
+    const img = document.createElement('img');
+    img.setAttribute('data-snoop-src', '${src}');
+    img.setAttribute('src', 'data:image/gif;base64,R0lGODlhAQABAAAAACw=');
+    img.style.cssText = 'display:block;width:40px;height:40px';
+    document.body.appendChild(img);
+  })()`;
+
+  it('sends styles first, then a follow-up detail with axe violations', async () => {
+    const src = 'src/AxeDelivery.tsx:1:1';
+    await page.evaluate(INJECT_IMG(src));
+    socket.send(JSON.stringify({ type: 'relay', payload: { kind: 'select', srcs: [src] } }));
+
+    const first = await inbox.next(
+      (entry) => entry.payload?.kind === 'detail' && entry.payload.detail?.src === src,
+    );
+    expect(first.payload?.detail?.axeViolations).toBeUndefined();
+
+    const followUp = await inbox.next(
+      (entry) =>
+        entry.payload?.kind === 'detail' &&
+        entry.payload.detail?.src === src &&
+        Boolean(entry.payload.detail.axeViolations),
+      30_000,
+    );
+    expect(followUp.payload?.detail?.axeViolations?.map((v) => v.id)).toContain('image-alt');
+  });
+
+  it('remembers a failed axe-core load and still delivers detail', async () => {
+    const src = 'src/AxeFailed.tsx:1:1';
+    const other = await browser.newPage(`${base}/`);
+    try {
+      await waitFor(
+        async () =>
+          (await other.evaluate<number>(`document.querySelectorAll('[data-snoop-src]').length`)) >
+          0,
+      );
+      await other.evaluate(`(() => {
+        window.__axeFetches = 0;
+        const original = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+          if (String(input).includes('axe-core')) {
+            window.__axeFetches += 1;
+            return Promise.resolve(new Response('', { status: 404 }));
+          }
+          return original(input, init);
+        };
+      })()`);
+      await other.evaluate(INJECT_IMG(src));
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        socket.send(JSON.stringify({ type: 'relay', payload: { kind: 'select', srcs: [src] } }));
+        const message = await inbox.next(
+          (entry) => entry.payload?.kind === 'detail' && entry.payload.detail?.src === src,
+        );
+        expect(message.payload?.detail?.src).toBe(src);
+        await new Promise((done) => setTimeout(done, 300));
+      }
+
+      expect(await other.evaluate<number>('window.__axeFetches')).toBe(1);
+    } finally {
+      await other.close();
+    }
+  });
+
   it('resolves the selected element style to a source file', async () => {
     const target = await page.evaluate<BrowserElement | undefined>(`(() => {
       const elements = ${COLLECT_ELEMENTS};

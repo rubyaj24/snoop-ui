@@ -58,6 +58,11 @@
       "import": "./dist/runtime/protocol.js",
       "default": "./dist/runtime/protocol.js"
     },
+    "./utils/compare.js": {
+      "types": "./dist/utils/compare.d.ts",
+      "import": "./dist/utils/compare.js",
+      "default": "./dist/utils/compare.js"
+    },
     "./utils/paths.js": {
       "types": "./dist/utils/paths.d.ts",
       "import": "./dist/utils/paths.js",

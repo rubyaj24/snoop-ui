@@ -4,6 +4,9 @@
  * helpers stay independent of the schema modules.
  */
 
+import { compareInstanceRects } from '@snoopui/core/runtime/protocol.js';
+import { compareStrings } from '@snoopui/core/utils/compare.js';
+
 export interface UsageSiteInput {
   target: string;
   from: string | null;
@@ -35,7 +38,7 @@ export function callSitesFor(
       col: site.col,
       fromName: site.from ? (names.get(site.from) ?? null) : null,
     }))
-    .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.col - b.col);
+    .sort((a, b) => compareStrings(a.file, b.file) || a.line - b.line || a.col - b.col);
 }
 
 export interface InstanceElement {
@@ -76,7 +79,7 @@ export function renderedInstances<T extends InstanceElement>(
   }
   return inside
     .filter((element) => element.src === rootSrc)
-    .sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+    .sort((a, b) => compareInstanceRects(a.rect, b.rect));
 }
 
 /** Next or previous index with wrap-around; -1 when there is nothing to step through. */

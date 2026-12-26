@@ -310,3 +310,15 @@ function isNumber(value: unknown): value is number {
 function isOptionalBoolean(value: unknown): boolean {
   return value === undefined || typeof value === 'boolean';
 }
+
+/**
+ * Order of rendered instances of one source: top to bottom, then left to right,
+ * on the rounded measured rect. The agent and the dashboard both use this so
+ * the `nth` the dashboard sends selects the element it is showing.
+ */
+export function compareInstanceRects(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): number {
+  return a.y - b.y || a.x - b.x;
+}
