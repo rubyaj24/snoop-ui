@@ -177,6 +177,14 @@ Demonstrates toggling Skeleton view to see structure-only wireframes.
 | **Badge**           | Runtime tag (e.g., `div`, `button`) |
 | **Open source**     | Editor link (if configured)         |
 
+### Inspector Tabs
+
+Props, Styles, Issues (with its count) and Tests are always visible. States,
+Cascade and Impact live under a **More** menu at the end of the row. When one of
+them is active, the button shows its name (for example "Cascade") with the active
+style. The menu closes on selection, Escape, or an outside click, and supports
+arrow-key navigation.
+
 ### Metadata Grid
 
 | Field       | Example                 |

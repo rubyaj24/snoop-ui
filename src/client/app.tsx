@@ -1,3 +1,11 @@
+import {
+  OVERFLOW_TABS,
+  PRIMARY_TABS,
+  isOverflowTab,
+  moreLabel,
+  tabLabel,
+  type InspectorTab,
+} from './inspector-tabs.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   connectSocket,
@@ -66,7 +74,6 @@ import { isUsagePath, isDiffPath } from './usage.js';
 
 type ConnectionState = 'connecting' | 'open' | 'closed';
 type ViewMode = 'canvas' | 'inspector';
-type InspectorTab = 'props' | 'styles' | 'issues' | 'tests' | 'states' | 'cascade' | 'impact';
 
 const CANVAS_PATH = '/__snoop/canvas.html';
 
@@ -237,6 +244,27 @@ export function App() {
   const [styles, setStyles] = useState<StyleIndex | null>(null);
   const [focusSrc, setFocusSrc] = useState<string | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('props');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMoreOpen(false);
+      moreRef.current?.querySelector<HTMLElement>('button')?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    moreRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreOpen]);
   const [testResult, setTestResult] = useState<ComponentTestResult | null>(null);
   const [testsLoading, setTestsLoading] = useState(false);
   const [testsError, setTestsError] = useState<string | null>(null);
@@ -1441,17 +1469,7 @@ export function App() {
               </div>
 
               <div class="tabs" role="tablist" aria-label="Inspector sections">
-                {(
-                  [
-                    ['props', 'Props'],
-                    ['styles', 'Styles'],
-                    ['issues', `Issues · ${selectedIssues}`],
-                    ['tests', 'Tests'],
-                    ['states', 'States'],
-                    ['cascade', 'Cascade'],
-                    ['impact', 'Impact'],
-                  ] as const
-                ).map(([id, label]) => (
+                {PRIMARY_TABS.map((id) => (
                   <button
                     key={id}
                     type="button"
@@ -1460,9 +1478,66 @@ export function App() {
                     class={inspectorTab === id ? 'tab is-active' : 'tab'}
                     onClick={() => setInspectorTab(id)}
                   >
-                    {label}
+                    {tabLabel(id, selectedIssues)}
                   </button>
                 ))}
+                <div class="tab-more" ref={moreRef}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isOverflowTab(inspectorTab)}
+                    aria-haspopup="menu"
+                    aria-expanded={moreOpen}
+                    class={isOverflowTab(inspectorTab) ? 'tab is-active' : 'tab'}
+                    onClick={() => setMoreOpen((open) => !open)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowDown' && !moreOpen) {
+                        event.preventDefault();
+                        setMoreOpen(true);
+                      }
+                    }}
+                  >
+                    {moreLabel(inspectorTab)}
+                    <span class="tab-caret" aria-hidden="true">
+                      ▾
+                    </span>
+                  </button>
+                  {moreOpen && (
+                    <div
+                      class="tab-menu"
+                      role="menu"
+                      aria-label="More inspector sections"
+                      onKeyDown={(event) => {
+                        const items = Array.from(
+                          event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+                        );
+                        const index = items.indexOf(document.activeElement as HTMLElement);
+                        if (event.key === 'ArrowDown') {
+                          event.preventDefault();
+                          items[(index + 1) % items.length]?.focus();
+                        } else if (event.key === 'ArrowUp') {
+                          event.preventDefault();
+                          items[(index - 1 + items.length) % items.length]?.focus();
+                        }
+                      }}
+                    >
+                      {OVERFLOW_TABS.map((id) => (
+                        <button
+                          key={id}
+                          type="button"
+                          role="menuitem"
+                          class={inspectorTab === id ? 'tab-menu-item is-active' : 'tab-menu-item'}
+                          onClick={() => {
+                            setInspectorTab(id);
+                            setMoreOpen(false);
+                          }}
+                        >
+                          {tabLabel(id)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {inspectorTab === 'props' && (
