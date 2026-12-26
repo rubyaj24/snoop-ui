@@ -18,6 +18,7 @@ function manifest(nodes: ComponentNode[], edges: Edge[]): Manifest {
     edges,
     errors: [],
     usageMap: {},
+    usageSites: [],
     deadComponents: [],
     unusedExports: [],
     jsxBlocks: [],

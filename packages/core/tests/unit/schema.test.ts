@@ -19,6 +19,7 @@ describe('manifest schema', () => {
       edges: [],
       errors: [],
       usageMap: {},
+      usageSites: [],
       deadComponents: [],
       unusedExports: [],
       jsxBlocks: [],
@@ -73,6 +74,11 @@ describe('manifest schema', () => {
         'cmp:src/A.tsx#A': ['cmp:src/B.tsx#B', 'cmp:src/C.tsx#C'],
         'cmp:src/Z.tsx#Z': ['cmp:src/A.tsx#A'],
       },
+      usageSites: [
+        { target: 'cmp:src/B.tsx#B', from: null, file: 'src/main.tsx', line: 9, col: 3 },
+        { target: 'cmp:src/A.tsx#A', from: 'cmp:src/Z.tsx#Z', file: 'src/Z.tsx', line: 4, col: 5 },
+        { target: 'cmp:src/A.tsx#A', from: null, file: 'src/Z.tsx', line: 2, col: 5 },
+      ],
       deadComponents: [
         { id: 'cmp:src/D.tsx#D', name: 'D', file: 'src/D.tsx', exportName: 'D' },
         { id: 'cmp:src/E.tsx#E', name: 'E', file: 'src/E.tsx', exportName: 'E' },
@@ -101,6 +107,11 @@ describe('manifest schema', () => {
       'cmp:src/A.tsx#A': ['cmp:src/B.tsx#B', 'cmp:src/C.tsx#C'],
       'cmp:src/Z.tsx#Z': ['cmp:src/A.tsx#A'],
     });
+    expect(sorted.usageSites.map((u) => `${u.target}@${u.file}:${u.line}`)).toEqual([
+      'cmp:src/A.tsx#A@src/Z.tsx:2',
+      'cmp:src/A.tsx#A@src/Z.tsx:4',
+      'cmp:src/B.tsx#B@src/main.tsx:9',
+    ]);
     expect(sorted.deadComponents.map((d) => d.name)).toEqual(['D', 'E']);
     expect(sorted.unusedExports.map((u) => u.exportName)).toEqual(['Button', 'helper']);
   });
