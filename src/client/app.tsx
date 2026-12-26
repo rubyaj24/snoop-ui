@@ -123,7 +123,7 @@ export function App() {
   const [elements, setElements] = useState<MeasuredElement[]>([]);
   const [detail, setDetail] = useState<ElementDetail | null>(null);
   // Source the agent reported as not rendered, so the panel stops saying "Reading…".
-  const [detailMissing, setDetailMissing] = useState<string | null>(null);
+  const [detailMissing, setDetailMissing] = useState<{ src: string; nth?: number } | null>(null);
   const [detailTimedOut, setDetailTimedOut] = useState(false);
   const [connectHintDue, setConnectHintDue] = useState(false);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsFile | null>(null);
@@ -449,7 +449,7 @@ export function App() {
           setDetailMissing(null);
           break;
         case 'detail-missing':
-          setDetailMissing(message.src);
+          setDetailMissing({ src: message.src, nth: message.nth });
           break;
         case 'click': {
           const componentId = containmentRef.current?.resolve(message.src);
@@ -840,7 +840,7 @@ export function App() {
   const detailWaiting = selectedSources.length > 0 && !activeDetail;
   useEffect(() => {
     setDetailMissing(null);
-  }, [selectionSrcs]);
+  }, [selectionSrcs, instanceIndex]);
   useEffect(() => {
     setDetailTimedOut(false);
     if (!detailWaiting || !agentConnected) return;
@@ -854,7 +854,10 @@ export function App() {
     return () => clearTimeout(timer);
   }, [agentConnected, viewMode]);
   const detailWait = detailWaitState({
-    missing: detailMissing !== null && selectionSrcs[0] === detailMissing,
+    missing:
+      detailMissing !== null &&
+      selectionSrcs[0] === detailMissing.src &&
+      detailMissing.nth === (instanceIndex >= 0 ? instanceIndex : undefined),
     timedOut: detailTimedOut,
   });
   /** Ask the agent again: re-send the selection, and nudge the preview to report. */

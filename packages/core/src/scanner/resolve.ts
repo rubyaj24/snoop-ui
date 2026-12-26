@@ -1,6 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { dirname, extname, resolve } from 'node:path';
 import { relativePosix } from '../utils/paths.js';
+import { compareStrings } from '../utils/compare.js';
 import { loadTsconfigPaths } from './tsconfig-paths.js';
 
 const RESOLVABLE_EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js', '.mts', '.mjs', '.cts', '.cjs'];
@@ -25,10 +26,10 @@ export function createImportResolver(
   const tsconfig = loadTsconfigPaths(cwd);
   // Longest pattern prefix first so `@/components/*` beats `@/*`.
   const mappings = [...tsconfig.paths].sort(
-    (a, b) => b.pattern.length - a.pattern.length || a.pattern.localeCompare(b.pattern),
+    (a, b) => b.pattern.length - a.pattern.length || compareStrings(a.pattern, b.pattern),
   );
   const aliases = Object.entries(options.aliases ?? {}).sort(
-    ([a], [b]) => b.length - a.length || a.localeCompare(b),
+    ([a], [b]) => b.length - a.length || compareStrings(a, b),
   );
 
   const tryBase = (base: string): string | undefined => {
