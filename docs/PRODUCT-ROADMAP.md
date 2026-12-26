@@ -3,6 +3,13 @@
 > **Status:** Proposed product direction and release sequence  
 > **Last updated:** 2026-12-26  
 > **Repository:** rubyaj24/snoop-ui  
+> **Reconciliation (2026-12-26):** This roadmap is adopted as the product sequencing document, with the constraints in the AGENTS.md decision log (2026-12-26). AGENTS.md wins where they conflict.
+> - CW-1 (three-pane `/ui`) and CW-3 (per-component tests) already shipped, so the section 14 checklist starts from the existing workspace rather than rebuilding it.
+> - The section 7 technical stack is **proposed, not adopted** where it conflicts with AGENTS.md: React + Vite + Tailwind workspace UI, Fastify, SQLite, and Electron are not adopted. The dashboard stays Preact + plain CSS on the Connect + `ws` server.
+> - Releases 0.10 (Git workflows) and 0.11 (contextual agent) are **deferred** pending an explicit amendment of AGENTS.md principle 3 (no AI, no outbound network calls).
+> - Playwright and Storybook integrations must be separate optional packages, not part of the core install.
+> - The older 0.6 cascade/impact/diff work is implemented (shipped in 0.5.0), not "to be scheduled".
+>
 > **Purpose:** A staged, achievable plan for building Snoop through complete release outcomes rather than trying to ship the entire product vision at once.
 
 ---
@@ -249,7 +256,7 @@ Scope:
 - Responsive viewport controls and breakpoint inspection.
 - Screenshot capture and visual comparison.
 - Overflow, clipping and layout diagnostics.
-- Cascade inspection and token impact features from the existing technical plan.
+- Cascade inspection and token impact features (already implemented in 0.5.0; see `0.6-cascade-impact-plan.md`). Remaining work here is integrating them into the workspace, not building them.
 - Light/dark and provider-aware preview improvements.
 
 **Release gate:** Select an element and inspect accurate measured geometry; trace styles to source where evidence supports it; distinguish exact, inferred and unavailable source mappings; compare supported viewport outputs.
@@ -348,6 +355,8 @@ Do not claim universal framework support until each adapter has a documented cap
 ---
 
 ## 7. Technical stack and integration choices
+
+**Proposed, not adopted** where this table conflicts with AGENTS.md (React + Vite + Tailwind workspace UI, Fastify, SQLite, Electron). The dashboard stays Preact + plain CSS; the server stays Connect + `ws`. Playwright must be a separate optional package.
 
 These are proposed choices for the product direction. Audit existing dependencies and working implementations before replacing anything.
 
@@ -532,13 +541,15 @@ Existing documents to preserve and reconcile:
 - AGENTS.md — current coding-agent instructions and locked implementation decisions.
 - docs/0.6-cascade-impact-plan.md — detailed technical plan for cascade, token impact and snapshot diff.
 
-The proposed roadmap changes the order and scope of product milestones. In particular, the new 0.6 milestone prioritizes the workspace foundation, while the older 0.6 cascade/impact work remains valid technical work to be scheduled under the visual-inspection milestone.
+The proposed roadmap changes the order and scope of product milestones. In particular, the new 0.6 milestone prioritizes the workspace foundation, while the older 0.6 cascade/impact work is already implemented and shipped in 0.5.0; it is not pending scheduling.
 
 **Before implementation begins on a milestone that conflicts with the current handbook or AGENTS instructions, reconcile those documents deliberately.** Do not leave contradictory instructions for contributors or coding agents.
 
 ---
 
 ## 14. Immediate next actions
+
+> CW-1 and CW-3 already shipped. Treat the items below as work on top of the existing three-pane `/ui`, not a rebuild.
 
 For the next development cycle, focus only on the 0.6.0 Workspace Foundation:
 

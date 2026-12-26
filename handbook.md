@@ -61,6 +61,21 @@ The plan below through 0.4 records what shipped as 0.5.0. **0.5–0.8 and "v1
 folded into the workbench slices as needed rather than shipped as separate 0.x
 releases.
 
+**Roadmap relationship (2026-12-26, see the AGENTS.md decision log).**
+`docs/PRODUCT-ROADMAP.md` is the product sequencing document; this handbook
+stays the strategy and dependency reference, and `AGENTS.md` wins on safety and
+scope. Mapping: CW-1 and CW-3 are done and correspond to roadmap 0.6 Workspace
+Foundation and part of 0.7 Component Laboratory; CW-2 folds into 0.7; CW-4 folds
+into 0.7/0.8. Roadmap 0.10 (Git workflows including fetch/pull/push) and 0.11
+(contextual agent/AI) are **deferred and not authorized**: no AI and no outbound
+network calls (section 2 and 5.10) stay in force until an explicit later
+decision amends them. Playwright and Storybook integrations must be optional
+separate packages. The stack is unchanged: Preact 11 plus plain CSS, and the
+Connect middleware plus `ws` server; the roadmap's React/Tailwind/Fastify/
+SQLite/Electron rows are proposals, not adopted. Naming: the old "0.6"
+(cascade/impact/diff) shipped in 0.5.0, while roadmap "0.6.0" means Workspace
+Foundation.
+
 ---
 
 Summarised from the Use Cases and Features doc (historical roadmap).
@@ -179,6 +194,8 @@ Summarised from the Use Cases and Features doc (historical roadmap).
 
 Start as a single package with internal folders and split into a monorepo when a boundary hurts. Splitting early costs more than it saves.
 
+> **Update (2026-12-26):** the repo is now a pnpm workspace (`packages/*`, `examples/*`) with a legacy root `src/` tree still tracked; see AGENTS.md section 7. Do not add packages beyond the existing set without a boundary that hurts.
+
 ### Data flow
 
 1. **Scan (static):** parse source into ASTs; find components, props, imports and styling; build the manifest.
@@ -273,7 +290,7 @@ Versions are intentionally omitted here: pin exact versions in the lockfile, tes
 
 ### Optional dependencies
 
-- `playwright` for the headless `scan --measure` mode (static manifest with measured sizes). Optional so the default install stays small.
+- `playwright` for the headless `scan --measure` mode (static manifest with measured sizes). Optional so the default install stays small. Any Playwright or Storybook integration ships as a separate optional package, never in the core install (AGENTS.md section 12).
 
 ### Development dependencies
 
@@ -387,6 +404,8 @@ Maintain a **real-repo corpus** of 5 to 10 open-source React projects across Vit
 6. **Open source** with clear contribution guides and good-first-issues built from the rule list; rules are an easy way for others to contribute.
 
 ### 5.10 AI strategy
+
+> **Update (2026-12-26):** roadmap 0.11 (contextual agent/AI) and 0.10 (Git fetch/pull/push) are deferred and not authorized. AGENTS.md principle 3 and section 12 apply until an explicit decision amends them.
 
 - Not in the MVP or v1. Whether AI ever joins core is undecided; the default is a separate opt-in package.
 - Consider a separate opt-in `@snoop-ui/ai` package only when users repeatedly ask for explanations or fixes that rules cannot provide, many issues remain unfixable automatically, and a real case corpus exists to evaluate suggestions.
