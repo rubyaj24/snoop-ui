@@ -84,6 +84,34 @@ try {
 
   assert.equal(manifest.errors.length, 0, 'The demo scan reported source errors');
 
+  // Workbench data contract: a component with a source location and usage
+  // sites, plus the diagnostics, tests, and capabilities APIs the UI reads.
+  const withLoc = manifest.nodes.find((node) => node.name === 'Button');
+  assert.ok(withLoc?.loc?.start?.line > 0, 'Button has no source location');
+  const sites = (manifest.usageSites ?? []).filter((site) => site.target === withLoc.id);
+  assert.ok(sites.length > 0, 'Button has no recorded usage sites');
+  for (const site of sites) {
+    assert.ok(site.file && site.line > 0 && site.col > 0, 'A usage site is missing its location');
+  }
+
+  const diagnostics = await (await fetch(`${snoopBase}/__snoop/diagnostics`)).json();
+  assert.ok(Array.isArray(diagnostics.diagnostics), 'The diagnostics API returned no list');
+
+  const testsResponse = await fetch(
+    `${snoopBase}/__snoop/tests?component=${encodeURIComponent(withLoc.id)}`,
+    { headers: { 'x-snoop-token': session.token } },
+  );
+  assert.equal(testsResponse.status, 200, 'The tests API did not answer');
+  const tests = await testsResponse.json();
+  assert.equal(tests.componentId, withLoc.id);
+  assert.ok(Array.isArray(tests.diagnostics) && Array.isArray(tests.tests));
+
+  const caps = session.capabilities;
+  assert.ok(caps, 'The session does not report capabilities');
+  assert.equal(caps.framework, 'next');
+  assert.ok(typeof caps.react === 'string' && caps.react.length > 0, 'React was not detected');
+  assert.ok('testRunner' in caps, 'The session capabilities omit testRunner');
+
   socket = new WebSocket(`${snoopBase.replace('http', 'ws')}/__snoop/ws?token=${session.token}`, {
     headers: { Origin: `http://127.0.0.1:${appPort}` },
   });
