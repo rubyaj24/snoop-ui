@@ -197,6 +197,7 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
             clientDir,
             root: cwd,
             canvas: true,
+            framework: 'vite',
             basePath,
             appUrl,
             sweep: config.sweep,

@@ -3,6 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { parseMeasuredPayload } from '../runtime/protocol.js';
 import type { SweepConfig } from '../schema/config.js';
+import type { Framework } from '../schema/session.js';
+import { detectCapabilities } from './capabilities.js';
 import { createOriginSet, normalizeOrigin } from './origins.js';
 import type { ScanService } from './service.js';
 import { runComponentTests } from './tests.js';
@@ -21,6 +23,8 @@ export interface SnoopMiddlewareOptions {
   clientDir: string;
   /** Project root used to locate the local Vitest/Jest runner and test files. */
   root?: string;
+  /** Host framework, reported in the session capabilities. Defaults to `unknown`. */
+  framework?: Framework;
   /** Whether the adapter serves the isolated component canvas. */
   canvas?: boolean;
   basePath?: string;
@@ -161,6 +165,9 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
           basePath,
           appUrl,
           canvas: options.canvas ?? false,
+          ...(options.root
+            ? { capabilities: detectCapabilities(options.root, options.framework ?? 'unknown') }
+            : {}),
           sweep: options.sweep ?? DEFAULT_SWEEP,
           ...(options.editor ? { editor: options.editor } : {}),
         });

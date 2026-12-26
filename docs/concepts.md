@@ -74,8 +74,10 @@ and source tags must be absent from production builds. See
 The Vite plugin serves a read-only dashboard at `basePath` (default `/ui`) and
 a small API under `/__snoop`:
 
-- `/__snoop/session` returns a per-session token, the dashboard path, and the
-  preview URL.
+- `/__snoop/session` returns a per-session token, the dashboard path, the
+  preview URL, and `capabilities`: the framework (`vite`, `next`), React and
+  Tailwind versions, and the local test runner, read from the project's
+  `package.json`.
 - `/__snoop/manifest` returns the current manifest, in exactly the shape that
   `snoop scan` writes to disk.
 - `/__snoop/status` returns the scan state (`idle`, `scanning`, `ready`,

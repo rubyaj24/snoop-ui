@@ -84,6 +84,11 @@
       "import": "./dist/schema/diagnostics.js",
       "default": "./dist/schema/diagnostics.js"
     },
+    "./schema/session.js": {
+      "types": "./dist/schema/session.d.ts",
+      "import": "./dist/schema/session.js",
+      "default": "./dist/schema/session.js"
+    },
     "./schema/manifest.js": {
       "types": "./dist/schema/manifest.d.ts",
       "import": "./dist/schema/manifest.js",
