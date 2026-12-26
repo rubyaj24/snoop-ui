@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { compareInstanceRects } from '@snoopui/core/runtime/protocol.js';
 import {
   DEFAULT_PANELS,
   PANEL_STORAGE_KEY,
@@ -159,5 +160,39 @@ describe('isActiveRoute', () => {
     expect(isActiveRoute('inspector', '/a', '/a')).toBe(true);
     expect(isActiveRoute('canvas', '/a', '/a')).toBe(false);
     expect(isActiveRoute('inspector', '/a', undefined)).toBe(false);
+  });
+});
+
+describe('ordering shared with the agent', () => {
+  it('sorts call sites by code unit, not locale', () => {
+    const sites = [
+      { target: 'cmp:c#Card', from: null, file: 'src/a.tsx', line: 1, col: 1 },
+      { target: 'cmp:c#Card', from: null, file: 'src/B.tsx', line: 1, col: 1 },
+    ];
+    expect(callSitesFor(sites, nodes, 'cmp:c#Card').map((site) => site.file)).toEqual([
+      'src/B.tsx',
+      'src/a.tsx',
+    ]);
+  });
+
+  it('orders rendered instances with the comparator the agent uses', () => {
+    const rects = [
+      { x: 20, y: 5 },
+      { x: 0, y: 10 },
+      { x: 0, y: 5 },
+    ];
+    const elements = rects.map((rect) => ({
+      src: 'src/a.tsx:1:1',
+      rect: { ...rect, width: 1, height: 1 },
+    }));
+    const expected = [...rects].sort(compareInstanceRects);
+    expect(
+      renderedInstances(elements, () => true).map(({ rect }) => ({ x: rect.x, y: rect.y })),
+    ).toEqual(expected);
+    expect(expected).toEqual([
+      { x: 0, y: 5 },
+      { x: 20, y: 5 },
+      { x: 0, y: 10 },
+    ]);
   });
 });
