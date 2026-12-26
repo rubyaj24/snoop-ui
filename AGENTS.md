@@ -241,7 +241,9 @@ snoop-ui/
 ├─ packages/
 ├─ scripts/
 ├─ src/client/
-└─ tests/unit/client-*.test.ts
+└─ tests/
+   ├─ golden/demo.manifest.json   (shared golden read by packages/core tests)
+   └─ unit/client-*.test.ts
 ```
 
 ## 8. Commands
