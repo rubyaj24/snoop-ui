@@ -40,7 +40,7 @@ There is no footer status bar. Its connection, app-connected, scan status, and c
 
 ## Explorer (Left)
 
-The Explorer has a mode toggle, search, the tree, status filters, and a rescan button. It no longer holds a usage card, a second "Components" title, or the Foundations section. Design tokens now live in the Inspector under Appearance.
+The Explorer has a mode toggle, search, the tree, status filters, and a rescan button. It no longer holds a usage card, a second "Components" title, or the Foundations section; the parent list ("Rendered by ...") is in the Inspector subtitle. Design tokens now live in the Inspector under Appearance.
 
 ### Modes
 
