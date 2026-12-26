@@ -193,8 +193,8 @@ export function App() {
 
   const refreshIframe = useCallback(() => {
     const iframe = iframeRef.current;
-    if (iframe && iframe.src) {
-      iframe.src = iframe.src;
+    if (iframe?.contentWindow) {
+      iframe.contentWindow.location.reload();
     }
   }, []);
 
