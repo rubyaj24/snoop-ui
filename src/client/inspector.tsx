@@ -15,6 +15,7 @@ import { StatesPanel } from './states-panel.js';
 import { CascadeView } from './cascade-view.js';
 import { ImpactView } from './impact-view.js';
 import type { ViewMode } from './types.js';
+import type { CallSite } from './component-usages.js';
 
 const MAX_STYLE_CARDS = 12;
 
@@ -27,6 +28,11 @@ export interface InspectorProps {
   usageCount: number;
   selectedLine: number | undefined;
   editorHref: string | null;
+  callSites: CallSite[];
+  siteHref(site: CallSite): string | null;
+  instances: MeasuredElement[];
+  instanceIndex: number;
+  stepInstance(direction: 1 | -1): void;
   skeleton: SkeletonRow[];
   showSkeleton: boolean;
   inspectorTab: InspectorTab;
@@ -62,6 +68,11 @@ export function Inspector({
   usageCount,
   selectedLine,
   editorHref,
+  callSites,
+  siteHref,
+  instances,
+  instanceIndex,
+  stepInstance,
   skeleton,
   showSkeleton,
   inspectorTab,
@@ -287,6 +298,99 @@ export function Inspector({
                       <div class="skeleton-row">+{skeleton.length - 5} more</div>
                     )}
                   </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {inspectorTab === 'usages' && (
+        <div class="style-declarations">
+          {!selected ? (
+            <div class="muted-note">Select a component to see where it is used.</div>
+          ) : (
+            <>
+              <span class="section-title">Definition</span>
+              <div class="style-declaration">
+                <span class="decl-file">
+                  {formatLocation({ file: selected.file, line: selectedLine ?? 1 })}
+                </span>
+                {editorHref && (
+                  <a class="link-button" href={editorHref}>
+                    Reveal source
+                  </a>
+                )}
+              </div>
+              <span class="section-title">Call sites · {callSites.length}</span>
+              {callSites.length === 0 ? (
+                <div class="muted-note">
+                  No JSX call sites found for {selected.name}. It may be rendered by a router, lazy
+                  import, or other dynamic code.
+                </div>
+              ) : (
+                callSites.map((site) => {
+                  const href = siteHref(site);
+                  const label = formatLocation({ file: site.file, line: site.line });
+                  return (
+                    <div class="style-declaration" key={`${site.file}:${site.line}:${site.col}`}>
+                      <div class="decl-header">
+                        <span class="decl-label">{site.fromName ?? 'Module level'}</span>
+                        <span class="decl-value">col {site.col}</span>
+                      </div>
+                      {href ? (
+                        <a class="decl-file" href={href} title="Open in editor">
+                          {label}
+                        </a>
+                      ) : (
+                        <span class="decl-file">{label}</span>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+              <span class="section-title">Rendered instances · {instances.length}</span>
+              {instances.length === 0 ? (
+                <div class="muted-note">
+                  {agentConnected
+                    ? `${selected.name} is not rendered in the current ${viewMode === 'canvas' ? 'canvas' : 'page'}.`
+                    : 'Waiting for the preview to connect.'}
+                </div>
+              ) : (
+                <div class="style-declaration">
+                  <div class="decl-header">
+                    <span class="decl-label">
+                      {instanceIndex < 0
+                        ? 'None selected'
+                        : `${instanceIndex + 1} of ${instances.length}`}
+                    </span>
+                    <span class="decl-value">
+                      <button
+                        type="button"
+                        class="link-button"
+                        aria-label="Previous instance"
+                        onClick={() => stepInstance(-1)}
+                      >
+                        Prev
+                      </button>{' '}
+                      <button
+                        type="button"
+                        class="link-button"
+                        aria-label="Next instance"
+                        onClick={() => stepInstance(1)}
+                      >
+                        Next
+                      </button>
+                    </span>
+                  </div>
+                  {instances[instanceIndex] && (
+                    <span class="decl-source">
+                      {Math.round(instances[instanceIndex].rect.width)} ×{' '}
+                      {Math.round(instances[instanceIndex].rect.height)} at (
+                      {Math.round(instances[instanceIndex].rect.x)},{' '}
+                      {Math.round(instances[instanceIndex].rect.y)})
+                    </span>
+                  )}
                 </div>
               )}
             </>

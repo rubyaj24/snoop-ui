@@ -1,7 +1,9 @@
+import { useState } from 'preact/hooks';
 import type { ScanSnapshot, ScanStatus, SessionInfo } from './api.js';
 import { connectionLabel, scanSummary } from './status.js';
 import type { ConnectionState } from './types.js';
 import { headerSummary } from './workspace-layout.js';
+import type { CapabilityReport } from './component-usages.js';
 
 export interface HeaderProps {
   host: string;
@@ -16,6 +18,7 @@ export interface HeaderProps {
   status: ScanStatus;
   stats: { files: number; cachedFiles: number } | undefined;
   drawerOpen: boolean;
+  capabilityReport: CapabilityReport;
   openDiagnostics(): void;
   goTo(target: string): void;
 }
@@ -33,9 +36,11 @@ export function Header({
   status,
   stats,
   drawerOpen,
+  capabilityReport,
   openDiagnostics,
   goTo,
 }: HeaderProps) {
+  const [capsOpen, setCapsOpen] = useState(false);
   const base = basePath.replace(/\/+$/, '');
   const nav = [
     { label: 'Workbench', href: basePath, current: !usagePage && !diffPage },
@@ -95,6 +100,47 @@ export function Header({
         >
           {headerSummary(snapshot ? snapshot.manifest.nodes.length : null, issueTotal)}
         </button>
+        <div class="capabilities">
+          <button
+            type="button"
+            class={capsOpen ? 'btn btn-secondary is-active' : 'btn btn-secondary'}
+            aria-expanded={capsOpen}
+            aria-controls="capability-report"
+            onClick={() => setCapsOpen(!capsOpen)}
+          >
+            Capabilities
+          </button>
+          {capsOpen && (
+            <div
+              class="capability-popover"
+              id="capability-report"
+              role="dialog"
+              aria-label="Capability report"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setCapsOpen(false);
+              }}
+            >
+              <dl class="capability-facts">
+                {capabilityReport.facts.map((fact) => (
+                  <div key={fact.label}>
+                    <dt>{fact.label}</dt>
+                    <dd>{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <ul class="capability-features">
+                {capabilityReport.features.map((feature) => (
+                  <li key={feature.name} class={feature.available ? 'is-on' : 'is-off'}>
+                    <span>
+                      {feature.available ? 'Available' : 'Unavailable'} · {feature.name}
+                    </span>
+                    {feature.reason && <span class="decl-source">{feature.reason}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
         <a class="btn btn-secondary" href={session?.appUrl ?? '/'} target="_blank" rel="noreferrer">
           Open app
         </a>

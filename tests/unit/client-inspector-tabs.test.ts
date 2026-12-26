@@ -36,6 +36,8 @@ describe('inspector sections', () => {
   it('labels sub-views', () => {
     expect(tabLabel('code')).toBe('Source');
     expect(tabLabel('cascade')).toBe('Cascade');
+    expect(tabLabel('usages')).toBe('Usages');
+    expect(sectionForTab('usages')).toBe('code');
   });
 
   it('classifies the selection for empty states', () => {

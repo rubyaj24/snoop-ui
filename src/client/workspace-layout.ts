@@ -10,7 +10,7 @@ export const INSPECTOR_SECTIONS: readonly {
 }[] = [
   { id: 'properties', label: 'Properties', tabs: ['props', 'states'] },
   { id: 'appearance', label: 'Appearance', tabs: ['styles', 'cascade', 'impact', 'tokens'] },
-  { id: 'code', label: 'Code', tabs: ['code'] },
+  { id: 'code', label: 'Code', tabs: ['code', 'usages'] },
   { id: 'quality', label: 'Quality', tabs: ['issues'] },
 ];
 
