@@ -278,6 +278,8 @@ export async function startSnoopServer(opts: {
   runtime: boolean;
   port?: number;
   allowedOrigins?: string[];
+  /** Project directory. Defaults to `process.cwd()`. */
+  cwd?: string;
 }): Promise<number> {
   const shared = globalThis as GlobalWithServer;
   shared[SERVER_KEY] ??= launchSnoopServer(opts);
@@ -329,6 +331,8 @@ async function launchSnoopServer(opts: {
   runtime: boolean;
   port?: number;
   allowedOrigins?: string[];
+  /** Project directory. Defaults to `process.cwd()`. */
+  cwd?: string;
 }): Promise<RunningServer> {
   const port = resolveSnoopPort(opts.port);
   const allowedOrigins = resolveAppOrigins(opts.allowedOrigins);
@@ -340,7 +344,7 @@ async function launchSnoopServer(opts: {
   const clientDir = findClientDir();
   const agentFile = resolve(__dirname, 'agent', 'agent.js');
 
-  const cwd = process.cwd();
+  const cwd = opts.cwd ?? process.cwd();
   const config = await loadSnoopConfig(cwd);
 
   const scanService = createScanService({

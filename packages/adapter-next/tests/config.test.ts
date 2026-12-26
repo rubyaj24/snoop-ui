@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startSnoopServer, stopSnoopServer } from '../src/index.js';
 
 const options = { basePath: '/ui', appUrl: '/', cache: false, runtime: true };
-const originalCwd = process.cwd();
 let project: string;
 
 async function freePort(): Promise<number> {
@@ -20,7 +19,7 @@ async function freePort(): Promise<number> {
 
 async function start(): Promise<number> {
   const port = await freePort();
-  await startSnoopServer({ ...options, port });
+  await startSnoopServer({ ...options, port, cwd: project });
   return port;
 }
 
@@ -41,11 +40,9 @@ beforeEach(async () => {
     join(project, 'package.json'),
     JSON.stringify({ name: 'p', devDependencies: { react: '^19.0.0' } }),
   );
-  process.chdir(project);
 });
 
 afterEach(async () => {
-  process.chdir(originalCwd);
   await stopSnoopServer();
   vi.restoreAllMocks();
   await rm(project, { recursive: true, force: true });
