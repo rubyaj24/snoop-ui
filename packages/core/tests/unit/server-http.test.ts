@@ -213,6 +213,33 @@ describe('createSnoopMiddleware', () => {
     expect(await session.json()).toMatchObject({ canvas: true });
   });
 
+  it('reports detected project capabilities in the session', async () => {
+    clientDir = await createClientDir();
+    const root = await mkdtemp(join(tmpdir(), 'snoop-caps-'));
+    try {
+      await writeFile(
+        join(root, 'package.json'),
+        JSON.stringify({
+          dependencies: { react: '^19.0.0' },
+          devDependencies: { tailwindcss: '^4.1.0' },
+        }),
+      );
+      const url = await start({ service: createService(), clientDir, root, framework: 'next' });
+
+      const session = (await (await fetch(`${url}/__snoop/session`)).json()) as {
+        capabilities: unknown;
+      };
+      expect(session.capabilities).toEqual({
+        framework: 'next',
+        react: '^19.0.0',
+        tailwind: '^4.1.0',
+        testRunner: null,
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('serves dashboard assets from the API prefix', async () => {
     clientDir = await createClientDir();
     const url = await start();
