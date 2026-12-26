@@ -1,10 +1,17 @@
-import type { Dispatch, StateUpdater } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { ComponentNode } from '@snoopui/core/schema/manifest.js';
 import type { ScanSnapshot, SessionInfo } from './api.js';
-import type { TokenCategory, TokenStat } from './insights.js';
 import type { ComponentTreeItem, DiagnosticCounts, ManifestIndex } from './tree.js';
 import { Icons } from './icons.js';
-import type { ViewMode } from './types.js';
+import {
+  STATUS_FILTERS,
+  filterByStatus,
+  routeStatus,
+  type StatusFilter,
+} from './explorer-filters.js';
+import type { RouteResult, ViewMode } from './types.js';
+
+type ExplorerMode = 'application' | 'components';
 
 export interface ExplorerProps {
   session: SessionInfo | null;
@@ -15,21 +22,17 @@ export interface ExplorerProps {
   setQuery(value: string): void;
   refresh(): void;
   selectedId: string | null;
-  selected: ComponentNode | null;
   selectComponent(id: string): void;
   collapsed: ReadonlySet<string>;
   toggleCollapsed(id: string): void;
   diagnosticCounts: Map<string, DiagnosticCounts>;
   deadIds: ReadonlySet<string>;
-  foundationToken: TokenStat | undefined;
-  tokenList: TokenStat[];
-  tokenFilter: TokenCategory | null;
-  setTokenFilter: Dispatch<StateUpdater<TokenCategory | null>>;
-  usageLabel: string;
-  parents: readonly ComponentNode[];
-  isCurrentlyRendered: boolean;
-  viewMode: ViewMode;
+  discoveredRoutes: readonly string[];
+  routeResults: ReadonlyMap<string, RouteResult>;
   currentRoute: string;
+  viewMode: ViewMode;
+  setViewMode(mode: ViewMode): void;
+  navigateIframe(url: string): void;
 }
 
 export function Explorer({
@@ -41,26 +44,46 @@ export function Explorer({
   setQuery,
   refresh,
   selectedId,
-  selected,
   selectComponent,
   collapsed,
   toggleCollapsed,
   diagnosticCounts,
   deadIds,
-  foundationToken,
-  tokenList,
-  tokenFilter,
-  setTokenFilter,
-  usageLabel,
-  parents,
-  isCurrentlyRendered,
-  viewMode,
+  discoveredRoutes,
+  routeResults,
   currentRoute,
+  viewMode,
+  setViewMode,
+  navigateIframe,
 }: ExplorerProps) {
+  const [mode, setMode] = useState<ExplorerMode>('components');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const searching = query.trim() !== '';
+  const statusFiltered = statusFilter !== 'all';
+  const visible = filterByStatus(filtered, statusFilter, diagnosticCounts, deadIds);
+
+  const openRoute = (route: string) => {
+    if (!session) return;
+    setViewMode('inspector');
+    navigateIframe(new URL(route, session.appUrl).href);
+  };
+
   return (
-    <aside class="explorer" aria-label="Component explorer">
+    <aside class="explorer" aria-label="Explorer">
       <div class="explorer-heading">
-        <span class="explorer-title">Components</span>
+        <div class="segmented" role="group" aria-label="Explorer mode">
+          {(['application', 'components'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              class={mode === id ? 'segmented-item is-active' : 'segmented-item'}
+              aria-pressed={mode === id}
+              onClick={() => setMode(id)}
+            >
+              {id === 'application' ? 'Application' : 'Components'}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           class="btn-ghost-icon"
@@ -73,116 +96,109 @@ export function Explorer({
         </button>
       </div>
 
-      <label class="explorer-search">
-        {Icons.search}
-        <input
-          type="search"
-          class="search-input"
-          placeholder="Find component…"
-          aria-label="Find component"
-          value={query}
-          onInput={(e) => setQuery(e.currentTarget.value)}
-        />
-        <span class="kbd" aria-hidden="true">
-          ⌘ K
-        </span>
-      </label>
-
-      <section class="explorer-section" aria-label="Components">
-        <span class="section-title">Components</span>
-        {!snapshot ? (
-          <div class="muted-note">Scanning the project…</div>
-        ) : index && index.nodes.length === 0 ? (
-          <div class="empty-note">
-            <strong>No components found</strong>
-            <p>
-              Snoop only lists exported components that return JSX. Check the <code>include</code>{' '}
-              and <code>exclude</code> patterns in <code>snoop.config.ts</code>.
-            </p>
-          </div>
-        ) : query.trim() ? (
-          <FlatTree
-            nodes={filtered}
-            selectedId={selectedId}
-            onSelect={selectComponent}
-            diagnosticCounts={diagnosticCounts}
-            deadIds={deadIds}
-          />
-        ) : (
-          <Tree
-            items={index!.roots}
-            selectedId={selectedId}
-            collapsed={collapsed}
-            onSelect={selectComponent}
-            onToggle={toggleCollapsed}
-            diagnosticCounts={diagnosticCounts}
-            deadIds={deadIds}
-          />
-        )}
-      </section>
-
-      <section class="explorer-section" aria-label="Foundations">
-        <span class="section-title">Foundations</span>
-        {foundationToken ? (
-          <div class="foundation-card">
-            <span class="foundation-token">{foundationToken.name}</span>
-            <span class="foundation-usage">
-              {foundationToken.value}
-              {foundationToken.references > 0 &&
-                ` · ${foundationToken.references} CSS ${foundationToken.references === 1 ? 'reference' : 'references'}`}
+      {mode === 'application' ? (
+        <section class="explorer-section" aria-label="Application routes">
+          {discoveredRoutes.length === 0 ? (
+            <div class="muted-note">
+              No routes yet. Run a route sweep from the diagnostics drawer to list the pages Snoop
+              can reach.
+            </div>
+          ) : (
+            <ul class="tree route-list">
+              {discoveredRoutes.map((route) => {
+                const status = routeStatus(route, routeResults);
+                const active = viewMode === 'inspector' && route === currentRoute;
+                return (
+                  <li key={route} role="none">
+                    <button
+                      type="button"
+                      class={
+                        active
+                          ? 'tree-item-select route-item is-selected'
+                          : 'tree-item-select route-item'
+                      }
+                      onClick={() => openRoute(route)}
+                    >
+                      <span class="tree-item-text">{route}</span>
+                      <span class="tree-item-status">
+                        <span
+                          class={status.hasIssues ? 'status-dot has-issues' : 'status-dot'}
+                          aria-hidden="true"
+                        />
+                        {status.label}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <>
+          <label class="explorer-search">
+            {Icons.search}
+            <input
+              type="search"
+              class="search-input"
+              placeholder="Find component…"
+              aria-label="Find component"
+              value={query}
+              onInput={(e) => setQuery(e.currentTarget.value)}
+            />
+            <span class="kbd" aria-hidden="true">
+              ⌘ K
             </span>
-            {foundationToken.hardcoded > 0 && (
-              <span class="foundation-conflict">
-                {foundationToken.hardcoded} hardcoded{' '}
-                {foundationToken.hardcoded === 1 ? 'match' : 'matches'}
-              </span>
-            )}
-          </div>
-        ) : (
-          <div class="muted-note">
-            {tokenList.length === 0 ? 'No design tokens found.' : 'No tokens in this group.'}
-          </div>
-        )}
-        <div class="foundation-links">
-          {(['colors', 'typography'] as const).map((category) => (
-            <button
-              key={category}
-              type="button"
-              class={tokenFilter === category ? 'link-button is-active' : 'link-button'}
-              aria-pressed={tokenFilter === category}
-              onClick={() => setTokenFilter(tokenFilter === category ? null : category)}
-            >
-              {category === 'colors' ? 'Colors' : 'Typography'}
-            </button>
-          ))}
-        </div>
-      </section>
+          </label>
 
-      <div class="usage-tip">
-        <span class="usage-label">Component usage</span>
-        <span class="usage-value">{selected ? usageLabel : 'No component selected'}</span>
-        <span class="usage-link">
-          {parents.length > 0
-            ? `Rendered by ${parents.map((parent) => parent.name).join(', ')}`
-            : selected
-              ? 'Not rendered by another component'
-              : ''}
-        </span>
-        {selected && (
-          <div class="usage-runtime">
-            {isCurrentlyRendered ? (
-              <>
-                <span class="runtime-badge live">
-                  ● {viewMode === 'canvas' ? 'Rendered in canvas' : 'Live on this page'}
-                </span>
-                {viewMode === 'inspector' && <span class="usage-route">({currentRoute})</span>}
-              </>
-            ) : (
-              <span class="runtime-badge not-live">○ Not rendered</span>
-            )}
+          <div class="segmented" role="group" aria-label="Status filter">
+            {STATUS_FILTERS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                class={statusFilter === id ? 'segmented-item is-active' : 'segmented-item'}
+                aria-pressed={statusFilter === id}
+                onClick={() => setStatusFilter(id)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        )}
-      </div>
+
+          <section class="explorer-section" aria-label="Components">
+            {!snapshot ? (
+              <div class="muted-note">Scanning the project…</div>
+            ) : index && index.nodes.length === 0 ? (
+              <div class="empty-note">
+                <strong>No components found</strong>
+                <p>
+                  Snoop only lists exported components that return JSX. Check the{' '}
+                  <code>include</code> and <code>exclude</code> patterns in{' '}
+                  <code>snoop.config.ts</code>.
+                </p>
+              </div>
+            ) : searching || statusFiltered ? (
+              <FlatTree
+                nodes={visible}
+                selectedId={selectedId}
+                onSelect={selectComponent}
+                diagnosticCounts={diagnosticCounts}
+                deadIds={deadIds}
+              />
+            ) : (
+              <Tree
+                items={index!.roots}
+                selectedId={selectedId}
+                collapsed={collapsed}
+                onSelect={selectComponent}
+                onToggle={toggleCollapsed}
+                diagnosticCounts={diagnosticCounts}
+                deadIds={deadIds}
+              />
+            )}
+          </section>
+        </>
+      )}
     </aside>
   );
 }

@@ -13,6 +13,7 @@ import {
   type InspectorTab,
 } from './inspector-tabs.js';
 import type { ScanSnapshot } from './api.js';
+import type { TokenCategory, TokenStat } from './insights.js';
 import { diagnosticTitle, formatLocation, sourceLabel, type StyleCard } from './insights.js';
 import { findingKey } from './sweep.js';
 import { RouteChips } from './drawer.js';
@@ -50,6 +51,10 @@ export interface InspectorProps {
   socket: WebSocket | null;
   handleViewportChange(width: number): void;
   viewportWidth: number;
+  foundationToken: TokenStat | undefined;
+  tokenList: TokenStat[];
+  tokenFilter: TokenCategory | null;
+  setTokenFilter: Dispatch<StateUpdater<TokenCategory | null>>;
 }
 
 export function Inspector({
@@ -79,6 +84,10 @@ export function Inspector({
   socket,
   handleViewportChange,
   viewportWidth,
+  foundationToken,
+  tokenList,
+  tokenFilter,
+  setTokenFilter,
 }: InspectorProps) {
   return (
     <aside class="inspector" aria-label="Component properties">
@@ -230,6 +239,41 @@ export function Inspector({
               </div>
             </>
           )}
+
+          <span class="section-title">Design tokens</span>
+          {foundationToken ? (
+            <div class="foundation-card">
+              <span class="foundation-token">{foundationToken.name}</span>
+              <span class="foundation-usage">
+                {foundationToken.value}
+                {foundationToken.references > 0 &&
+                  ` · ${foundationToken.references} CSS ${foundationToken.references === 1 ? 'reference' : 'references'}`}
+              </span>
+              {foundationToken.hardcoded > 0 && (
+                <span class="foundation-conflict">
+                  {foundationToken.hardcoded} hardcoded{' '}
+                  {foundationToken.hardcoded === 1 ? 'match' : 'matches'}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div class="muted-note">
+              {tokenList.length === 0 ? 'No design tokens found.' : 'No tokens in this group.'}
+            </div>
+          )}
+          <div class="foundation-links">
+            {(['colors', 'typography'] as const).map((category) => (
+              <button
+                key={category}
+                type="button"
+                class={tokenFilter === category ? 'link-button is-active' : 'link-button'}
+                aria-pressed={tokenFilter === category}
+                onClick={() => setTokenFilter(tokenFilter === category ? null : category)}
+              >
+                {category === 'colors' ? 'Colors' : 'Typography'}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
