@@ -832,7 +832,6 @@ export function App() {
 
   // True when the selected component has measured elements in the current frame
   // (the isolated canvas in canvas mode, the visible route in inspector mode).
-  const isCurrentlyRendered = selectedSources.length > 0;
 
   // Get the current iframe route/page
   const currentRoute = useMemo(() => {
@@ -951,21 +950,17 @@ export function App() {
               setQuery={setQuery}
               refresh={refresh}
               selectedId={selectedId}
-              selected={selected}
               selectComponent={selectComponent}
               collapsed={collapsed}
               toggleCollapsed={toggleCollapsed}
               diagnosticCounts={diagnosticCounts}
               deadIds={deadIds}
-              foundationToken={foundationToken}
-              tokenList={tokenList}
-              tokenFilter={tokenFilter}
-              setTokenFilter={setTokenFilter}
-              usageLabel={usageLabel}
-              parents={parents}
-              isCurrentlyRendered={isCurrentlyRendered}
-              viewMode={viewMode}
+              discoveredRoutes={discoveredRoutes}
+              routeResults={routeResults}
               currentRoute={currentRoute}
+              viewMode={viewMode}
+              setViewMode={setViewMode}
+              navigateIframe={navigateIframe}
             />
 
             <Workspace
@@ -1029,6 +1024,10 @@ export function App() {
               socket={socketRef.current}
               handleViewportChange={handleViewportChange}
               viewportWidth={viewportWidth}
+              foundationToken={foundationToken}
+              tokenList={tokenList}
+              tokenFilter={tokenFilter}
+              setTokenFilter={setTokenFilter}
             />
           </main>
           <Drawer

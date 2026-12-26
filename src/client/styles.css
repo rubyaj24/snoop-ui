@@ -612,78 +612,6 @@ ul {
   color: var(--text-secondary);
 }
 
-.usage-tip {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: auto;
-  padding: 16px 12px;
-  border-radius: 12px;
-  background: var(--surface-card);
-}
-
-.usage-label {
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 18px;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-}
-
-.usage-value {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--text-primary);
-}
-
-.usage-link {
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 18px;
-  color: var(--text-accent);
-}
-
-.usage-runtime {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  font-size: 11px;
-  line-height: 16px;
-}
-
-.runtime-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 14px;
-}
-
-.runtime-badge.live {
-  background: var(--success-tint, #e6f7ee);
-  color: var(--success, #1a7f37);
-}
-
-.runtime-badge.not-live {
-  background: var(--warning-tint, #fff4e6);
-  color: var(--warning, #b54708);
-}
-
-.usage-route {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-secondary);
-  padding: 2px 6px;
-  background: var(--bg);
-  border-radius: 4px;
-  border: 1px solid var(--border);
-}
-
 .muted-note {
   padding: 8px 12px;
   font-size: 12px;
@@ -2809,4 +2737,43 @@ button.chip:disabled {
 .impact-token-list::-webkit-scrollbar-thumb:hover,
 .diff-visual::-webkit-scrollbar-thumb:hover {
   background: var(--text-tertiary);
+}
+
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-card);
+}
+
+.segmented-item {
+  flex: 1;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.segmented-item.is-active {
+  background: var(--surface-base, #fff);
+  color: var(--text-primary);
+}
+
+.explorer-heading .segmented {
+  flex: 1;
+  margin-right: 8px;
+}
+
+.route-item {
+  width: 100%;
+}
+
+.route-item.is-selected {
+  background: var(--action-tint);
 }
