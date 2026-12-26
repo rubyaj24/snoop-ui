@@ -50,6 +50,14 @@ Three more fields describe usage (all default to empty in older manifests):
 - `unusedExports`: `{ file, exportName, reason }` where `reason` is `unused`,
   `re-export`, or `barrel-file`.
 
+A fourth field, `usageSites`, lists every JSX call site of a component (also
+empty by default):
+
+- `usageSites`: `{ target, from, file, line, col }`. `target` is the id of the
+  rendered component, `from` is the id of the smallest enclosing component (or
+  `null` at module level), and `file`, `line`, and `col` locate the opening tag.
+  The Usages tab in `/ui` reads this list. Sites are sorted for stable output.
+
 Manifest output is deterministic: arrays are sorted, paths use POSIX separators,
 IDs are stable, and no timestamps are included. Per-file failures are recorded
 instead of aborting the scan:
@@ -61,6 +69,29 @@ instead of aborting the scan:
   "message": "Unterminated JSX contents. (2:14)"
 }
 ```
+
+## Session
+
+`GET /__snoop/session` describes the running dev server for the dashboard. Beside
+`basePath`, `appUrl`, `token`, `canvas`, `sweep`, and `editor`, it can carry a
+`capabilities` object:
+
+```json
+{
+  "framework": "vite",
+  "react": "19.2.0",
+  "tailwind": "4.1.0",
+  "testRunner": "vitest"
+}
+```
+
+- `framework`: `vite`, `next`, or `unknown`.
+- `react` and `tailwind`: installed versions, omitted when the package is absent.
+- `testRunner`: `vitest`, `jest`, or `null` when none is installed. The Tests tab
+  needs a runner.
+
+The Capabilities popover in the `/ui` header renders this object. The field is
+optional, so older servers and clients keep working.
 
 ## Style index
 

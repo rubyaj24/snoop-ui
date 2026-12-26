@@ -23,18 +23,25 @@ There is no footer status bar. Its connection, app-connected, scan status, and c
 
 ---
 
+## Collapsible Panels
+
+The Explorer, Inspector, and Drawer each have a collapse button, so the Workspace can take the full width. Open or closed state is saved in the browser under the `snoop.panels.v1` localStorage key. Unreadable or missing data falls back to the defaults: Explorer and Inspector open, Drawer closed.
+
+---
+
 ## Header
 
-| Element                          | Description                                                                         |
-| -------------------------------- | ----------------------------------------------------------------------------------- |
-| **Brand**                        | Snoop wordmark                                                                      |
-| **Host name**                    | The project or host name as plain text. There is no project switcher                |
-| **Workbench / Usage map / Diff** | Links between the workbench and the `/ui/usage` and diff routes                     |
-| **Connection**                   | WebSocket status: `Live` / `Connecting` / `Offline`                                 |
-| **App connected**                | Runtime agent status: `App connected` / `No app`                                    |
-| **Scan status**                  | `Idle` / `Scanning` / `Up to date` / `Scan failed`, with the number of cached files |
-| **Issue count**                  | Button that toggles the bottom drawer on the Diagnostics tab                        |
-| **Open app**                     | Opens the running app in a new browser tab. This link appears once, in the header   |
+| Element                          | Description                                                                                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Brand**                        | Snoop wordmark                                                                                                                |
+| **Host name**                    | The project or host name as plain text. There is no project switcher                                                          |
+| **Workbench / Usage map / Diff** | Links between the workbench and the `/ui/usage` and diff routes                                                               |
+| **Capabilities**                 | Opens a popover listing the detected framework, React, Tailwind, and test runner, and which features are available or why not |
+| **Connection**                   | WebSocket status: `Live` / `Connecting` / `Offline`                                                                           |
+| **App connected**                | Runtime agent status: `App connected` / `No app`                                                                              |
+| **Scan status**                  | `Idle` / `Scanning` / `Up to date` / `Scan failed`, with the number of cached files                                           |
+| **Issue count**                  | Button that toggles the bottom drawer on the Diagnostics tab                                                                  |
+| **Open app**                     | Opens the running app in a new browser tab. This link appears once, in the header                                             |
 
 ---
 
@@ -141,6 +148,13 @@ The Inspector header shows the selected component name, its kinds, and usage onc
 | **Appearance** | Styles (computed styles with provenance and the box model), Cascade, Impact, and Tokens (design token foundations with the color/typography filter) |
 | **Code**       | Source location, export kind, Open in editor, and the skeleton block                                                                                |
 | **Quality**    | Per-component issues, with buttons that open the drawer on Diagnostics or Test results                                                              |
+
+### Usages
+
+The Code section has a Source tab and a Usages tab. Usages shows two lists for the selected component:
+
+- **Call sites:** every JSX place that renders it, from the manifest `usageSites` (see [schema](schema.md)). Each row shows the enclosing component, the file and line, and an Open in editor link when an editor template is configured. A component with no call sites says it may be rendered dynamically.
+- **Rendered instances:** the elements currently on screen, ordered top to bottom then left to right. Prev and Next step through them with wrap-around, and each step highlights and scrolls to that exact instance. The dashboard sends the instance index as the optional `nth` field of the `select` message.
 
 ### Computed Style
 
