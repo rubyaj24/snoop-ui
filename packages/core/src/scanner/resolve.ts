@@ -85,7 +85,7 @@ export function createImportResolver(
         continue;
       }
       for (const target of targets) {
-        const found = tryBase(target.includes('*') ? target.replace('*', captured) : target);
+        const found = tryBase(target.includes('*') ? target.replace('*', () => captured) : target);
         if (found) {
           return found;
         }
