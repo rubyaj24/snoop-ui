@@ -178,9 +178,11 @@ export function Workspace({
             disabled={!agentConnected || sweepProgress.phase === 'running'}
             aria-pressed={inspectEnabled}
             title={
-              agentConnected
-                ? 'Click an element in the app to find its source'
-                : 'The runtime agent is not connected to the app yet'
+              sweepProgress.phase === 'running'
+                ? 'Disabled while a route sweep is running'
+                : agentConnected
+                  ? 'Click an element in the app to find its source'
+                  : 'The runtime agent is not connected to the app yet'
             }
           >
             <span class="chip-dot" aria-hidden="true" />

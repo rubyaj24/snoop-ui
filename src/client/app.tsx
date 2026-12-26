@@ -145,6 +145,7 @@ export function App() {
   // Iframe navigation
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [iframeUrl, setIframeUrl] = useState<string>('');
+  const [iframeRoute, setIframeRoute] = useState<string | undefined>(undefined);
   const [iframeHistory, setIframeHistory] = useState<string[]>([]);
   const [iframeHistoryIndex, setIframeHistoryIndex] = useState<number>(-1);
 
@@ -216,6 +217,7 @@ export function App() {
       }
       return;
     }
+    setIframeRoute(readIframeRoute(iframeRef.current));
     if (sweepRef.current.active) {
       // A sweep navigates by src only and keeps the user's history untouched.
       // Drop anything measured before this document finished loading (it may
@@ -807,24 +809,32 @@ export function App() {
 
   const parents = selected ? (index?.renderedBy.get(selected.id) ?? []) : [];
   const usageCount = parents.length;
-  const usageLabel = `Used in ${usageCount} ${usageCount === 1 ? 'place' : 'places'}`;
+  const parentNames = [...new Set(parents.map((parent) => parent.name))].sort();
+  const shownParents = parentNames.slice(0, 3).join(', ');
+  const usageLabel =
+    `Used in ${usageCount} ${usageCount === 1 ? 'place' : 'places'}` +
+    (parentNames.length > 0
+      ? ` · Rendered by ${shownParents}${parentNames.length > 3 ? ` +${parentNames.length - 3}` : ''}`
+      : '');
 
   // True when the selected component has measured elements in the current frame
   // (the isolated canvas in canvas mode, the visible route in inspector mode).
 
-  // Get the current iframe route/page
-  const currentRoute = useMemo(() => {
-    try {
-      const iframe = iframeRef.current;
-      if (iframe?.contentWindow?.location) {
-        const url = new URL(iframe.contentWindow.location.href);
-        return url.pathname + url.search;
-      }
-    } catch {
-      // Cross-origin or not loaded
+  // Normalized route of the app iframe, updated on every iframe load so the
+  // Explorer highlight compares like with like (sweep routes are normalized).
+  const currentRoute = iframeRoute ?? 'unknown';
+  // Application mode lists configured routes, passively recorded routes, and
+  // routes discovered by a sweep, deduplicated and sorted.
+  const explorerRoutes = useMemo(() => {
+    const origin = window.location.origin;
+    const set = new Set<string>(discoveredRoutes);
+    for (const route of routeResults.keys()) set.add(route);
+    for (const route of session?.sweep?.routes ?? []) {
+      const normalized = normalizeRoute(route, origin);
+      if (normalized !== undefined) set.add(normalized);
     }
-    return 'unknown';
-  }, [elements.length]); // Recompute when elements change
+    return [...set].sort();
+  }, [discoveredRoutes, routeResults, session]);
   const issueTotal = allDiagnostics.length;
   const drawerTab = selectDrawerTab({
     requested: drawerRequested,
@@ -938,7 +948,7 @@ export function App() {
               toggleCollapsed={toggleCollapsed}
               diagnosticCounts={diagnosticCounts}
               deadIds={deadIds}
-              discoveredRoutes={discoveredRoutes}
+              discoveredRoutes={explorerRoutes}
               routeResults={routeResults}
               currentRoute={currentRoute}
               viewMode={viewMode}

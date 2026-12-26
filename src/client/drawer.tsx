@@ -132,7 +132,7 @@ export function Drawer(props: DrawerProps) {
       )}
 
       {tab === 'tests' && (
-        <div class="style-declarations">
+        <div class="style-declarations drawer-body">
           <div class="test-run-bar">
             <span class="section-title">Per-component tests</span>
             <button
@@ -278,7 +278,11 @@ function SweepPanel(props: SweepPanelProps) {
             class="chip"
             onClick={props.onSweep}
             disabled={props.disabled}
-            title="Visit routes in the preview and measure each one. Nothing is clicked or submitted."
+            title={
+              props.disabled
+                ? 'Switch to App mode and wait for the runtime agent to connect to sweep routes.'
+                : 'Visit routes in the preview and measure each one. Nothing is clicked or submitted.'
+            }
           >
             Sweep routes
           </button>
