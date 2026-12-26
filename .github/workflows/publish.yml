@@ -43,6 +43,9 @@ jobs:
         run: |
           version=$(node -p "require('./packages/core/package.json').version")
           for manifest in packages/*/package.json; do
+            if [ "$(node -p "require('./$manifest').private === true")" = "true" ]; then
+              continue
+            fi
             other=$(node -p "require('./$manifest').version")
             if [ "$other" != "$version" ]; then
               echo "::error::$manifest is $other, expected $version"
