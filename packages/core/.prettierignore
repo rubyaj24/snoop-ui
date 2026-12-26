@@ -13,3 +13,6 @@ coverage/
 .vscode/
 *.swp
 *.swo
+
+# Intentionally unformatted tsconfig fixtures (comments, invalid JSON)
+tests/fixtures/usage-map/alias-*/tsconfig.json
