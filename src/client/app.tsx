@@ -993,6 +993,8 @@ export function App() {
           {usagePage && (
             <UsagePanel
               manifest={snapshot?.manifest ?? null}
+              scanning={status === 'scanning' || status === 'idle'}
+              editor={session?.editor}
               onSelect={(id) => {
                 selectComponent(id);
                 goTo(basePath);

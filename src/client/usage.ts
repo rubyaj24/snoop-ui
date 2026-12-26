@@ -5,6 +5,8 @@
  * helpers do not depend on the schema module.
  */
 
+import type { UsageSiteInput } from './component-usages.js';
+
 export interface UsageNode {
   id: string;
   name: string;
@@ -22,6 +24,7 @@ export interface UsageManifest {
   nodes: readonly UsageNode[];
   edges: readonly UsageEdge[];
   usageMap?: Readonly<Record<string, readonly string[]>>;
+  usageSites?: readonly UsageSiteInput[];
   deadComponents?: readonly { id: string }[];
   unusedExports?: readonly { file: string; exportName: string; reason: string }[];
 }
@@ -40,6 +43,8 @@ export interface UsageRow {
   imports: string[];
   /** Components that render this one directly or transitively (`usageMap`). */
   transitiveUsers: number;
+  /** JSX call sites recorded in `usageSites`. */
+  callSites: number;
   dead: boolean;
   unusedExport?: string;
   cluster: ClusterId;
@@ -97,6 +102,11 @@ export function buildUsageRows(manifest: UsageManifest): UsageRow[] {
     unusedByFile.set(`${item.file}\u0000${item.exportName}`, item.reason);
   }
 
+  const siteCounts = new Map<string, number>();
+  for (const site of manifest.usageSites ?? []) {
+    siteCounts.set(site.target, (siteCounts.get(site.target) ?? 0) + 1);
+  }
+
   const rows = manifest.nodes.map((node): UsageRow => {
     const users = [...(usedBy.get(node.id) ?? [])].sort(compare);
     const unusedExport = node.exportName
@@ -110,6 +120,7 @@ export function buildUsageRows(manifest: UsageManifest): UsageRow[] {
       renders: [...(renders.get(node.id) ?? [])].sort(compare),
       imports: [...(imports.get(node.id) ?? [])].sort(compare),
       transitiveUsers: manifest.usageMap?.[node.id]?.length ?? users.length,
+      callSites: siteCounts.get(node.id) ?? 0,
       dead: dead.has(node.id),
       ...(unusedExport ? { unusedExport } : {}),
       cluster: clusterFor(users.length),
@@ -152,6 +163,79 @@ export function usageTotals(manifest: UsageManifest): UsageTotals {
     importsEdges: count('imports'),
   };
 }
+
+export type UsageSort = 'users' | 'name';
+
+/** Case-insensitive match on component name or file; an empty query keeps every row. */
+export function filterRows<T extends { name: string; file: string }>(
+  rows: readonly T[],
+  query: string,
+): T[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [...rows];
+  return rows.filter(
+    (row) => row.name.toLowerCase().includes(needle) || row.file.toLowerCase().includes(needle),
+  );
+}
+
+/** `users` sorts by direct then indirect users, most first; `name` sorts A to Z. */
+export function sortRows(rows: readonly UsageRow[], sort: UsageSort): UsageRow[] {
+  const byName = (a: UsageRow, b: UsageRow) =>
+    compare(a.name.toLowerCase(), b.name.toLowerCase()) ||
+    compare(a.file, b.file) ||
+    compare(a.id, b.id);
+  return [...rows].sort((a, b) =>
+    sort === 'name'
+      ? byName(a, b)
+      : b.usedBy.length - a.usedBy.length || b.transitiveUsers - a.transitiveUsers || byName(a, b),
+  );
+}
+
+/** Plain-language reason a component is reported as dead (inferred from static analysis). */
+export const DEAD_REASON =
+  'Exported but no import or render found from any entry point. Inferred from static analysis, so dynamic use is not seen.';
+
+const UNUSED_REASONS: Readonly<Record<string, string>> = {
+  unused: 'Exported but never imported anywhere in the project.',
+  're-export': 'Only re-exported from another file; nothing imports it from there.',
+  'barrel-file': 'Only re-exported from a barrel file; nothing imports it from there.',
+};
+
+export function unusedReasonText(reason: string): string {
+  return UNUSED_REASONS[reason] ?? 'No import or render found from any entry point.';
+}
+
+export interface UnusedExportRow {
+  key: string;
+  /** Same as `exportName`; lets the shared search filter apply. */
+  name: string;
+  exportName: string;
+  file: string;
+  reason: string;
+  /** Component id when the export maps to a scanned component. */
+  componentId?: string;
+}
+
+export function buildUnusedExportRows(manifest: UsageManifest): UnusedExportRow[] {
+  const byExport = new Map<string, string>();
+  for (const node of manifest.nodes) {
+    if (node.exportName) byExport.set(`${node.file}\u0000${node.exportName}`, node.id);
+  }
+  return (manifest.unusedExports ?? []).map((item) => {
+    const componentId = byExport.get(`${item.file}\u0000${item.exportName}`);
+    return {
+      key: `${item.file}:${item.exportName}`,
+      name: item.exportName,
+      exportName: item.exportName,
+      file: item.file,
+      reason: unusedReasonText(item.reason),
+      ...(componentId ? { componentId } : {}),
+    };
+  });
+}
+
+/** Rows shown per cluster before "Show more". */
+export const CLUSTER_PAGE_SIZE = 20;
 
 /** True when the dashboard URL is the usage page under the given base path. */
 export function isUsagePath(pathname: string, basePath: string): boolean {

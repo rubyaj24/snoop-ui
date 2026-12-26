@@ -85,15 +85,30 @@ base path). The page is read-only and built from the manifest, so it needs no
 running agent. The inspector stays mounted underneath, so returning keeps the
 preview state.
 
+A segmented control switches between three views, each with a count:
+
 - **Clusters** group components by how many components render them directly:
   Hubs (5 or more), Shared (2 to 4), Single use (1), and Not rendered (0).
-  Cluster counts are computed in the browser from `renders` edges.
+  Counts are computed in the browser from `renders` edges. Each cluster
+  collapses, and shows the first 20 rows with a **Show more** button.
 - **Dead components** lists `manifest.deadComponents`.
-- **Unused exports** lists `manifest.unusedExports` with its reason.
+- **Unused exports** lists `manifest.unusedExports`. Rows that map to a
+  scanned component are clickable.
 
-Each row shows the file, the components that render it, what it renders, its
-single-component `imports` edges, and how many indirect users `usageMap`
-records. Selecting a name returns to the inspector with that component selected.
+Dead components and unused exports carry an **Inferred** label and a plain
+reason, for example "Exported but no import or render found from any entry
+point", because they come from static analysis and dynamic use is not seen.
+
+The search box filters by name or file. **Sort** orders rows by most used
+(direct users, then indirect) or by name.
+
+Each row is compact: name, file, and three counts (direct users, indirect users,
+and call sites from `usageSites`). The arrow button (`aria-expanded`) expands the
+row to list the components that render it, what it renders, its single-component
+`imports` edges, and every call site as `file:line` with an **Open in editor**
+link when the session has an editor template. Selecting a name returns to the
+inspector with that component selected. While the first scan runs the page
+shows a scanning message, and a project with no components shows an empty state.
 
 ---
 
