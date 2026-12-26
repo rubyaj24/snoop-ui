@@ -216,15 +216,14 @@ internal packages live under `packages/`: `core`, `cli`, `runtime`,
 `adapter-vite`, `adapter-next`, `adapter-remix` (stub), `adapter-tanstack`
 (stub), `unplugin`, and the `snoop-ui` wrapper. Cascade, impact, and snapshot
 diff code lives in `packages/core/src/rules/{cascade,impact}.ts` and
-`packages/core/src/scan/diff.ts`. The root `src/` tree below is an older
-single-package layout that is still tracked and still holds the dashboard
-client (`src/client`), the plugin, and the CLI entry; `packages/core/src` has
-since diverged from it (for example it adds the cascade/impact rules and
-`scan/diff.ts`). Which of the two trees is the source of truth for each module
-has not been reconciled in this file; check the build config before editing a
-module that exists in both.
+`packages/core/src/scan/diff.ts`. The root `src/` tree holds only the dashboard
+client (`src/client`), built by `vite.client.config.ts` into the adapter. The
+scanner, rules, runtime, server, schema, and CLI sources live only in
+`packages/*`. Shared check scripts (`schemas`, `bundle:size`, `docs:links`,
+`licenses:check`) live in `packages/core/scripts`; release and e2e scripts live
+in the root `scripts/`.
 
-Root layout (legacy single-package view):
+Root layout:
 
 ```
 snoop-ui/
@@ -232,7 +231,6 @@ snoop-ui/
 ├─ handbook.md
 ├─ package.json
 ├─ tsconfig.json
-├─ tsup.config.ts
 ├─ vite.client.config.ts
 ├─ vitest.config.ts
 ├─ pnpm-workspace.yaml
@@ -240,30 +238,11 @@ snoop-ui/
 ├─ examples/
 │  ├─ demo-vite/
 │  └─ demo-next/
+├─ packages/
 ├─ scripts/
-├─ src/
-│  ├─ index.ts
-│  ├─ config.ts
-│  ├─ schema/{common,manifest,diagnostics,config}.ts
-│  ├─ scanner/
-│  ├─ styles/
-│  ├─ rules/
-│  ├─ runtime/
-│  ├─ server/
-│  ├─ plugin/
-│  ├─ client/
-│  ├─ cli/
-│  └─ utils/
-└─ tests/
-   ├─ unit/
-   ├─ browser/
-   ├─ golden/
-   ├─ fixtures/
-   ├─ parity/
-   └─ safety/
+├─ src/client/
+└─ tests/unit/client-*.test.ts
 ```
-
-The root `src/` folders map to the `packages/*` boundaries above.
 
 ## 8. Commands
 
