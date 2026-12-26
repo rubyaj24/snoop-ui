@@ -6,6 +6,7 @@ import {
   mergeFindings,
   nextRoutes,
   normalizeRoute,
+  planRouteResult,
   routeChips,
   type DocumentLike,
 } from '../../src/client/sweep.js';
@@ -224,5 +225,27 @@ describe('createPassiveRecorder', () => {
     busy.recorder.observe(['x']);
     vi.advanceTimersByTime(800);
     expect(busy.commit).not.toHaveBeenCalled();
+  });
+});
+
+describe('planRouteResult', () => {
+  it('commits a route that did not redirect', () => {
+    expect(planRouteResult('/a', '/a', new Set())).toEqual({ target: '/a', commit: true });
+  });
+
+  it('commits the first route to reach a redirect target and records the redirect', () => {
+    expect(planRouteResult('/old', '/new', new Set())).toEqual({
+      target: '/new',
+      commit: true,
+      redirectedTo: '/new',
+    });
+  });
+
+  it('does not overwrite a route that an earlier redirect already committed', () => {
+    expect(planRouteResult('/old-2', '/new', new Set(['/new']))).toEqual({
+      target: '/new',
+      commit: false,
+      redirectedTo: '/new',
+    });
   });
 });

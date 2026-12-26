@@ -2,7 +2,7 @@ import type { ComponentNode } from '@snoopui/core/schema/manifest.js';
 import type { Diagnostic } from '@snoopui/core/schema/diagnostics.js';
 import { DEFAULT_SWEEP, type ComponentTestResult, type SessionInfo } from './api.js';
 import { diagnosticTitle, formatLocation } from './insights.js';
-import { findingKey, routeChips } from './sweep.js';
+import { ROUTE_TIMEOUT_MS, findingKey, routeChips } from './sweep.js';
 import type { DrawerTab } from './workspace-layout.js';
 import type { RouteResult, SweepProgress, ViewMode } from './types.js';
 
@@ -307,7 +307,11 @@ function SweepPanel(props: SweepPanelProps) {
         {measured.length > 0 &&
           ` ${measured.length} measured · ${props.findingCount} ${props.findingCount === 1 ? 'finding' : 'findings'}.`}
         {progress.skipped.length > 0 &&
-          ` No measurements from ${progress.skipped.join(', ')} (timed out).`}
+          ` No measurements from ${progress.skipped.join(', ')} within ${ROUTE_TIMEOUT_MS / 1000} s per route (timed out).`}
+        {Object.keys(progress.redirects).length > 0 &&
+          ` Redirects: ${Object.entries(progress.redirects)
+            .map(([from, to]) => `${from} → ${to}`)
+            .join(', ')}.`}
       </span>
       {rows.length > 0 && (
         <ul class="sweep-routes">
