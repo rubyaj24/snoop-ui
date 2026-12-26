@@ -1,5 +1,9 @@
 export { analyzeFile, type AnalyzeFileOptions, type AnalyzeFileResult } from './analyze.js';
-export { createImportResolver, type ImportResolver } from './resolve.js';
+export {
+  createImportResolver,
+  type ImportResolver,
+  type ImportResolverOptions,
+} from './resolve.js';
 export {
   scanProject,
   writeManifest,

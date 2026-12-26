@@ -29,7 +29,11 @@ cache is an optimization: corrupt or unreadable cache data is ignored.
 
 Imports resolve through named, aliased (`export { default as Button }`), and star
 (`export *`) re-exports, and through `import * as UI` namespaces. A re-export
-cycle ends without a result. `manifest.usageMap`, `deadComponents`, and
+cycle ends without a result. Relative imports, `paths` and `baseUrl` from
+`tsconfig.json` (or `jsconfig.json`, following relative `extends`), and the Vite
+`resolve.alias` entries with string keys all resolve to scanned files, so `@/components/Card`
+produces the same edges as `./components/Card`. A tsconfig that cannot be read
+is ignored. Package imports are not followed. `manifest.usageMap`, `deadComponents`, and
 `unusedExports` are built from those edges. A component is not dead when it is
 `App`, lives in `main.*` or a page file (`extractCandidate.pageGlobs`), is
 rendered outside any component (`createRoot(...).render(<Shell />)`, route

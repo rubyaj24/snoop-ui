@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin, ViteDevServer } from 'vite';
 import { loadConfig } from '@snoopui/core/config.js';
@@ -180,6 +180,7 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
           extractCandidate: config.extractCandidate,
           config,
           ...(options.cache !== undefined ? { cache: options.cache } : {}),
+          aliases: collectAliases(server.config.resolve.alias),
           resolveCssModules: (files) => resolveCssModules(server, files),
           onError(error) {
             server.config.logger.error(
@@ -453,4 +454,23 @@ function warnIfExposed(server: ViteDevServer): void {
       '[snoop] The Vite dev server is exposed beyond localhost. The dashboard is read-only, but keep it on a trusted network.',
     );
   }
+}
+
+/** Keep string-keyed Vite aliases with absolute targets; RegExp finds are skipped. */
+function collectAliases(alias: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  const entries: Array<[unknown, unknown]> = Array.isArray(alias)
+    ? alias.map((item): [unknown, unknown] => [
+        (item as { find?: unknown }).find,
+        (item as { replacement?: unknown }).replacement,
+      ])
+    : alias && typeof alias === 'object'
+      ? Object.entries(alias)
+      : [];
+  for (const [find, replacement] of entries) {
+    if (typeof find === 'string' && typeof replacement === 'string' && isAbsolute(replacement)) {
+      out[find] = replacement;
+    }
+  }
+  return out;
 }

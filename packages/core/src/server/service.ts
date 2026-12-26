@@ -38,6 +38,8 @@ export interface ScanServiceOptions {
   /** Resolved config used for rule severity in `getMeasuredDiagnostics`. */
   config?: ResolvedConfig;
   cache?: boolean;
+  /** Extra import aliases (string prefix to absolute path), for example from Vite. */
+  aliases?: Record<string, string>;
   resolveCssModules?: (files: string[]) => Promise<Record<string, Record<string, string>>>;
   onError?: (error: unknown) => void;
 }
@@ -164,6 +166,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
           ...(options.config ? { rules: options.config.rules } : {}),
           ...(options.resolveCssModules ? { resolveCssModules: options.resolveCssModules } : {}),
           ...(options.cache !== undefined ? { cache: options.cache } : {}),
+          ...(options.aliases ? { aliases: options.aliases } : {}),
         });
 
         styles = nextStyles;
