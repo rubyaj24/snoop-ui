@@ -1,11 +1,4 @@
-import {
-  OVERFLOW_TABS,
-  PRIMARY_TABS,
-  isOverflowTab,
-  moreLabel,
-  tabLabel,
-  type InspectorTab,
-} from './inspector-tabs.js';
+import type { InspectorTab } from './inspector-tabs.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   connectSocket,
@@ -20,7 +13,6 @@ import {
   sendRelay,
   type ComponentTestResult,
   type ScanSnapshot,
-  type ScanStatus,
   type SessionInfo,
   DEFAULT_SWEEP,
 } from './api.js';
@@ -29,19 +21,14 @@ import {
   indexManifest,
   computeDiagnosticCounts,
   diagnosticBelongsTo,
-  type ComponentTreeItem,
-  type DiagnosticCounts,
 } from './tree.js';
 import {
   buildStyleCards,
-  diagnosticTitle,
-  formatLocation,
   sameElements,
   skeletonRows,
   sourceLabel,
   tokenCategory,
   tokenStats,
-  type StyleCard,
   type TokenCategory,
 } from './insights.js';
 import {
@@ -52,8 +39,6 @@ import {
   mergeFindings,
   nextRoutes,
   normalizeRoute,
-  routeChips,
-  type Settler,
 } from './sweep.js';
 import { buildContainmentIndex, type ContainmentIndex } from '@snoopui/core/scanner/containment.js';
 import { createStyleIndexer } from '@snoopui/core/styles/provenance.js';
@@ -62,52 +47,32 @@ import type {
   ElementDetail,
   MeasuredElement,
 } from '@snoopui/core/runtime/protocol.js';
-import type { ComponentNode } from '@snoopui/core/schema/manifest.js';
 import type { Diagnostic, DiagnosticsFile } from '@snoopui/core/schema/diagnostics.js';
 import type { StyleIndex } from '@snoopui/core/schema/styles.js';
 import { UsagePanel } from './usage-panel.js';
-import { StatesPanel } from './states-panel.js';
-import { CascadeView } from './cascade-view.js';
-import { ImpactView } from './impact-view.js';
 import { DiffPage } from './diff-page.js';
 import { isUsagePath, isDiffPath } from './usage.js';
-
-type ConnectionState = 'connecting' | 'open' | 'closed';
-type ViewMode = 'canvas' | 'inspector';
+import { Header } from './header.js';
+import { Explorer } from './explorer.js';
+import { Workspace } from './workspace.js';
+import { Inspector } from './inspector.js';
+import { Drawer } from './drawer.js';
+import type {
+  ConnectionState,
+  RouteResult,
+  SweepPhase,
+  SweepProgress,
+  SweepRuntime,
+  ViewMode,
+} from './types.js';
 
 const CANVAS_PATH = '/__snoop/canvas.html';
 
 const EMPTY_DIAGNOSTICS: readonly Diagnostic[] = [];
-const MAX_ROUTE_ROWS = 20;
-
-interface RouteResult {
-  elementCount: number;
-  diagnostics: Diagnostic[];
-  visitedAt: number;
-}
-
-type SweepPhase = 'idle' | 'running' | 'done' | 'aborted';
-
-interface SweepProgress {
-  phase: SweepPhase;
-  done: number;
-  total: number;
-  current?: string;
-  /** Routes that never reported measurements before the timeout. */
-  skipped: string[];
-}
 
 const emptyDocument = { querySelectorAll: () => [] as never[] };
 
 const IDLE_SWEEP: SweepProgress = { phase: 'idle', done: 0, total: 0, skipped: [] };
-
-interface SweepRuntime {
-  active: boolean;
-  abort: boolean;
-  /** True once the iframe fired `load` for the route being swept. */
-  loaded: boolean;
-  settler: Settler | null;
-}
 
 function readIframeRoute(iframe: HTMLIFrameElement | null): string | undefined {
   try {
@@ -117,108 +82,8 @@ function readIframeRoute(iframe: HTMLIFrameElement | null): string | undefined {
     return undefined;
   }
 }
-const MAX_STYLE_CARDS = 12;
 
 const RECONNECT_DELAY = 1500;
-
-const Icons = {
-  scan: (
-    <svg viewBox="0 0 18 18" fill="none" class="icon" aria-hidden="true">
-      <path
-        d="M3 6.5V4.5A1.5 1.5 0 0 1 4.5 3H6.5M11.5 3H13.5A1.5 1.5 0 0 1 15 4.5V6.5M15 11.5V13.5A1.5 1.5 0 0 1 13.5 15H11.5M6.5 15H4.5A1.5 1.5 0 0 1 3 13.5V11.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="9" cy="9" r="1.5" fill="currentColor" />
-    </svg>
-  ),
-  search: (
-    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
-      <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  ),
-  down: (
-    <svg viewBox="0 0 14 14" fill="none" class="icon" aria-hidden="true">
-      <path
-        d="M3.5 5.5L7 9L10.5 5.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  ),
-  layers: (
-    <svg viewBox="0 0 18 18" fill="none" class="icon" aria-hidden="true">
-      <path
-        d="M9 2.5L15.5 6L9 9.5L2.5 6L9 2.5Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M2.5 9L9 12.5L15.5 9M2.5 12L9 15.5L15.5 12"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  ),
-  box: (
-    <svg viewBox="0 0 18 18" fill="none" class="icon" aria-hidden="true">
-      <path
-        d="M9 2L15 5.25V12.75L9 16L3 12.75V5.25L9 2Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path d="M3 5.25L9 8.5L15 5.25M9 8.5V16" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  ),
-  monitor: (
-    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
-      <rect x="2" y="3" width="12" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M6 13.5H10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  ),
-  back: (
-    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
-      <path
-        d="M10 4L6 8L10 12"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  ),
-  forward: (
-    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
-      <path
-        d="M6 4L10 8L6 12"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  ),
-  refresh: (
-    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
-      <path
-        d="M8 3C10.2 3 12 4.8 12 7C12 8.2 11.2 9.2 10 9.7V14M8 3L4 6L4 3.5M8 21C5.8 21 4 19.2 4 17C4 15.8 4.8 14.8 6 14.3V9M8 21L12 18L12 19.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  ),
-};
 
 /** Most routes kept in the session results (oldest evicted first). */
 const MAX_ROUTE_RESULTS = 100;
@@ -1002,47 +867,16 @@ export function App() {
 
   return (
     <div class="app-layout">
-      <header class="topbar">
-        <div class="brand">
-          <div class="brand-wordmark">
-            <span class="snoop">Snoop</span>
-            <span class="ui">UI</span>
-          </div>
-          <span class="brand-divider" aria-hidden="true" />
-          <div class="brand-path">
-            <span class="brand-project">{host}</span>
-            <span class="brand-separator">/</span>
-            <span class="brand-route">{session?.basePath ?? '/ui'}</span>
-          </div>
-        </div>
-
-        <div class="topbar-actions">
-          <span class="mvp-tag">Workbench · Local</span>
-          <span class="workspace-summary">
-            {snapshot
-              ? `${snapshot.manifest.nodes.length} components · ${issueTotal} ${issueTotal === 1 ? 'issue' : 'issues'}`
-              : 'Waiting for the first scan'}
-          </span>
-          <a
-            class="btn btn-secondary"
-            href={usagePage || diffPage ? basePath : `${basePath.replace(/\/+$/, '')}/usage`}
-            onClick={(e) => {
-              e.preventDefault();
-              goTo(usagePage || diffPage ? basePath : `${basePath.replace(/\/+$/, '')}/usage`);
-            }}
-          >
-            {usagePage ? 'Inspector' : diffPage ? 'Inspector' : 'Usage map'}
-          </a>
-          <a
-            class="btn btn-secondary"
-            href={session?.appUrl ?? '/'}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open app
-          </a>
-        </div>
-      </header>
+      <Header
+        host={host}
+        basePath={basePath}
+        session={session}
+        snapshot={snapshot}
+        issueTotal={issueTotal}
+        usagePage={usagePage}
+        diffPage={diffPage}
+        goTo={goTo}
+      />
 
       {fatal ? (
         <div class="fatal" role="alert">
@@ -1087,1150 +921,122 @@ export function App() {
           )}
 
           <main class="workbench" hidden={usagePage || diffPage}>
-            <aside class="explorer" aria-label="Component explorer">
-              <div class="explorer-heading">
-                <span class="explorer-title">Components</span>
-                <button
-                  type="button"
-                  class="btn-ghost-icon"
-                  onClick={refresh}
-                  disabled={!session}
-                  title="Rescan the project"
-                  aria-label="Rescan the project"
-                >
-                  {Icons.scan}
-                </button>
-              </div>
+            <Explorer
+              session={session}
+              snapshot={snapshot}
+              index={index}
+              filtered={filtered}
+              query={query}
+              setQuery={setQuery}
+              refresh={refresh}
+              selectedId={selectedId}
+              selected={selected}
+              selectComponent={selectComponent}
+              collapsed={collapsed}
+              toggleCollapsed={toggleCollapsed}
+              diagnosticCounts={diagnosticCounts}
+              deadIds={deadIds}
+              foundationToken={foundationToken}
+              tokenList={tokenList}
+              tokenFilter={tokenFilter}
+              setTokenFilter={setTokenFilter}
+              usageLabel={usageLabel}
+              parents={parents}
+              isCurrentlyRendered={isCurrentlyRendered}
+              viewMode={viewMode}
+              currentRoute={currentRoute}
+            />
 
-              <label class="explorer-search">
-                {Icons.search}
-                <input
-                  type="search"
-                  class="search-input"
-                  placeholder="Find component…"
-                  aria-label="Find component"
-                  value={query}
-                  onInput={(e) => setQuery(e.currentTarget.value)}
-                />
-                <span class="kbd" aria-hidden="true">
-                  ⌘ K
-                </span>
-              </label>
+            <Workspace
+              session={session}
+              selected={selected}
+              selectedLine={selectedLine}
+              usageLabel={usageLabel}
+              editorHref={editorHref}
+              viewMode={viewMode}
+              setViewMode={setViewMode}
+              iframeRef={iframeRef}
+              iframeUrl={iframeUrl}
+              setIframeUrl={setIframeUrl}
+              iframeHistory={iframeHistory}
+              iframeHistoryIndex={iframeHistoryIndex}
+              goBack={goBack}
+              goForward={goForward}
+              refreshIframe={refreshIframe}
+              navigateIframe={navigateIframe}
+              handleIframeLoad={handleIframeLoad}
+              previewSrc={previewSrc}
+              showBoxModel={showBoxModel}
+              setShowBoxModel={setShowBoxModel}
+              showSkeleton={showSkeleton}
+              setShowSkeleton={setShowSkeleton}
+              isolated={isolated}
+              toggleIsolated={toggleIsolated}
+              inspectEnabled={inspectEnabled}
+              toggleInspect={toggleInspect}
+              agentConnected={agentConnected}
+              sweepProgress={sweepProgress}
+              canvasNotice={canvasNotice}
+              primaryIssue={primaryIssue}
+              selectedIssues={selectedIssues}
+              skeleton={skeleton}
+              selectionSrcs={selectionSrcs}
+            />
 
-              <section class="explorer-section" aria-label="Components">
-                <span class="section-title">Components</span>
-                {!snapshot ? (
-                  <div class="muted-note">Scanning the project…</div>
-                ) : index && index.nodes.length === 0 ? (
-                  <div class="empty-note">
-                    <strong>No components found</strong>
-                    <p>
-                      Snoop only lists exported components that return JSX. Check the{' '}
-                      <code>include</code> and <code>exclude</code> patterns in{' '}
-                      <code>snoop.config.ts</code>.
-                    </p>
-                  </div>
-                ) : query.trim() ? (
-                  <FlatTree
-                    nodes={filtered}
-                    selectedId={selectedId}
-                    onSelect={selectComponent}
-                    diagnosticCounts={diagnosticCounts}
-                    deadIds={deadIds}
-                  />
-                ) : (
-                  <Tree
-                    items={index!.roots}
-                    selectedId={selectedId}
-                    collapsed={collapsed}
-                    onSelect={selectComponent}
-                    onToggle={toggleCollapsed}
-                    diagnosticCounts={diagnosticCounts}
-                    deadIds={deadIds}
-                  />
-                )}
-              </section>
-
-              <section class="explorer-section" aria-label="Foundations">
-                <span class="section-title">Foundations</span>
-                {foundationToken ? (
-                  <div class="foundation-card">
-                    <span class="foundation-token">{foundationToken.name}</span>
-                    <span class="foundation-usage">
-                      {foundationToken.value}
-                      {foundationToken.references > 0 &&
-                        ` · ${foundationToken.references} CSS ${foundationToken.references === 1 ? 'reference' : 'references'}`}
-                    </span>
-                    {foundationToken.hardcoded > 0 && (
-                      <span class="foundation-conflict">
-                        {foundationToken.hardcoded} hardcoded{' '}
-                        {foundationToken.hardcoded === 1 ? 'match' : 'matches'}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <div class="muted-note">
-                    {tokenList.length === 0
-                      ? 'No design tokens found.'
-                      : 'No tokens in this group.'}
-                  </div>
-                )}
-                <div class="foundation-links">
-                  {(['colors', 'typography'] as const).map((category) => (
-                    <button
-                      key={category}
-                      type="button"
-                      class={tokenFilter === category ? 'link-button is-active' : 'link-button'}
-                      aria-pressed={tokenFilter === category}
-                      onClick={() => setTokenFilter(tokenFilter === category ? null : category)}
-                    >
-                      {category === 'colors' ? 'Colors' : 'Typography'}
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-              <div class="usage-tip">
-                <span class="usage-label">Component usage</span>
-                <span class="usage-value">{selected ? usageLabel : 'No component selected'}</span>
-                <span class="usage-link">
-                  {parents.length > 0
-                    ? `Rendered by ${parents.map((parent) => parent.name).join(', ')}`
-                    : selected
-                      ? 'Not rendered by another component'
-                      : ''}
-                </span>
-                {selected && (
-                  <div class="usage-runtime">
-                    {isCurrentlyRendered ? (
-                      <>
-                        <span class="runtime-badge live">
-                          ● {viewMode === 'canvas' ? 'Rendered in canvas' : 'Live on this page'}
-                        </span>
-                        {viewMode === 'inspector' && (
-                          <span class="usage-route">({currentRoute})</span>
-                        )}
-                      </>
-                    ) : (
-                      <span class="runtime-badge not-live">○ Not rendered</span>
-                    )}
-                  </div>
-                )}
-              </div>
-            </aside>
-
-            <div class="preview-workspace surface-light">
-              <div class="selection-header">
-                <div class="selection-identity">
-                  <div class="selection-title-row">
-                    <h1 class="selection-title">{selected?.name ?? 'No selection'}</h1>
-                    {selected && <span class="badge badge-accent">Component</span>}
-                  </div>
-                  <span class="selection-path">
-                    {selected
-                      ? `${selected.file}${selectedLine ? `:${selectedLine}` : ''}  ·  ${usageLabel}`
-                      : 'Select a component'}
-                  </span>
-                </div>
-                {editorHref ? (
-                  <a class="btn" href={editorHref}>
-                    Open in editor
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    class="btn"
-                    disabled
-                    title="Set the `editor` option in snoop.config.ts to enable this"
-                  >
-                    Open in editor
-                  </button>
-                )}
-              </div>
-
-              <div class="preview-toolbar">
-                <div class="toolbar-tabs" role="tablist" aria-label="Canvas mode">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={viewMode === 'canvas'}
-                    class={viewMode === 'canvas' ? 'toolbar-tab is-active' : 'toolbar-tab'}
-                    disabled={session?.canvas === false}
-                    onClick={() => setViewMode('canvas')}
-                    title={
-                      session?.canvas === false
-                        ? 'Isolated canvas requires the Vite adapter'
-                        : 'Render the selected component in isolation'
-                    }
-                  >
-                    Canvas
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={viewMode === 'inspector'}
-                    class={viewMode === 'inspector' ? 'toolbar-tab is-active' : 'toolbar-tab'}
-                    onClick={() => setViewMode('inspector')}
-                    title="Inspect the running app in context"
-                  >
-                    App
-                  </button>
-                </div>
-                {viewMode === 'inspector' && (
-                  <div class="toolbar-nav">
-                    <button
-                      type="button"
-                      class="nav-btn"
-                      aria-label="Back"
-                      disabled={iframeHistoryIndex <= 0}
-                      onClick={goBack}
-                      title="Back"
-                    >
-                      {Icons.back}
-                    </button>
-                    <button
-                      type="button"
-                      class="nav-btn"
-                      aria-label="Forward"
-                      disabled={iframeHistoryIndex >= iframeHistory.length - 1}
-                      onClick={goForward}
-                      title="Forward"
-                    >
-                      {Icons.forward}
-                    </button>
-                    <button
-                      type="button"
-                      class="nav-btn"
-                      aria-label="Refresh"
-                      onClick={refreshIframe}
-                      title="Refresh"
-                    >
-                      {Icons.refresh}
-                    </button>
-                    <input
-                      type="url"
-                      class="nav-url"
-                      value={iframeUrl || (session?.appUrl ?? '')}
-                      placeholder="Enter URL and press Enter"
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          navigateIframe(e.currentTarget.value);
-                        }
-                      }}
-                      onChange={(e) => setIframeUrl(e.currentTarget.value)}
-                      aria-label="Page URL"
-                    />
-                  </div>
-                )}
-                <div class="toolbar-controls">
-                  <button
-                    type="button"
-                    class={showBoxModel ? 'chip' : 'chip is-off'}
-                    aria-pressed={showBoxModel}
-                    onClick={() => setShowBoxModel(!showBoxModel)}
-                  >
-                    <span class="chip-dot" aria-hidden="true" />
-                    Box model
-                  </button>
-                  <button
-                    type="button"
-                    class={showSkeleton ? 'chip' : 'chip is-off'}
-                    aria-pressed={showSkeleton}
-                    onClick={() => setShowSkeleton(!showSkeleton)}
-                  >
-                    <span class="chip-dot" aria-hidden="true" />
-                    Skeleton
-                  </button>
-                  {viewMode === 'inspector' && (
-                    <button
-                      type="button"
-                      class={isolated ? 'chip' : 'chip is-off'}
-                      onClick={toggleIsolated}
-                      disabled={!agentConnected}
-                      aria-pressed={isolated}
-                      title={
-                        agentConnected
-                          ? 'Hide everything except the selected component'
-                          : 'The runtime agent is not connected to the app yet'
-                      }
-                    >
-                      <span class="chip-dot" aria-hidden="true" />
-                      Isolate
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    class={inspectEnabled ? 'chip' : 'chip is-off'}
-                    onClick={toggleInspect}
-                    disabled={!agentConnected || sweepProgress.phase === 'running'}
-                    aria-pressed={inspectEnabled}
-                    title={
-                      agentConnected
-                        ? 'Click an element in the app to find its source'
-                        : 'The runtime agent is not connected to the app yet'
-                    }
-                  >
-                    <span class="chip-dot" aria-hidden="true" />
-                    Inspect
-                  </button>
-                  <span class="viewport-selector">
-                    {Icons.monitor}
-                    <span>Desktop</span>
-                  </span>
-                  <span class="zoom-display">100%</span>
-                </div>
-              </div>
-
-              {canvasNotice && (
-                <div class="canvas-notice" role="status">
-                  {canvasNotice}
-                </div>
-              )}
-
-              <div class="live-canvas">
-                {session ? (
-                  <iframe
-                    key={viewMode}
-                    ref={iframeRef}
-                    class="preview-frame"
-                    title={viewMode === 'canvas' ? 'Isolated component canvas' : 'Live app preview'}
-                    src={previewSrc}
-                    onLoad={handleIframeLoad}
-                  />
-                ) : (
-                  <div class="canvas-empty">Loading preview…</div>
-                )}
-              </div>
-
-              {primaryIssue && (
-                <div class="issue-banner" role="status">
-                  <span class="issue-title">
-                    {selectedIssues > 1 ? `01 ` : ''}
-                    {diagnosticTitle(primaryIssue)}
-                  </span>
-                  <span class="issue-detail">
-                    {primaryIssue.message} ·{' '}
-                    {formatLocation({
-                      file: primaryIssue.file,
-                      line: primaryIssue.range.start.line,
-                    })}
-                    {selectedIssues > 1 ? ` · +${selectedIssues - 1} more` : ''}
-                  </span>
-                </div>
-              )}
-
-              {showSkeleton && (
-                <div class="skeleton-panel">
-                  <div class="skeleton-explanation">
-                    <span class="skeleton-title">Skeleton</span>
-                    <div class="skeleton-desc">
-                      <div>Structure without styling.</div>
-                      <div>
-                        {selected?.name ?? 'Component'} · {skeleton.length} tagged{' '}
-                        {skeleton.length === 1 ? 'element' : 'elements'}
-                      </div>
-                    </div>
-                  </div>
-                  <div class="skeleton-diagram">
-                    {skeleton.length === 0 ? (
-                      <div class="skeleton-row">
-                        {agentConnected
-                          ? 'This component is not rendered on the current page.'
-                          : 'Waiting for the app to connect.'}
-                      </div>
-                    ) : (
-                      skeleton.slice(0, 5).map((row) => (
-                        <div
-                          key={row.src}
-                          class={
-                            row.src === selectionSrcs[0] ? 'skeleton-row is-focus' : 'skeleton-row'
-                          }
-                        >
-                          {`<${row.tag}> · line ${row.line}`}
-                        </div>
-                      ))
-                    )}
-                    {skeleton.length > 5 && (
-                      <div class="skeleton-row">+{skeleton.length - 5} more</div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <aside class="inspector" aria-label="Component properties">
-              <div class="inspector-heading">
-                <span class="inspector-title">Properties</span>
-                <span class="inspector-subtitle">
-                  {selected
-                    ? [selected.name, ...sourceKinds, usageLabel].join(' · ')
-                    : 'Select a component'}
-                </span>
-              </div>
-
-              <div class="tabs" role="tablist" aria-label="Inspector sections">
-                {PRIMARY_TABS.map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={inspectorTab === id}
-                    class={inspectorTab === id ? 'tab is-active' : 'tab'}
-                    onClick={() => setInspectorTab(id)}
-                  >
-                    {tabLabel(id, selectedIssues)}
-                  </button>
-                ))}
-                <div class="tab-more" ref={moreRef}>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={isOverflowTab(inspectorTab)}
-                    aria-haspopup="menu"
-                    aria-expanded={moreOpen}
-                    class={isOverflowTab(inspectorTab) ? 'tab is-active' : 'tab'}
-                    onClick={() => setMoreOpen((open) => !open)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'ArrowDown' && !moreOpen) {
-                        event.preventDefault();
-                        setMoreOpen(true);
-                      }
-                    }}
-                  >
-                    {moreLabel(inspectorTab)}
-                    <span class="tab-caret" aria-hidden="true">
-                      ▾
-                    </span>
-                  </button>
-                  {moreOpen && (
-                    <div
-                      class="tab-menu"
-                      role="menu"
-                      aria-label="More inspector sections"
-                      onKeyDown={(event) => {
-                        const items = Array.from(
-                          event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-                        );
-                        const index = items.indexOf(document.activeElement as HTMLElement);
-                        if (event.key === 'ArrowDown') {
-                          event.preventDefault();
-                          items[(index + 1) % items.length]?.focus();
-                        } else if (event.key === 'ArrowUp') {
-                          event.preventDefault();
-                          items[(index - 1 + items.length) % items.length]?.focus();
-                        }
-                      }}
-                    >
-                      {OVERFLOW_TABS.map((id) => (
-                        <button
-                          key={id}
-                          type="button"
-                          role="menuitem"
-                          class={inspectorTab === id ? 'tab-menu-item is-active' : 'tab-menu-item'}
-                          onClick={() => {
-                            setInspectorTab(id);
-                            setMoreOpen(false);
-                          }}
-                        >
-                          {tabLabel(id)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {inspectorTab === 'props' && (
-                <div class="style-declarations">
-                  {!selected ? (
-                    <div class="muted-note">Select a component.</div>
-                  ) : (
-                    <>
-                      <span class="section-title">Declared props</span>
-                      {selected.props.length === 0 ? (
-                        <div class="muted-note">{selected.name} takes no declared props.</div>
-                      ) : (
-                        selected.props.map((prop) => (
-                          <div class="style-declaration" key={prop.name}>
-                            <div class="decl-header">
-                              <span class="decl-label">{prop.name}</span>
-                              <span class="decl-value">
-                                {prop.required ? 'required' : 'optional'}
-                              </span>
-                            </div>
-                            {prop.type && <span class="decl-token">{prop.type}</span>}
-                            {prop.defaultValue !== undefined && (
-                              <span class="decl-source">Default · {prop.defaultValue}</span>
-                            )}
-                          </div>
-                        ))
-                      )}
-                      <span class="section-title">Runtime</span>
-                      {activeDetail ? (
-                        <div class="style-declaration">
-                          <div class="decl-header">
-                            <span class="decl-label">&lt;{activeDetail.tag}&gt;</span>
-                            <span class="decl-value">
-                              {Math.round(activeDetail.rect.width)} ×{' '}
-                              {Math.round(activeDetail.rect.height)}
-                            </span>
-                          </div>
-                          {['display', 'color', 'background-color', 'font-size', 'border-radius']
-                            .filter((property) => activeDetail.style[property])
-                            .map((property) => (
-                              <div class="decl-header" key={property}>
-                                <span class="decl-source">{property}</span>
-                                <span class="decl-value">{activeDetail.style[property]}</span>
-                              </div>
-                            ))}
-                          <span class="decl-file">
-                            &lt;{activeDetail.tag}&gt; · {activeDetail.src.split('/').pop()}
-                          </span>
-                        </div>
-                      ) : (
-                        <div class="muted-note">
-                          {agentConnected
-                            ? `${selected.name} is not rendered in the current ${viewMode === 'canvas' ? 'canvas' : 'page'}.`
-                            : 'Waiting for the canvas to connect.'}
-                        </div>
-                      )}
-                      <span class="section-title">Component</span>
-                      <div class="style-declaration">
-                        <div class="decl-header">
-                          <span class="decl-label">{selected.name}</span>
-                          <span class="decl-value">{selected.exportName ?? 'default'}</span>
-                        </div>
-                        <span class="decl-file">
-                          {formatLocation({
-                            file: selected.file,
-                            line: selected.loc?.start.line ?? 1,
-                          })}
-                        </span>
-                        <span class="decl-source">{usageLabel}</span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {inspectorTab === 'styles' && (
-                <div class="style-declarations">
-                  {showBoxModel && activeDetail && <BoxModel detail={activeDetail} />}
-                  {!activeDetail ? (
-                    <div class="muted-note">
-                      {selectedSources.length === 0
-                        ? agentConnected
-                          ? `${selected?.name ?? 'This component'} is not rendered on the current page. Navigate the preview to a page that uses it.`
-                          : 'Waiting for the app preview to connect.'
-                        : 'Reading element styles…'}
-                    </div>
-                  ) : styleCards.length === 0 ? (
-                    <div class="muted-note">
-                      No author styles were traced for this element. Use Inspect to pick another
-                      element.
-                    </div>
-                  ) : (
-                    <>
-                      {styleCards.slice(0, MAX_STYLE_CARDS).map((card) => (
-                        <StyleCardView key={card.key} card={card} usageCount={usageCount} />
-                      ))}
-                      {styleCards.length > MAX_STYLE_CARDS && (
-                        <div class="muted-note">
-                          +{styleCards.length - MAX_STYLE_CARDS} more declarations
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
-
-              {inspectorTab === 'issues' && (
-                <div class="style-declarations">
-                  <SweepPanel
-                    settings={session?.sweep ?? DEFAULT_SWEEP}
-                    progress={sweepProgress}
-                    results={routeResults}
-                    discovered={discoveredRoutes}
-                    findingCount={sweptFindings.length}
-                    disabled={!agentConnected || viewMode !== 'inspector'}
-                    onSweep={() => void runSweep()}
-                    onAbort={abortSweep}
-                    onClear={clearSweep}
-                  />
-                  {selectedDiagnostics.length === 0 ? (
-                    <div class="muted-note">
-                      No issues found for {selected?.name ?? 'this component'}.
-                    </div>
-                  ) : (
-                    selectedDiagnostics.map((diagnostic) => (
-                      <div
-                        class="style-declaration style-declaration-error"
-                        key={diagnostic.fingerprint}
-                      >
-                        <div class="decl-header">
-                          <span class="decl-label">{diagnosticTitle(diagnostic)}</span>
-                          <span class="decl-value">{diagnostic.severity}</span>
-                        </div>
-                        <span class="decl-near-match">{diagnostic.message}</span>
-                        <RouteChips routes={sweptRoutes.get(findingKey(diagnostic))} />
-                        <span class="decl-file">
-                          {formatLocation({
-                            file: diagnostic.file,
-                            line: diagnostic.range.start.line,
-                          })}
-                        </span>
-                        {diagnostic.fix && (
-                          <span class="decl-token">Replace with {diagnostic.fix.text}</span>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-
-              {inspectorTab === 'tests' && (
-                <div class="style-declarations">
-                  <div class="test-run-bar">
-                    <span class="section-title">Per-component tests</span>
-                    <button
-                      type="button"
-                      class="chip"
-                      disabled={!selected || testsLoading}
-                      onClick={() => selected && void runTests(selected.id)}
-                    >
-                      <span class="chip-dot" aria-hidden="true" />
-                      {testsLoading ? 'Running…' : 'Run tests'}
-                    </button>
-                  </div>
-
-                  {!selected ? (
-                    <div class="muted-note">Select a component to run its tests.</div>
-                  ) : (
-                    <>
-                      <span class="section-title">Snoop diagnostics</span>
-                      {(testResult?.diagnostics ?? selectedDiagnostics).length === 0 ? (
-                        <div class="muted-note">No Snoop diagnostics for {selected.name}.</div>
-                      ) : (
-                        (testResult?.diagnostics ?? selectedDiagnostics).map((diagnostic) => (
-                          <div
-                            class="style-declaration style-declaration-error"
-                            key={diagnostic.fingerprint}
-                          >
-                            <div class="decl-header">
-                              <span class="decl-label">{diagnosticTitle(diagnostic)}</span>
-                              <span class="decl-value">{diagnostic.severity}</span>
-                            </div>
-                            <span class="decl-near-match">{diagnostic.message}</span>
-                            <span class="decl-file">
-                              {formatLocation({
-                                file: diagnostic.file,
-                                line: diagnostic.range.start.line,
-                              })}
-                            </span>
-                          </div>
-                        ))
-                      )}
-
-                      <span class="section-title">Project tests</span>
-                      {testsError ? (
-                        <div class="style-declaration style-declaration-error">
-                          <span class="decl-label">Could not run tests</span>
-                          <span class="decl-near-match">{testsError}</span>
-                        </div>
-                      ) : !testResult ? (
-                        <div class="muted-note">
-                          Run Vitest or Jest tests filtered to {selected.name}.
-                        </div>
-                      ) : testResult.runnerError ? (
-                        <div class="muted-note">{testResult.runnerError}</div>
-                      ) : testResult.total === 0 ? (
-                        <div class="muted-note">
-                          No {testResult.runner} tests found for {selected.name}.
-                        </div>
-                      ) : (
-                        <>
-                          <div class="test-summary">
-                            <span class="decl-label">{testResult.runner}</span>
-                            <span class="test-status test-status-passed">
-                              {testResult.passed} passed
-                            </span>
-                            {testResult.failed > 0 && (
-                              <span class="test-status test-status-failed">
-                                {testResult.failed} failed
-                              </span>
-                            )}
-                            {testResult.skipped > 0 && (
-                              <span class="test-status test-status-skipped">
-                                {testResult.skipped} skipped
-                              </span>
-                            )}
-                          </div>
-                          {testResult.tests.map((test, index) => (
-                            <div
-                              class={`style-declaration${test.status === 'failed' ? ' style-declaration-error' : ''}`}
-                              key={`${test.name}:${String(index)}`}
-                            >
-                              <div class="decl-header">
-                                <span class="decl-label">{test.name}</span>
-                                <span class={`test-status test-status-${test.status}`}>
-                                  {test.status}
-                                </span>
-                              </div>
-                              {test.durationMs !== undefined && (
-                                <span class="decl-source">{Math.round(test.durationMs)} ms</span>
-                              )}
-                              {test.message && <pre class="test-message">{test.message}</pre>}
-                              {test.file && <span class="decl-file">{test.file}</span>}
-                            </div>
-                          ))}
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
-
-              {inspectorTab === 'states' && (
-                <StatesPanel
-                  selectedSources={selectionSrcs}
-                  elements={elements}
-                  socket={socketRef.current}
-                  onViewportChange={handleViewportChange}
-                  currentViewport={viewportWidth}
-                />
-              )}
-
-              {inspectorTab === 'cascade' && (
-                <CascadeView
-                  manifest={snapshot?.manifest ?? null}
-                  styleIndex={styles}
-                  selectedSources={selectionSrcs}
-                  elements={elements}
-                  detail={detail}
-                />
-              )}
-
-              {inspectorTab === 'impact' && (
-                <ImpactView manifest={snapshot?.manifest ?? null} styleIndex={styles} />
-              )}
-
-              <div class="mvp-notice">
-                <span>MVP · Snoop is read-only; nothing here changes your source.</span>
-                <span class="link">Apply to source is planned for v1.</span>
-              </div>
-            </aside>
+            <Inspector
+              session={session}
+              snapshot={snapshot}
+              styles={styles}
+              selected={selected}
+              sourceKinds={sourceKinds}
+              usageLabel={usageLabel}
+              usageCount={usageCount}
+              inspectorTab={inspectorTab}
+              setInspectorTab={setInspectorTab}
+              moreOpen={moreOpen}
+              setMoreOpen={setMoreOpen}
+              moreRef={moreRef}
+              selectedIssues={selectedIssues}
+              selectedDiagnostics={selectedDiagnostics}
+              activeDetail={activeDetail}
+              detail={detail}
+              agentConnected={agentConnected}
+              viewMode={viewMode}
+              showBoxModel={showBoxModel}
+              selectedSources={selectedSources}
+              styleCards={styleCards}
+              sweepProgress={sweepProgress}
+              routeResults={routeResults}
+              discoveredRoutes={discoveredRoutes}
+              sweptFindings={sweptFindings}
+              sweptRoutes={sweptRoutes}
+              runSweep={runSweep}
+              abortSweep={abortSweep}
+              clearSweep={clearSweep}
+              testResult={testResult}
+              testsLoading={testsLoading}
+              testsError={testsError}
+              runTests={runTests}
+              selectionSrcs={selectionSrcs}
+              elements={elements}
+              socket={socketRef.current}
+              handleViewportChange={handleViewportChange}
+              viewportWidth={viewportWidth}
+            />
           </main>
-          <footer class="status-bar">
-            <div class="status-left">
-              <div
-                class={`connection-indicator is-${connection}`}
-                title={connectionLabel(connection)}
-              >
-                <span class="connection-dot" aria-hidden="true" />
-                <span>
-                  {connection === 'open'
-                    ? `Connected to ${host}`
-                    : connection === 'connecting'
-                      ? 'Connecting…'
-                      : 'Offline, retrying'}
-                </span>
-              </div>
-              <span>{agentConnected ? 'App connected' : 'No app'}</span>
-              <span>React · TypeScript</span>
-            </div>
-            <div class="status-right">
-              <span>{statusLabel(status)}</span>
-              {stats && (
-                <span>
-                  {stats.files} files · {stats.cachedFiles} cached
-                </span>
-              )}
-              <span>Snoop UI</span>
-            </div>
-          </footer>
+          <Drawer
+            connection={connection}
+            host={host}
+            agentConnected={agentConnected}
+            status={status}
+            stats={stats}
+          />
         </>
       )}
     </div>
   );
 }
 
-function RouteChips({ routes }: { routes: readonly string[] | undefined }) {
-  if (!routes || routes.length === 0) return null;
-  const { shown, more } = routeChips(routes);
-  return (
-    <span class="route-chips" title={routes.join(', ')}>
-      {shown.map((route) => (
-        <span class="route-chip" key={route}>
-          {route}
-        </span>
-      ))}
-      {more > 0 && <span class="route-chip">+{more}</span>}
-    </span>
-  );
-}
-
-interface SweepPanelProps {
-  settings: { routes: string[]; maxRoutes: number };
-  progress: SweepProgress;
-  results: ReadonlyMap<string, RouteResult>;
-  discovered: readonly string[];
-  findingCount: number;
-  disabled: boolean;
-  onSweep(): void;
-  onAbort(): void;
-  onClear(): void;
-}
-
-function SweepPanel(props: SweepPanelProps) {
-  const { progress, results, settings } = props;
-  const running = progress.phase === 'running';
-  const measured = [...results.keys()].sort();
-  const pending = [...new Set([...settings.routes, ...props.discovered])]
-    .filter((route) => !results.has(route))
-    .sort();
-  const rows = [...measured, ...pending].slice(0, MAX_ROUTE_ROWS);
-  const hidden = measured.length + pending.length - rows.length;
-
-  return (
-    <div class="sweep-panel">
-      <div class="sweep-actions">
-        {running ? (
-          <button type="button" class="chip" onClick={props.onAbort}>
-            Abort
-          </button>
-        ) : (
-          <button
-            type="button"
-            class="chip"
-            onClick={props.onSweep}
-            disabled={props.disabled}
-            title="Visit routes in the preview and measure each one. Nothing is clicked or submitted."
-          >
-            Sweep routes
-          </button>
-        )}
-        <button
-          type="button"
-          class="chip is-off"
-          onClick={props.onClear}
-          disabled={running || measured.length === 0}
-        >
-          Clear
-        </button>
-      </div>
-      <span class="sweep-summary" role="status">
-        {running
-          ? `Sweeping ${progress.done + 1} of ${progress.total}: ${progress.current ?? ''}`
-          : progress.phase === 'aborted'
-            ? `Sweep aborted after ${progress.done} of ${progress.total} routes.`
-            : progress.phase === 'done'
-              ? `Swept ${progress.done} ${progress.done === 1 ? 'route' : 'routes'}.`
-              : 'Routes you visit are measured automatically.'}
-        {measured.length > 0 &&
-          ` ${measured.length} measured · ${props.findingCount} ${props.findingCount === 1 ? 'finding' : 'findings'}.`}
-        {progress.skipped.length > 0 &&
-          ` No measurements from ${progress.skipped.join(', ')} (timed out).`}
-      </span>
-      {rows.length > 0 && (
-        <ul class="sweep-routes">
-          {rows.map((route) => {
-            const result = results.get(route);
-            return (
-              <li key={route} class="sweep-route">
-                <span class="route-chip">{route}</span>
-                <span class="sweep-route-count">
-                  {result
-                    ? `${result.diagnostics.length} ${result.diagnostics.length === 1 ? 'finding' : 'findings'}`
-                    : 'not measured'}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {hidden > 0 && <span class="sweep-summary">+{hidden} more routes</span>}
-    </div>
-  );
-}
-
-function statusLabel(status: ScanStatus): string {
-  switch (status) {
-    case 'scanning':
-      return 'Scanning';
-    case 'ready':
-      return 'Up to date';
-    case 'error':
-      return 'Scan failed';
-    default:
-      return 'Waiting';
-  }
-}
-
-function connectionLabel(connection: ConnectionState): string {
-  switch (connection) {
-    case 'open':
-      return 'Live updates connected';
-    case 'connecting':
-      return 'Connecting to live updates';
-    default:
-      return 'Live updates offline; retrying';
-  }
-}
-
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-// Tree components ------------------------------------------------------------
-interface TreeProps {
-  items: ComponentTreeItem[];
-  selectedId: string | null;
-  collapsed: ReadonlySet<string>;
-  onSelect: (id: string) => void;
-  onToggle: (id: string) => void;
-  diagnosticCounts: Map<string, DiagnosticCounts>;
-  deadIds: ReadonlySet<string>;
-}
-
-function Tree({
-  items,
-  selectedId,
-  collapsed,
-  onSelect,
-  onToggle,
-  diagnosticCounts,
-  deadIds,
-}: TreeProps) {
-  return (
-    <ul class="tree" role="tree">
-      {items.map((item) => (
-        <TreeBranch
-          key={item.node.id}
-          item={item}
-          depth={0}
-          selectedId={selectedId}
-          collapsed={collapsed}
-          onSelect={onSelect}
-          onToggle={onToggle}
-          diagnosticCounts={diagnosticCounts}
-          deadIds={deadIds}
-        />
-      ))}
-    </ul>
-  );
-}
-
-interface TreeBranchProps extends Omit<TreeProps, 'items'> {
-  item: ComponentTreeItem;
-  depth: number;
-}
-
-function TreeBranch({
-  item,
-  depth,
-  selectedId,
-  collapsed,
-  onSelect,
-  onToggle,
-  diagnosticCounts,
-  deadIds,
-}: TreeBranchProps) {
-  const hasChildren = item.children.length > 0;
-  const isCollapsed = collapsed.has(item.node.id);
-  return (
-    <li role="none">
-      <NodeRow
-        node={item.node}
-        depth={depth}
-        hasChildren={hasChildren}
-        isCollapsed={isCollapsed}
-        isSelected={selectedId === item.node.id}
-        onSelect={onSelect}
-        onToggle={onToggle}
-        diagnosticCounts={diagnosticCounts}
-        deadIds={deadIds}
-      />
-      {hasChildren && !isCollapsed && (
-        <ul class="tree" role="group">
-          {item.children.map((child) => (
-            <TreeBranch
-              key={child.node.id}
-              item={child}
-              depth={depth + 1}
-              selectedId={selectedId}
-              collapsed={collapsed}
-              onSelect={onSelect}
-              onToggle={onToggle}
-              diagnosticCounts={diagnosticCounts}
-              deadIds={deadIds}
-            />
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-}
-
-interface FlatTreeProps {
-  nodes: ComponentNode[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  diagnosticCounts: Map<string, DiagnosticCounts>;
-  deadIds: ReadonlySet<string>;
-}
-
-function FlatTree({ nodes, selectedId, onSelect, diagnosticCounts, deadIds }: FlatTreeProps) {
-  if (!nodes.length) return <p class="muted-note">No components match that filter.</p>;
-  return (
-    <ul class="tree" role="tree" aria-label="Filtered components">
-      {nodes.map((node) => (
-        <li key={node.id} role="none">
-          <NodeRow
-            node={node}
-            depth={0}
-            hasChildren={false}
-            isCollapsed={false}
-            isSelected={selectedId === node.id}
-            onSelect={onSelect}
-            onToggle={() => {}}
-            diagnosticCounts={diagnosticCounts}
-            deadIds={deadIds}
-          />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-interface NodeRowProps {
-  node: ComponentNode;
-  depth: number;
-  hasChildren: boolean;
-  isCollapsed: boolean;
-  isSelected: boolean;
-  onSelect: (id: string) => void;
-  onToggle: (id: string) => void;
-  diagnosticCounts: Map<string, DiagnosticCounts>;
-  deadIds: ReadonlySet<string>;
-}
-
-function NodeRow({
-  node,
-  depth,
-  hasChildren,
-  isCollapsed,
-  isSelected,
-  onSelect,
-  onToggle,
-  diagnosticCounts,
-  deadIds,
-}: NodeRowProps) {
-  const total = diagnosticCounts.get(node.id)?.total ?? 0;
-  const isDead = deadIds.has(node.id);
-  return (
-    <div
-      class={isSelected ? 'tree-item is-selected' : 'tree-item'}
-      style={{ paddingLeft: `${depth * 16}px` }}
-      role="treeitem"
-      aria-selected={isSelected}
-      aria-expanded={hasChildren ? !isCollapsed : undefined}
-    >
-      <button
-        type="button"
-        class={isCollapsed ? 'tree-toggle is-collapsed' : 'tree-toggle'}
-        onClick={() => onToggle(node.id)}
-        disabled={!hasChildren}
-        aria-label={
-          hasChildren ? (isCollapsed ? `Expand ${node.name}` : `Collapse ${node.name}`) : undefined
-        }
-        tabIndex={-1}
-      >
-        {Icons.down}
-      </button>
-      <button type="button" class="tree-item-select" onClick={() => onSelect(node.id)}>
-        <span class={isDead ? 'tree-item-icon is-dead' : 'tree-item-icon'}>
-          {hasChildren ? Icons.layers : Icons.box}
-        </span>
-        <span class="tree-item-text">{node.name}</span>
-        <span class="tree-item-status">
-          {isDead ? (
-            <>
-              <span class="status-dot is-dead" aria-hidden="true" />
-              <span class="tree-item-dead">Dead</span>
-            </>
-          ) : (
-            <>
-              <span class={total > 0 ? 'status-dot has-issues' : 'status-dot'} aria-hidden="true" />
-              {total > 0 ? `${total} ${total === 1 ? 'issue' : 'issues'}` : 'Clear'}
-            </>
-          )}
-        </span>
-      </button>
-    </div>
-  );
-}
-
-function StyleCardView({ card, usageCount }: { card: StyleCard; usageCount: number }) {
-  const { source, issue } = card;
-  const fromLabel =
-    source.kind === 'inline'
-      ? 'from style attribute in'
-      : source.kind === 'tailwind'
-        ? 'from utility class in'
-        : `from ${card.selector ?? sourceLabel(source)} in`;
-  const affects = source.kind === 'css-module' || source.kind === 'stylesheet';
-
-  return (
-    <div class={issue ? 'style-declaration style-declaration-error' : 'style-declaration'}>
-      <div class="decl-header">
-        <span class="decl-label">{card.title}</span>
-        <span class="decl-value">{card.value}</span>
-      </div>
-      {card.token ? (
-        <span class="decl-token">Token · {card.token}</span>
-      ) : issue ? (
-        <span class="decl-token">
-          Hardcoded{issue.fix ? ` · use ${issue.fix.text}` : ` · ${diagnosticTitle(issue)}`}
-        </span>
-      ) : null}
-      {card.computed && <span class="decl-source">Computed · {card.computed}</span>}
-      <span class="decl-source">{fromLabel}</span>
-      <span class="decl-file">{formatLocation(source)}</span>
-      {affects && usageCount > 0 && (
-        <span class="decl-affects">
-          affects {usageCount} {usageCount === 1 ? 'place' : 'places'}
-        </span>
-      )}
-      {issue && <span class="decl-near-match">{issue.message}</span>}
-    </div>
-  );
-}
-
-function BoxModel({ detail }: { detail: ElementDetail }) {
-  const sides = (prefix: string, suffix = ''): string =>
-    ['top', 'right', 'bottom', 'left']
-      .map((side) => (detail.style[`${prefix}-${side}${suffix}`] ?? '0px').replace(/px$/, ''))
-      .join(' ');
-
-  return (
-    <div class="style-declaration">
-      <div class="decl-header">
-        <span class="decl-label">Box model</span>
-        <span class="decl-value">
-          {Math.round(detail.rect.width)} × {Math.round(detail.rect.height)}
-        </span>
-      </div>
-      <dl class="box-model">
-        <dt>margin</dt>
-        <dd>{sides('margin')}</dd>
-        <dt>border</dt>
-        <dd>{sides('border', '-width')}</dd>
-        <dt>padding</dt>
-        <dd>{sides('padding')}</dd>
-      </dl>
-      <span class="decl-source">
-        &lt;{detail.tag}&gt; · {detail.src.split('/').pop()}
-      </span>
-    </div>
-  );
 }

@@ -1,0 +1,41 @@
+import type { InspectorTab } from './inspector-tabs.js';
+
+/** Inspector sections of the 0.6.0 workspace layout and the tabs each one groups. */
+export type InspectorSection = 'properties' | 'appearance' | 'code' | 'quality';
+
+export const INSPECTOR_SECTIONS: readonly {
+  id: InspectorSection;
+  label: string;
+  tabs: readonly InspectorTab[];
+}[] = [
+  { id: 'properties', label: 'Properties', tabs: ['props', 'states'] },
+  { id: 'appearance', label: 'Appearance', tabs: ['styles', 'cascade', 'impact'] },
+  { id: 'code', label: 'Code', tabs: [] },
+  { id: 'quality', label: 'Quality', tabs: ['issues', 'tests'] },
+];
+
+/** The section that contains an inspector tab, or undefined for tabs with no section. */
+export function sectionForTab(tab: InspectorTab): InspectorSection | undefined {
+  return INSPECTOR_SECTIONS.find((section) => section.tabs.includes(tab))?.id;
+}
+
+export type DrawerTab = 'diagnostics' | 'tests';
+
+export interface DrawerTabInput {
+  /** The tab the user last chose, if any. */
+  requested?: DrawerTab | undefined;
+  testsLoading: boolean;
+  hasTestResult: boolean;
+}
+
+/** Pick the drawer tab to show: an explicit choice wins, then test activity, else diagnostics. */
+export function selectDrawerTab(input: DrawerTabInput): DrawerTab {
+  if (input.requested) return input.requested;
+  return input.testsLoading || input.hasTestResult ? 'tests' : 'diagnostics';
+}
+
+/** Summary text for the header: component and issue counts, or a waiting message. */
+export function headerSummary(componentCount: number | null, issueCount: number): string {
+  if (componentCount === null) return 'Waiting for the first scan';
+  return `${componentCount} components · ${issueCount} ${issueCount === 1 ? 'issue' : 'issues'}`;
+}

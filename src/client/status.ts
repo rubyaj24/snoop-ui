@@ -1,0 +1,26 @@
+import type { ScanStatus } from './api.js';
+import type { ConnectionState } from './types.js';
+
+export function statusLabel(status: ScanStatus): string {
+  switch (status) {
+    case 'scanning':
+      return 'Scanning';
+    case 'ready':
+      return 'Up to date';
+    case 'error':
+      return 'Scan failed';
+    default:
+      return 'Waiting';
+  }
+}
+
+export function connectionLabel(connection: ConnectionState): string {
+  switch (connection) {
+    case 'open':
+      return 'Live updates connected';
+    case 'connecting':
+      return 'Connecting to live updates';
+    default:
+      return 'Live updates offline; retrying';
+  }
+}

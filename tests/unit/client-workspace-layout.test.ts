@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { PRIMARY_TABS, OVERFLOW_TABS } from '../../src/client/inspector-tabs.js';
+import {
+  INSPECTOR_SECTIONS,
+  headerSummary,
+  sectionForTab,
+  selectDrawerTab,
+} from '../../src/client/workspace-layout.js';
+
+describe('workspace layout helpers', () => {
+  it('places every inspector tab in exactly one section', () => {
+    const all = [...PRIMARY_TABS, ...OVERFLOW_TABS];
+    const placed = INSPECTOR_SECTIONS.flatMap((section) => section.tabs);
+    expect([...placed].sort()).toEqual([...all].sort());
+  });
+
+  it('finds the section for a tab', () => {
+    expect(sectionForTab('props')).toBe('properties');
+    expect(sectionForTab('cascade')).toBe('appearance');
+    expect(sectionForTab('tests')).toBe('quality');
+  });
+
+  it('lets an explicit drawer choice win', () => {
+    expect(
+      selectDrawerTab({ requested: 'diagnostics', testsLoading: true, hasTestResult: true }),
+    ).toBe('diagnostics');
+  });
+
+  it('shows tests while they run or after a result, else diagnostics', () => {
+    expect(selectDrawerTab({ testsLoading: true, hasTestResult: false })).toBe('tests');
+    expect(selectDrawerTab({ testsLoading: false, hasTestResult: true })).toBe('tests');
+    expect(selectDrawerTab({ testsLoading: false, hasTestResult: false })).toBe('diagnostics');
+  });
+
+  it('summarises header counts', () => {
+    expect(headerSummary(null, 0)).toBe('Waiting for the first scan');
+    expect(headerSummary(12, 1)).toBe('12 components · 1 issue');
+    expect(headerSummary(12, 0)).toBe('12 components · 0 issues');
+  });
+});
