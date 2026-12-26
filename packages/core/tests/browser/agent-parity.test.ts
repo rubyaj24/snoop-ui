@@ -242,6 +242,37 @@ describe.skipIf(!canRun)('runtime agent parity', () => {
     expect(detail?.style.height).toBe(computed.height);
   });
 
+  it('selects the nth rendered instance of a repeated source', async () => {
+    const group = await page.evaluate<BrowserElement[]>(`(() => {
+      const elements = ${COLLECT_ELEMENTS}.filter((element) => element.visible);
+      const counts = new Map();
+      for (const element of elements) counts.set(element.src, (counts.get(element.src) ?? 0) + 1);
+      const src = [...counts].find(([, count]) => count > 1)?.[0];
+      return elements
+        .filter((element) => element.src === src)
+        .sort((a, b) => a.y - b.y || a.x - b.x);
+    })()`);
+
+    // The demo has to render at least one component more than once.
+    expect(group.length).toBeGreaterThan(1);
+
+    const nth = group.length - 1;
+    socket.send(
+      JSON.stringify({
+        type: 'relay',
+        payload: { kind: 'select', srcs: [group[0]!.src], nth },
+      }),
+    );
+
+    const message = await inbox.next(
+      (entry) => entry.payload?.kind === 'detail' && entry.payload.detail?.src === group[0]!.src,
+    );
+    const rect = message.payload?.detail?.rect;
+
+    expect(Math.abs((rect?.y ?? -1) - group[nth]!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs((rect?.x ?? -1) - group[nth]!.x)).toBeLessThanOrEqual(1);
+  });
+
   it('resolves the selected element style to a source file', async () => {
     const target = await page.evaluate<BrowserElement | undefined>(`(() => {
       const elements = ${COLLECT_ELEMENTS};

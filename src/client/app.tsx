@@ -883,7 +883,7 @@ export function App() {
       const target = instances[next];
       const socket = socketRef.current;
       if (target && socket && socket.readyState === WebSocket.OPEN) {
-        sendRelay(socket, { kind: 'select', srcs: [target.src], reveal: true });
+        sendRelay(socket, { kind: 'select', srcs: [target.src], reveal: true, nth: next });
       }
     },
     [instanceIndex, instances],

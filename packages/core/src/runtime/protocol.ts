@@ -95,6 +95,11 @@ export type DashboardMessage =
       srcs: string[];
       /** Scroll the first source to the centre of the viewport. */
       reveal?: boolean;
+      /**
+       * Pick one rendered instance of the first source: an index into its
+       * visible elements ordered top to bottom, then left to right.
+       */
+      nth?: number;
     }
   | { kind: 'sync' }
   | { kind: 'pseudo'; src: string; pseudo: PseudoState; enabled: boolean }
@@ -142,7 +147,11 @@ export function isDashboardMessage(value: unknown): value is DashboardMessage {
     case 'isolate':
       return typeof value.enabled === 'boolean';
     case 'select':
-      return isArray(value.srcs, isNonEmptyString) && isOptionalBoolean(value.reveal);
+      return (
+        isArray(value.srcs, isNonEmptyString) &&
+        isOptionalBoolean(value.reveal) &&
+        (value.nth === undefined || (Number.isInteger(value.nth) && (value.nth as number) >= 0))
+      );
     case 'sync':
       return true;
     case 'pseudo':
