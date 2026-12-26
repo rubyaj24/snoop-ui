@@ -1,17 +1,11 @@
 import type { RefObject } from 'preact';
 import type { Dispatch, StateUpdater } from 'preact/hooks';
-import type { ComponentNode } from '@snoopui/core/schema/manifest.js';
 import type { SessionInfo } from './api.js';
-import type { SkeletonRow } from './insights.js';
 import { Icons } from './icons.js';
 import type { SweepProgress, ViewMode } from './types.js';
 
 export interface WorkspaceProps {
   session: SessionInfo | null;
-  selected: ComponentNode | null;
-  selectedLine: number | undefined;
-  usageLabel: string;
-  editorHref: string | null;
   viewMode: ViewMode;
   setViewMode(mode: ViewMode): void;
   iframeRef: RefObject<HTMLIFrameElement | null>;
@@ -36,16 +30,10 @@ export interface WorkspaceProps {
   agentConnected: boolean;
   sweepProgress: SweepProgress;
   canvasNotice: string | null;
-  skeleton: SkeletonRow[];
-  selectionSrcs: string[];
 }
 
 export function Workspace({
   session,
-  selected,
-  selectedLine,
-  usageLabel,
-  editorHref,
   viewMode,
   setViewMode,
   iframeRef,
@@ -70,39 +58,9 @@ export function Workspace({
   agentConnected,
   sweepProgress,
   canvasNotice,
-  skeleton,
-  selectionSrcs,
 }: WorkspaceProps) {
   return (
     <div class="preview-workspace surface-light">
-      <div class="selection-header">
-        <div class="selection-identity">
-          <div class="selection-title-row">
-            <h1 class="selection-title">{selected?.name ?? 'No selection'}</h1>
-            {selected && <span class="badge badge-accent">Component</span>}
-          </div>
-          <span class="selection-path">
-            {selected
-              ? `${selected.file}${selectedLine ? `:${selectedLine}` : ''}  ·  ${usageLabel}`
-              : 'Select a component'}
-          </span>
-        </div>
-        {editorHref ? (
-          <a class="btn" href={editorHref}>
-            Open in editor
-          </a>
-        ) : (
-          <button
-            type="button"
-            class="btn"
-            disabled
-            title="Set the `editor` option in snoop.config.ts to enable this"
-          >
-            Open in editor
-          </button>
-        )}
-      </div>
-
       <div class="preview-toolbar">
         <div class="toolbar-tabs" role="tablist" aria-label="Canvas mode">
           <button
@@ -228,11 +186,6 @@ export function Workspace({
             <span class="chip-dot" aria-hidden="true" />
             Inspect
           </button>
-          <span class="viewport-selector">
-            {Icons.monitor}
-            <span>Desktop</span>
-          </span>
-          <span class="zoom-display">100%</span>
         </div>
       </div>
 
@@ -256,40 +209,6 @@ export function Workspace({
           <div class="canvas-empty">Loading preview…</div>
         )}
       </div>
-
-      {showSkeleton && (
-        <div class="skeleton-panel">
-          <div class="skeleton-explanation">
-            <span class="skeleton-title">Skeleton</span>
-            <div class="skeleton-desc">
-              <div>Structure without styling.</div>
-              <div>
-                {selected?.name ?? 'Component'} · {skeleton.length} tagged{' '}
-                {skeleton.length === 1 ? 'element' : 'elements'}
-              </div>
-            </div>
-          </div>
-          <div class="skeleton-diagram">
-            {skeleton.length === 0 ? (
-              <div class="skeleton-row">
-                {agentConnected
-                  ? 'This component is not rendered on the current page.'
-                  : 'Waiting for the app to connect.'}
-              </div>
-            ) : (
-              skeleton.slice(0, 5).map((row) => (
-                <div
-                  key={row.src}
-                  class={row.src === selectionSrcs[0] ? 'skeleton-row is-focus' : 'skeleton-row'}
-                >
-                  {`<${row.tag}> · line ${row.line}`}
-                </div>
-              ))
-            )}
-            {skeleton.length > 5 && <div class="skeleton-row">+{skeleton.length - 5} more</div>}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

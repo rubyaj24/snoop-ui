@@ -13,7 +13,7 @@ import {
   type InspectorTab,
 } from './inspector-tabs.js';
 import type { ScanSnapshot } from './api.js';
-import type { TokenCategory, TokenStat } from './insights.js';
+import type { SkeletonRow, TokenCategory, TokenStat } from './insights.js';
 import { diagnosticTitle, formatLocation, sourceLabel, type StyleCard } from './insights.js';
 import { findingKey } from './sweep.js';
 import { RouteChips } from './drawer.js';
@@ -31,6 +31,10 @@ export interface InspectorProps {
   sourceKinds: string[];
   usageLabel: string;
   usageCount: number;
+  selectedLine: number | undefined;
+  editorHref: string | null;
+  skeleton: SkeletonRow[];
+  showSkeleton: boolean;
   inspectorTab: InspectorTab;
   setInspectorTab(tab: InspectorTab): void;
   moreOpen: boolean;
@@ -64,6 +68,10 @@ export function Inspector({
   sourceKinds,
   usageLabel,
   usageCount,
+  selectedLine,
+  editorHref,
+  skeleton,
+  showSkeleton,
   inspectorTab,
   setInspectorTab,
   moreOpen,
@@ -92,12 +100,28 @@ export function Inspector({
   return (
     <aside class="inspector" aria-label="Component properties">
       <div class="inspector-heading">
-        <span class="inspector-title">Properties</span>
-        <span class="inspector-subtitle">
-          {selected
-            ? [selected.name, ...sourceKinds, usageLabel].join(' · ')
-            : 'Select a component'}
-        </span>
+        <div class="inspector-identity">
+          <span class="inspector-title">{selected?.name ?? 'No selection'}</span>
+          <span class="inspector-subtitle">
+            {selected
+              ? `${selected.file}${selectedLine ? `:${selectedLine}` : ''} · ${[...sourceKinds, usageLabel].join(' · ')}`
+              : 'Select a component'}
+          </span>
+        </div>
+        {editorHref ? (
+          <a class="btn" href={editorHref}>
+            Open in editor
+          </a>
+        ) : (
+          <button
+            type="button"
+            class="btn"
+            disabled
+            title="Set the `editor` option in snoop.config.ts to enable this"
+          >
+            Open in editor
+          </button>
+        )}
       </div>
 
       <div class="tabs" role="tablist" aria-label="Inspector sections">
@@ -237,6 +261,38 @@ export function Inspector({
                 </span>
                 <span class="decl-source">{usageLabel}</span>
               </div>
+              {showSkeleton && (
+                <div class="skeleton-panel">
+                  <span class="section-title">Skeleton</span>
+                  <div class="skeleton-desc">
+                    {selected.name} · {skeleton.length} tagged{' '}
+                    {skeleton.length === 1 ? 'element' : 'elements'}
+                  </div>
+                  <div class="skeleton-diagram">
+                    {skeleton.length === 0 ? (
+                      <div class="skeleton-row">
+                        {agentConnected
+                          ? 'This component is not rendered on the current page.'
+                          : 'Waiting for the app to connect.'}
+                      </div>
+                    ) : (
+                      skeleton.slice(0, 5).map((row) => (
+                        <div
+                          key={row.src}
+                          class={
+                            row.src === selectionSrcs[0] ? 'skeleton-row is-focus' : 'skeleton-row'
+                          }
+                        >
+                          {`<${row.tag}> · line ${row.line}`}
+                        </div>
+                      ))
+                    )}
+                    {skeleton.length > 5 && (
+                      <div class="skeleton-row">+{skeleton.length - 5} more</div>
+                    )}
+                  </div>
+                </div>
+              )}
             </>
           )}
 

@@ -965,10 +965,6 @@ export function App() {
 
             <Workspace
               session={session}
-              selected={selected}
-              selectedLine={selectedLine}
-              usageLabel={usageLabel}
-              editorHref={editorHref}
               viewMode={viewMode}
               setViewMode={setViewMode}
               iframeRef={iframeRef}
@@ -993,8 +989,6 @@ export function App() {
               agentConnected={agentConnected}
               sweepProgress={sweepProgress}
               canvasNotice={canvasNotice}
-              skeleton={skeleton}
-              selectionSrcs={selectionSrcs}
             />
 
             <Inspector
@@ -1004,6 +998,10 @@ export function App() {
               sourceKinds={sourceKinds}
               usageLabel={usageLabel}
               usageCount={usageCount}
+              selectedLine={selectedLine}
+              editorHref={editorHref}
+              skeleton={skeleton}
+              showSkeleton={showSkeleton}
               inspectorTab={inspectorTab}
               setInspectorTab={setInspectorTab}
               moreOpen={moreOpen}
