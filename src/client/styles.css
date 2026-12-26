@@ -647,52 +647,6 @@ ul {
   background: var(--canvas);
 }
 
-.selection-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  height: 104px;
-  padding: 0 24px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-card);
-  flex: none;
-}
-
-.selection-identity {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.selection-title-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.selection-title {
-  overflow: hidden;
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 32px;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.selection-path {
-  overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .preview-toolbar {
   display: flex;
   align-items: center;
@@ -829,24 +783,6 @@ button.chip:disabled {
   opacity: 0.5;
 }
 
-.viewport-selector {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 4px;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 18px;
-  color: var(--text-secondary);
-}
-
-.zoom-display {
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 18px;
-  color: var(--text-secondary);
-}
-
 .live-canvas {
   position: relative;
   flex: 1;
@@ -909,28 +845,8 @@ button.chip:disabled {
 
 .skeleton-panel {
   display: flex;
-  align-items: center;
-  gap: 24px;
-  flex: none;
-  margin: 12px 24px;
-  padding: 16px;
-  border-radius: 12px;
-  background: var(--surface-card);
-  box-shadow: var(--shadow-sm);
-}
-
-.skeleton-explanation {
-  flex: 0 0 204px;
-  display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.skeleton-title {
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 26px;
-  color: var(--text-primary);
 }
 
 .skeleton-desc {
@@ -985,8 +901,16 @@ button.chip:disabled {
 
 .inspector-heading {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inspector-identity {
+  display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .inspector-title {
@@ -997,6 +921,9 @@ button.chip:disabled {
 }
 
 .inspector-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   line-height: 18px;
   color: var(--text-secondary);
@@ -1290,7 +1217,6 @@ button.chip:disabled {
     display: none;
   }
 
-  .selection-header,
   .preview-toolbar {
     flex-wrap: wrap;
     height: auto;
