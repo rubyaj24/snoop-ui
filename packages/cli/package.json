@@ -48,8 +48,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "pack:smoke": "node scripts/pack-smoke.mjs"
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@snoopui/core": "workspace:*",
