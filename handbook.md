@@ -76,6 +76,17 @@ SQLite/Electron rows are proposals, not adopted. Naming: the old "0.6"
 (cascade/impact/diff) shipped in 0.5.0, while roadmap "0.6.0" means Workspace
 Foundation.
 
+**0.6.0 workspace release (2026-12-26).** The redesigned `/ui` is complete:
+Explorer, Workspace, Inspector, and Drawer with collapsible panels (state saved
+under `snoop.panels.v1`). The manifest gains `usageSites` (JSX call sites), the
+session gains an optional `capabilities` report (framework, React, Tailwind,
+test runner) shown in a header popover, the Usages tab steps through rendered
+instances using the optional `nth` field of the `select` message, and the
+quickstart and Next e2e scripts exercise session, manifest, diagnostics, tests,
+and capabilities. All additions are backward compatible. The release is ready to
+publish; publishing remains a separate explicit step. CW-2 and CW-4 are still
+open and unchanged.
+
 ---
 
 Summarised from the Use Cases and Features doc (historical roadmap).

@@ -4,6 +4,7 @@
 > **Last updated:** 2026-12-26  
 > **Repository:** rubyaj24/snoop-ui  
 > **Reconciliation (2026-12-26):** This roadmap is adopted as the product sequencing document, with the constraints in the AGENTS.md decision log (2026-12-26). AGENTS.md wins where they conflict.
+>
 > - CW-1 (three-pane `/ui`) and CW-3 (per-component tests) already shipped, so the section 14 checklist starts from the existing workspace rather than rebuilding it.
 > - The section 7 technical stack is **proposed, not adopted** where it conflicts with AGENTS.md: React + Vite + Tailwind workspace UI, Fastify, SQLite, and Electron are not adopted. The dashboard stays Preact + plain CSS on the Connect + `ws` server.
 > - Releases 0.10 (Git workflows) and 0.11 (contextual agent) are **deferred** pending an explicit amendment of AGENTS.md principle 3 (no AI, no outbound network calls).
@@ -21,6 +22,7 @@
 Snoop is a local-first, framework-aware developer platform for understanding, exploring, inspecting, testing and improving the UI of an existing or new application.
 
 It connects four things that are usually disconnected:
+
 1. Source code and component architecture.
 2. Actual rendered UI and runtime behavior.
 3. Styles, design tokens and visual measurements.
@@ -50,6 +52,7 @@ Snoop has three layers. They work together; they are not competing choices.
 Installed in the target repository.
 
 Responsibilities:
+
 - Detect project technologies and workspace structure.
 - Run static analysis and build the project manifest.
 - Connect supported framework and bundler integrations.
@@ -62,6 +65,7 @@ Responsibilities:
 Served locally by Snoop and opened in the developer's browser.
 
 Responsibilities:
+
 - Application and route explorer.
 - Component tree and component inventory.
 - Component laboratory and isolated previews.
@@ -76,6 +80,7 @@ The workspace must not depend on the target application using Vite. Snoop's own 
 ### C. Optional desktop application — later
 
 A desktop shell may eventually improve:
+
 - Multi-repository and project switching.
 - Terminal and process management.
 - Browser/session management.
@@ -95,6 +100,7 @@ The main workspace should use a three-panel layout.
 Provide two complementary navigation modes.
 
 **Application view**
+
 - Applications and workspaces.
 - Routes, pages and layouts.
 - Component hierarchy.
@@ -102,6 +108,7 @@ Provide two complementary navigation modes.
 - Navigation between source definitions and usages.
 
 **Component view**
+
 - All discovered component definitions.
 - Reusable components and usage counts.
 - Variants and stories.
@@ -114,6 +121,7 @@ Do not conflate a component definition, a source usage and a runtime-rendered in
 ### Center — Visual workspace
 
 The central canvas is the main working area:
+
 - Live application preview.
 - Isolated component preview.
 - Variant and state selection.
@@ -128,6 +136,7 @@ The central canvas is the main working area:
 ### Right — Inspector
 
 Context-sensitive tabs:
+
 - **Props:** declared and runtime props, editable controls where safe.
 - **Data:** actual or mock data and state.
 - **Styles:** computed styles and source declarations.
@@ -150,6 +159,7 @@ The interface should prioritize the explorer, canvas and inspector. Avoid turnin
 Component isolation is a major capability, but automatic isolation is not always possible. Components may depend on providers, routing, application state, context, hooks, APIs or parent layout.
 
 Build an **Isolation Engine** that:
+
 1. Resolves the component definition and its dependencies.
 2. Detects available props, types and defaults.
 3. Identifies required providers and context.
@@ -181,19 +191,19 @@ Storybook is an optional integration and a source of component stories, not a ma
 
 ## 5. Feature domains
 
-| Domain | Responsibility |
-|---|---|
-| Project intelligence | Detect frameworks, bundlers, languages, workspaces and project structure |
-| Static analysis | Parse source, discover components, usages, dependencies and styles |
-| Runtime inspection | Observe rendered DOM, geometry, computed styles and interactions |
-| Component laboratory | Isolate components, edit props, create variants and scenarios |
-| Visual inspection | Measure layout, inspect styles, compare screenshots and view responsive output |
-| Testing orchestration | Integrate component, browser, visual and accessibility tests |
-| Codebase intelligence | Detect duplication, unused candidates, style drift and dependency issues |
-| Source editing | Propose and apply reviewed source changes |
-| Agent | Explain, plan and propose context-aware changes using Snoop evidence |
-| Source control | Git status, diff, staging, commits, branches, fetch, pull and push |
-| Development environment | Manage local dev processes, terminal output and build/test commands |
+| Domain                  | Responsibility                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| Project intelligence    | Detect frameworks, bundlers, languages, workspaces and project structure       |
+| Static analysis         | Parse source, discover components, usages, dependencies and styles             |
+| Runtime inspection      | Observe rendered DOM, geometry, computed styles and interactions               |
+| Component laboratory    | Isolate components, edit props, create variants and scenarios                  |
+| Visual inspection       | Measure layout, inspect styles, compare screenshots and view responsive output |
+| Testing orchestration   | Integrate component, browser, visual and accessibility tests                   |
+| Codebase intelligence   | Detect duplication, unused candidates, style drift and dependency issues       |
+| Source editing          | Propose and apply reviewed source changes                                      |
+| Agent                   | Explain, plan and propose context-aware changes using Snoop evidence           |
+| Source control          | Git status, diff, staging, commits, branches, fetch, pull and push             |
+| Development environment | Manage local dev processes, terminal output and build/test commands            |
 
 ---
 
@@ -208,6 +218,7 @@ These are milestone targets, not deadlines. Do not advance a release because a c
 **Outcome:** A developer can install Snoop in a supported existing React project and explore its component structure through a coherent /ui workspace.
 
 Scope:
+
 - Redesign the workspace shell.
 - Establish the three-panel explorer, canvas and inspector layout.
 - Add application/component navigation modes.
@@ -219,6 +230,7 @@ Scope:
 - Preserve working inspector functionality while migrating the interface.
 
 **Release gate:**
+
 - Install into a supported existing React project.
 - Start the project's normal development workflow and open Snoop.
 - Navigate the component tree and find a component's source and known usages.
@@ -232,6 +244,7 @@ Not the goal: universal framework support, Electron, full visual editing or a co
 **Outcome:** Developers can explore and interact with components independently.
 
 Scope:
+
 - Component isolation engine.
 - Props and data controls.
 - Default and detected variants.
@@ -249,6 +262,7 @@ Scope:
 **Outcome:** Developers can inspect actual rendered UI and understand where its visual properties come from.
 
 Scope:
+
 - Live DOM selection and element hierarchy.
 - Rulers, guides and measurement overlays.
 - Box model and geometry.
@@ -266,6 +280,7 @@ Scope:
 **Outcome:** Developers can run and understand meaningful frontend checks from Snoop.
 
 Scope:
+
 - Vitest integration for unit/component tests.
 - Storybook test integration where configured.
 - Playwright integration for browser and end-to-end tests.
@@ -284,6 +299,7 @@ Do not build a new general-purpose test runner. Snoop orchestrates established t
 **Outcome:** Developers can manage common Git and development workflows without leaving Snoop.
 
 Scope:
+
 - Git status and branch awareness.
 - Fetch and pull.
 - Push.
@@ -296,6 +312,7 @@ Scope:
 - Build and test command execution.
 
 Safety requirements:
+
 - Show the affected branch and changes before remote operations.
 - Require explicit confirmation for push, pull when it may alter local work, branch deletion, reset and other consequential operations.
 - Never silently discard changes or resolve conflicts.
@@ -308,6 +325,7 @@ Safety requirements:
 **Outcome:** The agent can understand a selected component and propose evidence-based changes.
 
 Scope:
+
 - Explain components, dependencies and styles.
 - Explain runtime and diagnostic findings.
 - Suggest responsive and visual improvements.
@@ -326,6 +344,7 @@ Scope:
 **Outcome:** Snoop is dependable for daily development in its documented supported environments.
 
 Scope:
+
 - Stable CLI and local service.
 - Stable workspace and runtime protocol.
 - Stable manifest and schema policy.
@@ -341,6 +360,7 @@ Scope:
 ### 1.1.0+ — Framework Expansion and Desktop
 
 Scope, sequenced by validated demand:
+
 - Vue adapter.
 - Solid adapter.
 - Svelte adapter.
@@ -360,22 +380,22 @@ Do not claim universal framework support until each adapter has a documented cap
 
 These are proposed choices for the product direction. Audit existing dependencies and working implementations before replacing anything.
 
-| Layer | Proposed choice | Notes |
-|---|---|---|
-| Language | TypeScript | Shared contracts and tooling |
-| Monorepo | pnpm workspaces | Retain current workspace |
-| Snoop workspace | React + Vite | Snoop's own UI, not a target-project requirement |
-| Styling | Tailwind CSS | Keep design tokens and UI primitives consistent |
-| Local service | Node.js + Fastify | Local API, scanning and session orchestration; compare with existing server before migration |
-| JS/TS analysis | TypeScript Compiler API + Babel as needed | Preserve existing Babel-based scanner where useful |
-| CSS analysis | PostCSS | Static CSS parsing and provenance |
-| Runtime inspection | Browser client and DOM APIs | Geometry, computed styles and observation |
-| Component testing | Storybook + Vitest | Optional integrations |
-| Browser testing | Playwright | Optional integration |
-| Accessibility | axe-core | Run on demand or through testing workflows |
-| Git | Native Git CLI | Avoid reimplementing Git |
-| Local persistence | SQLite when history/indexing requires it | Keep current JSON manifest; don't add DB complexity prematurely |
-| Desktop, later | Electron | Optional shell, not core architecture |
+| Layer              | Proposed choice                           | Notes                                                                                        |
+| ------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Language           | TypeScript                                | Shared contracts and tooling                                                                 |
+| Monorepo           | pnpm workspaces                           | Retain current workspace                                                                     |
+| Snoop workspace    | React + Vite                              | Snoop's own UI, not a target-project requirement                                             |
+| Styling            | Tailwind CSS                              | Keep design tokens and UI primitives consistent                                              |
+| Local service      | Node.js + Fastify                         | Local API, scanning and session orchestration; compare with existing server before migration |
+| JS/TS analysis     | TypeScript Compiler API + Babel as needed | Preserve existing Babel-based scanner where useful                                           |
+| CSS analysis       | PostCSS                                   | Static CSS parsing and provenance                                                            |
+| Runtime inspection | Browser client and DOM APIs               | Geometry, computed styles and observation                                                    |
+| Component testing  | Storybook + Vitest                        | Optional integrations                                                                        |
+| Browser testing    | Playwright                                | Optional integration                                                                         |
+| Accessibility      | axe-core                                  | Run on demand or through testing workflows                                                   |
+| Git                | Native Git CLI                            | Avoid reimplementing Git                                                                     |
+| Local persistence  | SQLite when history/indexing requires it  | Keep current JSON manifest; don't add DB complexity prematurely                              |
+| Desktop, later     | Electron                                  | Optional shell, not core architecture                                                        |
 
 ### Architecture boundaries
 
@@ -392,7 +412,7 @@ These are proposed choices for the product direction. Audit existing dependencie
 
 The existing package layout should be audited and evolved incrementally. A possible future organization is:
 
-~~~text
+```text
 packages/
   core/
   runtime/
@@ -415,7 +435,7 @@ packages/
   agent/
 apps/
   dashboard/
-~~~
+```
 
 Do not move or duplicate packages solely to match this diagram. First establish ownership, dependencies, published entry points and test boundaries in the current repository.
 
@@ -426,6 +446,7 @@ Do not move or duplicate packages solely to match this diagram. First establish 
 React is the first reference implementation. Framework expansion must not destabilize the React product.
 
 Project detection should identify:
+
 - Frameworks/renderers.
 - Bundlers and build tools.
 - Languages and file types.
@@ -437,6 +458,7 @@ Project detection should identify:
 Do not confuse a renderer with a build tool or router. For example, Next.js is a React-based framework integration; Vite is a build tool; TanStack Router is a routing ecosystem.
 
 Every adapter should declare capabilities such as:
+
 - Component discovery.
 - Usage resolution.
 - Dependency analysis.
@@ -455,6 +477,7 @@ Partial support is acceptable if Snoop reports it accurately.
 Visual editing should be source-aware, not just DOM mutation.
 
 Desired workflow:
+
 1. Select a rendered element.
 2. Resolve its component and source mapping.
 3. Identify whether a style comes from a prop, token, utility class, CSS module, global stylesheet or another source.
@@ -486,6 +509,7 @@ Snoop may eventually manage repository and development operations, but must do s
 ## 11. Versioning policy
 
 Distinguish four different version numbers:
+
 1. **Product milestone:** e.g. Snoop 0.8.0.
 2. **Package version:** e.g. @snoopui/core 0.8.0.
 3. **Manifest schema version:** the serialized project-analysis format.
@@ -494,6 +518,7 @@ Distinguish four different version numbers:
 They do not need to advance together.
 
 Recommended release practices:
+
 - Use Changesets for package changelogs and coordinated/independent package releases.
 - Keep package APIs and peer dependencies documented.
 - Version manifest and runtime protocol independently.
@@ -522,6 +547,7 @@ Recommended release practices:
 ### Definition of done for a milestone
 
 A milestone is complete only when:
+
 - Its stated user outcome works end-to-end.
 - Existing supported workflows remain functional.
 - Relevant automated tests pass.
@@ -537,6 +563,7 @@ A milestone is complete only when:
 This document records the proposed **product direction and release sequencing**. It does not silently delete or replace existing implementation plans.
 
 Existing documents to preserve and reconcile:
+
 - handbook.md — current strategy, stack and product constraints.
 - AGENTS.md — current coding-agent instructions and locked implementation decisions.
 - docs/0.6-cascade-impact-plan.md — detailed technical plan for cascade, token impact and snapshot diff.
@@ -553,16 +580,16 @@ The proposed roadmap changes the order and scope of product milestones. In parti
 
 For the next development cycle, focus only on the 0.6.0 Workspace Foundation:
 
-- [ ] Audit current /ui implementation and identify what should be retained.
-- [ ] Inventory current scanner, manifest, runtime and dashboard APIs.
-- [ ] Record existing UI problems and missing interactions.
-- [ ] Define the new three-panel workspace information architecture.
-- [ ] Define stable component definition, usage and rendered-instance navigation.
-- [ ] Build the workspace shell and responsive panel behavior.
-- [ ] Connect the existing component tree and source navigation.
-- [ ] Connect existing runtime selection/measurement where supported.
-- [ ] Add fixture-based end-to-end coverage for the main workflow.
-- [ ] Reconcile handbook.md and AGENTS.md before treating this roadmap as the active implementation contract.
+- [x] Audit current /ui implementation and identify what should be retained.
+- [x] Inventory current scanner, manifest, runtime and dashboard APIs.
+- [x] Record existing UI problems and missing interactions.
+- [x] Define the new three-panel workspace information architecture.
+- [x] Define stable component definition, usage and rendered-instance navigation.
+- [x] Build the workspace shell and responsive panel behavior.
+- [x] Connect the existing component tree and source navigation.
+- [x] Connect existing runtime selection/measurement where supported.
+- [x] Add fixture-based end-to-end coverage for the main workflow.
+- [x] Reconcile handbook.md and AGENTS.md before treating this roadmap as the active implementation contract.
 - [ ] Publish a 0.6.0 release only after the release gate is met.
 
 **The immediate goal is not to make Snoop do everything. It is to make the first complete Snoop workspace genuinely useful.**
