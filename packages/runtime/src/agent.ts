@@ -2,6 +2,7 @@ import {
   collectMeasuredElements,
   describeElement,
   findSourceElement,
+  isVisible,
 } from '@snoopui/core/runtime/measure.js';
 import { createOverlay, type Overlay, type OverlayItem } from '@snoopui/core/runtime/overlay.js';
 import {
@@ -47,6 +48,7 @@ async function run(options: AgentOptions): Promise<void> {
     measureEnabled: false,
     inspectEnabled: false,
     selectedSrcs: [],
+    selectedNth: undefined,
     hoverSrc: null,
     elements: [],
     reconnectTimer: undefined,
@@ -138,8 +140,8 @@ async function run(options: AgentOptions): Promise<void> {
     send({ kind: 'elements', elements });
   }
 
-  async function sendDetail(src: string): Promise<void> {
-    const element = findElementBySource(src);
+  async function sendDetail(src: string, nth?: number): Promise<void> {
+    const element = nth === undefined ? findElementBySource(src) : findInstance(src, nth);
     if (!element) {
       return;
     }
@@ -187,8 +189,11 @@ async function run(options: AgentOptions): Promise<void> {
 
     // A component rendered several times produces several elements with the
     // same source, so mark every instance, not just the first.
-    for (const src of srcs) {
-      for (const element of findElementsBySource(src)) {
+    for (const [index, src] of srcs.entries()) {
+      const picked = index === 0 && state.selectedNth !== undefined;
+      const matches = picked ? [findInstance(src, state.selectedNth!)] : findElementsBySource(src);
+      for (const element of matches) {
+        if (!element) continue;
         const rect = toOverlayRect(element);
 
         if (rect.width > 0 && rect.height > 0) {
@@ -217,8 +222,8 @@ async function run(options: AgentOptions): Promise<void> {
     overlay.showHover({ rect: toOverlayRect(element), label: src });
   }
 
-  function reveal(src: string): void {
-    const element = findElementBySource(src);
+  function reveal(src: string, nth?: number): void {
+    const element = nth === undefined ? findElementBySource(src) : findInstance(src, nth);
     if (!element) {
       return;
     }
@@ -298,6 +303,7 @@ async function run(options: AgentOptions): Promise<void> {
     event.stopPropagation();
 
     state.selectedSrcs = [src];
+    state.selectedNth = undefined;
     showSelected(state.selectedSrcs);
     send({ kind: 'click', src });
   }
@@ -359,14 +365,15 @@ async function run(options: AgentOptions): Promise<void> {
 
       case 'select': {
         state.selectedSrcs = message.srcs;
+        state.selectedNth = message.nth;
 
         const first = message.srcs[0];
         if (first) {
           showSelected(message.srcs);
-          await sendDetail(first);
+          await sendDetail(first, message.nth);
 
           if (message.reveal) {
-            reveal(first);
+            reveal(first, message.nth);
           }
         } else {
           ensureOverlay().showSelected([]);
@@ -384,7 +391,7 @@ async function run(options: AgentOptions): Promise<void> {
 
         const first = state.selectedSrcs[0];
         if (message.enabled && first) {
-          reveal(first);
+          reveal(first, state.selectedNth);
         }
 
         break;
@@ -396,7 +403,7 @@ async function run(options: AgentOptions): Promise<void> {
 
         const first = state.selectedSrcs[0];
         if (first) {
-          await sendDetail(first);
+          await sendDetail(first, state.selectedNth);
         }
 
         break;
@@ -511,6 +518,8 @@ interface State {
   measureEnabled: boolean;
   inspectEnabled: boolean;
   selectedSrcs: string[];
+  /** Instance index within the first selected source, when one instance is picked. */
+  selectedNth: number | undefined;
   hoverSrc: string | null;
   elements: MeasuredElement[];
   reconnectTimer: number | undefined;
@@ -564,6 +573,21 @@ function findElementsBySource(src: string): Element[] {
   return Array.from(document.querySelectorAll('[data-snoop-src]')).filter(
     (element) => element.getAttribute('data-snoop-src') === src,
   );
+}
+
+/**
+ * The nth rendered instance of a source, in the dashboard's order: visible
+ * elements sorted top to bottom, then left to right, on the measured rect.
+ */
+function findInstance(src: string, nth: number): Element | undefined {
+  const rects = new Map<Element, { x: number; y: number }>();
+  const visible = findElementsBySource(src).filter((element) => isVisible(element, window));
+  for (const element of visible) {
+    const rect = toOverlayRect(element);
+    rects.set(element, { x: rect.x, y: rect.y });
+  }
+  visible.sort((a, b) => rects.get(a)!.y - rects.get(b)!.y || rects.get(a)!.x - rects.get(b)!.x);
+  return visible[nth];
 }
 
 function toOverlayRect(element: Element): OverlayItem['rect'] {

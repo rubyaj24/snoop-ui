@@ -84,6 +84,7 @@ describe('isDashboardMessage', () => {
       { kind: 'inspect', enabled: false },
       { kind: 'isolate', enabled: true },
       { kind: 'select', srcs: ['src/App.tsx:12:4'], reveal: false },
+      { kind: 'select', srcs: ['src/App.tsx:12:4'], reveal: true, nth: 2 },
       { kind: 'sync' },
     ];
 
@@ -99,6 +100,9 @@ describe('isDashboardMessage', () => {
       { kind: 'select', srcs: 'src/App.tsx:12:4' },
       { kind: 'select', srcs: [1] },
       { kind: 'select', srcs: [], reveal: 'yes' },
+      { kind: 'select', srcs: ['src/App.tsx:12:4'], nth: -1 },
+      { kind: 'select', srcs: ['src/App.tsx:12:4'], nth: 1.5 },
+      { kind: 'select', srcs: ['src/App.tsx:12:4'], nth: '1' },
       { kind: 'unknown' },
     ];
 
