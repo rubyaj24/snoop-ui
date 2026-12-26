@@ -1,0 +1,36 @@
+/*
+ * INTENTIONAL BUGS for the Snoop token and style rules. Do not "fix" these.
+ * Tokens are defined in src/app/globals.css (:root).
+ */
+
+/* token/duplicate: --accent is already defined in globals.css. */
+.token-demo {
+  --accent: #0066cc;
+  --space-4: 16px;
+}
+
+/* token/hardcoded-match + token/overridden: #0066cc is the value of --accent. */
+.token-demo__hardcoded {
+  color: #0066cc;
+  border-radius: 0.5rem; /* equals --radius */
+}
+
+/* token/near-match: 15px is within the default 1px tolerance of --space-4 (16px). */
+.token-demo__near {
+  margin: 15px;
+}
+
+/* token/undefined-var: --accent-colour does not exist (typo of --accent). */
+.token-demo__undefined {
+  background: var(--accent-colour);
+}
+
+/* style/redundant-rules: two rules with identical declarations. */
+.token-demo__twin-a {
+  padding: 4px 6px;
+  border: 1px solid #d0d0d8;
+}
+.token-demo__twin-b {
+  padding: 4px 6px;
+  border: 1px solid #d0d0d8;
+}
