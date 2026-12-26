@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { dirname, extname, resolve } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, extname, isAbsolute, resolve } from 'node:path';
 
 export interface PathMapping {
   /** Pattern with at most one `*`, for example `@/*`. */
@@ -23,7 +23,7 @@ interface LoadedConfig {
 
 /**
  * Read `paths` and `baseUrl` from `tsconfig.json` (else `jsconfig.json`) in
- * `cwd`, following relative `extends`. Package `extends` are skipped. Any
+ * `cwd`, following relative and package `extends` (array form, cycles guarded). Any
  * problem yields no mappings; this never throws.
  */
 export function loadTsconfigPaths(cwd: string): TsconfigPaths {
@@ -64,11 +64,14 @@ function loadConfig(file: string, seen: Set<string>, depth: number): LoadedConfi
   const result: LoadedConfig = {};
   const parents = Array.isArray(json['extends']) ? json['extends'] : [json['extends']];
   for (const parent of parents) {
-    if (typeof parent !== 'string' || !(parent.startsWith('.') || parent.startsWith('/'))) {
+    if (typeof parent !== 'string' || parent === '') {
       continue;
     }
-    const withExt = extname(parent) === '.json' ? parent : `${parent}.json`;
-    const inherited = loadConfig(resolve(dirname(file), withExt), seen, depth + 1);
+    const parentFile = resolveExtends(dirname(file), parent);
+    if (!parentFile) {
+      continue;
+    }
+    const inherited = loadConfig(parentFile, seen, depth + 1);
     if (inherited.baseUrl !== undefined) {
       result.baseUrl = inherited.baseUrl;
     }
@@ -95,6 +98,45 @@ function loadConfig(file: string, seen: Set<string>, depth: number): LoadedConfi
   }
 
   return result;
+}
+
+function isFile(path: string): boolean {
+  try {
+    return existsSync(path) && statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Resolve one `extends` entry: relative/absolute path, or a package in node_modules. */
+function resolveExtends(fromDir: string, parent: string): string | undefined {
+  if (parent.startsWith('.') || isAbsolute(parent)) {
+    const withExt = extname(parent) === '.json' ? parent : `${parent}.json`;
+    return resolve(fromDir, withExt);
+  }
+  let dir = fromDir;
+  for (let i = 0; i < 64; i += 1) {
+    const base = resolve(dir, 'node_modules', parent);
+    const candidates = extname(parent) === '.json' ? [base] : [`${base}.json`];
+    if (extname(parent) !== '.json') {
+      const pkg = readJsonc(resolve(base, 'package.json'));
+      if (isRecord(pkg) && typeof pkg['tsconfig'] === 'string') {
+        candidates.unshift(resolve(base, pkg['tsconfig']));
+      }
+      candidates.push(resolve(base, 'tsconfig.json'));
+    }
+    for (const candidate of candidates) {
+      if (isFile(candidate)) {
+        return candidate;
+      }
+    }
+    const up = dirname(dir);
+    if (up === dir) {
+      break;
+    }
+    dir = up;
+  }
+  return undefined;
 }
 
 function readJsonc(file: string): unknown {
