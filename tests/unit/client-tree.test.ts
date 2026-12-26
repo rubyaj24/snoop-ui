@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { filterNodes, indexManifest } from '../../src/client/tree.js';
-import type { ComponentNode, Edge, Manifest } from '../../src/schema/manifest.js';
+import type { ComponentNode, Edge, Manifest } from '@snoopui/core/schema/manifest.js';
 
 function node(name: string, file = `src/${name}.tsx`): ComponentNode {
   return { id: `cmp:${file}#${name}`, kind: 'component', name, file, props: [] };
@@ -11,7 +11,25 @@ function renders(from: ComponentNode, to: ComponentNode): Edge {
 }
 
 function manifest(nodes: ComponentNode[], edges: Edge[]): Manifest {
-  return { version: 1, tokens: {}, nodes, edges, errors: [] };
+  return {
+    version: 1,
+    tokens: {},
+    nodes,
+    edges,
+    errors: [],
+    usageMap: {},
+    deadComponents: [],
+    unusedExports: [],
+    jsxBlocks: [],
+    cascade: [],
+    impactGraph: {
+      tokenToRules: {},
+      ruleToComponents: {},
+      componentToTokens: {},
+      circularTokens: [],
+      unusedTokens: [],
+    },
+  };
 }
 
 describe('indexManifest', () => {

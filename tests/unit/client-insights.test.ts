@@ -10,11 +10,11 @@ import {
   sameElements,
 } from '../../src/client/insights.js';
 import { computeDiagnosticCounts, diagnosticBelongsTo } from '../../src/client/tree.js';
-import type { ElementDetail, MeasuredElement } from '../../src/runtime/protocol.js';
-import type { Diagnostic } from '../../src/schema/diagnostics.js';
-import type { ComponentNode } from '../../src/schema/manifest.js';
-import type { StyleIndex } from '../../src/schema/styles.js';
-import type { StyleProvenance } from '../../src/styles/provenance.js';
+import type { ElementDetail, MeasuredElement } from '@snoopui/core/runtime/protocol.js';
+import type { Diagnostic } from '@snoopui/core/schema/diagnostics.js';
+import type { ComponentNode } from '@snoopui/core/schema/manifest.js';
+import type { StyleIndex } from '@snoopui/core/schema/styles.js';
+import type { StyleProvenance } from '@snoopui/core/styles/provenance.js';
 
 const rect = {
   x: 0,
@@ -58,6 +58,7 @@ const styles: StyleIndex = {
   tokens: { '--color-accent': '#2f6feb', '--spacing-4': '16px' },
   rules: [
     {
+      id: 'src/Button.module.css:7:1',
       file: 'src/Button.module.css',
       selector: '.button',
       line: 7,

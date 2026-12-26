@@ -9,7 +9,7 @@ import {
   routeChips,
   type DocumentLike,
 } from '../../src/client/sweep.js';
-import type { Diagnostic } from '../../src/schema/diagnostics.js';
+import type { Diagnostic } from '@snoopui/core/schema/diagnostics.js';
 
 const origin = 'http://localhost:5173';
 
