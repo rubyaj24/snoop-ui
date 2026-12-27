@@ -63,13 +63,13 @@ The Explorer has a mode toggle, search, the tree, status filters, and a rescan b
 ### Tree row
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│ ▸  </>  ComponentName                    component.tsx  🔴 3 │
-└─────────────────────────────────────────────────────────────┘
-  ▲    ▲       ▲                          ▲               ▲
-  │    │       │                          │               └─ Issue badge
-  │    │       │                          └─ File name (mono)
-  │    │       └─ Component name
+┌──────────────────────────────────────┐
+│ ▸  </>  ComponentName           ● 3 │
+└──────────────────────────────────────┘
+  ▲    ▲       ▲                    ▲
+  │    │       │                    └─ Status: issue count, a plain dot when
+  │    │       │                       clear, or DEAD; hover for the full label
+  │    │       └─ Component name (truncated; hover shows the full name)
   │    └─ Component glyph
   └─ Expand/collapse toggle
 ```
@@ -115,6 +115,16 @@ shows a scanning message, and a project with no components shows an empty state.
 ## Workspace (Center)
 
 The Workspace holds a compact toolbar and the preview. The preview area contains only the canvas notice, the iframe, and the measurement overlay. Diagnostics, the selection header, and the skeleton panel are elsewhere (drawer and Inspector).
+
+The canvas mounts the selected component with no providers. So that a
+component with required content does not render empty, the dashboard passes
+placeholder values for `children` and for required props whose scanned type
+has a plain JSON value: `children` gets the component name, strings and React
+nodes get the prop name in words, numbers get `0`, booleans `false`, and a
+string-literal union its first member. Optional props keep the component's own
+defaults. The canvas notice lists the props that received placeholders and any
+required props that need a real value (for example function callbacks).
+Placeholders come from the scanned props table, never from React internals.
 
 ### Toolbar
 

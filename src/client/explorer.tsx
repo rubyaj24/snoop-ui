@@ -382,8 +382,19 @@ function NodeRow({
         <span class={isDead ? 'tree-item-icon is-dead' : 'tree-item-icon'}>
           {hasChildren ? Icons.layers : Icons.box}
         </span>
-        <span class="tree-item-text">{node.name}</span>
-        <span class="tree-item-status">
+        <span class="tree-item-text" title={node.name}>
+          {node.name}
+        </span>
+        <span
+          class="tree-item-status"
+          title={
+            isDead
+              ? 'Exported but not rendered from any entry point (inferred)'
+              : total > 0
+                ? `${total} ${total === 1 ? 'issue' : 'issues'}`
+                : 'No issues'
+          }
+        >
           {isDead ? (
             <>
               <span class="status-dot is-dead" aria-hidden="true" />
@@ -392,7 +403,11 @@ function NodeRow({
           ) : (
             <>
               <span class={total > 0 ? 'status-dot has-issues' : 'status-dot'} aria-hidden="true" />
-              {total > 0 ? `${total} ${total === 1 ? 'issue' : 'issues'}` : 'Clear'}
+              {total > 0 ? (
+                <span aria-label={`${total} ${total === 1 ? 'issue' : 'issues'}`}>{total}</span>
+              ) : (
+                <span class="visually-hidden">No issues</span>
+              )}
             </>
           )}
         </span>
