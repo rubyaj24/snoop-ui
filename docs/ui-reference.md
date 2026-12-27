@@ -167,12 +167,12 @@ The Figma design includes motion demos of key interactions. They predate the 0.6
 
 The Inspector header shows the selected component name, its kinds, and usage once. With nothing selected, or when the component is not rendered, each section shows a short empty state that says so. A segmented control switches sub-views inside a section.
 
-| Section        | Sub-views and content                                                                                                                               |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Properties** | Props (declared props from react-docgen, runtime values) and States (pseudo-states and the viewport control)                                        |
-| **Appearance** | Styles (computed styles with provenance and the box model), Cascade, Impact, and Tokens (design token foundations with the color/typography filter) |
-| **Code**       | Source location, export kind, Open in editor, and the skeleton block                                                                                |
-| **Quality**    | Per-component issues, with buttons that open the drawer on Diagnostics or Test results                                                              |
+| Section        | Sub-views and content                                                                                                                                                                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Properties** | Props (declared props from react-docgen, runtime values) and States (pseudo-states and the viewport control)                                                                                                                                                                          |
+| **Appearance** | Styles (computed styles with provenance and the box model), Cascade, Impact, and Tokens (design token foundations with the color/typography filter)                                                                                                                                   |
+| **Code**       | Source location, export kind, Open in editor, and the skeleton block                                                                                                                                                                                                                  |
+| **Quality**    | Per-component issues, with buttons that open the drawer on Diagnostics or Test results. **Copy for agent** copies the findings as a plain-text brief (code, severity, confidence, location, suggested fix, routes) to paste into a coding agent or an issue; nothing is sent anywhere |
 
 Impact attributes a rule to components through CSS Modules and selectors that contain the component name. Tailwind v4 utility classes (such as `bg-brand`) are not attributed to the components that use them, so a token used only through utilities can show fewer affected components than it has. Tokens referenced from another token's definition count as used.
 

@@ -1,4 +1,4 @@
-import type { Dispatch, StateUpdater } from 'preact/hooks';
+import { useEffect, useState, type Dispatch, type StateUpdater } from 'preact/hooks';
 import type { ComponentNode } from '@snoopui/core/schema/manifest.js';
 import type { Diagnostic } from '@snoopui/core/schema/diagnostics.js';
 import type { StyleIndex } from '@snoopui/core/schema/styles.js';
@@ -17,6 +17,7 @@ import { CascadeView } from './cascade-view.js';
 import { ImpactView } from './impact-view.js';
 import type { ViewMode } from './types.js';
 import type { CallSite } from './component-usages.js';
+import { copyText, formatAgentHandoff } from './agent-handoff.js';
 
 const MAX_STYLE_CARDS = 12;
 
@@ -449,6 +450,17 @@ export function Inspector({
 
       {inspectorTab === 'issues' && (
         <div class="style-declarations">
+          {selected && selectedDiagnostics.length > 0 && (
+            <CopyForAgent
+              text={() =>
+                formatAgentHandoff(
+                  { name: selected.name, file: selected.file, line: selectedLine },
+                  selectedDiagnostics,
+                  (diagnostic) => sweptRoutes.get(findingKey(diagnostic)),
+                )
+              }
+            />
+          )}
           {selectedDiagnostics.length === 0 ? (
             <div class="muted-note">
               {selected
@@ -579,6 +591,44 @@ function BoxModel({ detail }: { detail: ElementDetail }) {
       </dl>
       <span class="decl-source">
         &lt;{detail.tag}&gt; · {detail.src.split('/').pop()}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Copies the selected component's findings as a plain-text brief for a coding
+ * agent or an issue tracker. Nothing leaves the machine except through the
+ * user's own paste.
+ */
+function CopyForAgent({ text }: { text: () => string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  useEffect(() => {
+    if (state === 'idle') return;
+    const timer = setTimeout(() => setState('idle'), 2000);
+    return () => clearTimeout(timer);
+  }, [state]);
+
+  return (
+    <div class="agent-handoff">
+      <button
+        type="button"
+        class="chip"
+        title="Copy these findings as a brief you can paste into a coding agent or an issue"
+        onClick={() => {
+          void copyText(text()).then((ok) => setState(ok ? 'copied' : 'failed'));
+        }}
+      >
+        <span class="chip-dot" aria-hidden="true" />
+        {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : 'Copy for agent'}
+      </button>
+      <span class="visually-hidden" role="status">
+        {state === 'copied'
+          ? 'Findings copied to the clipboard'
+          : state === 'failed'
+            ? 'Could not copy'
+            : ''}
       </span>
     </div>
   );

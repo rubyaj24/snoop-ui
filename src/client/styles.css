@@ -2928,3 +2928,10 @@ button.chip:disabled {
 .route-item.is-selected {
   background: var(--action-tint);
 }
+
+/* Quality: copy findings as a brief for a coding agent */
+.agent-handoff {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
