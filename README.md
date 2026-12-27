@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/rubyaj24/snoop-ui/actions/workflows/ci.yml"><img src="https://github.com/rubyaj24/snoop-ui/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://www.npmjs.com/package/snoop-ui"><img src="https://img.shields.io/badge/version-0.6.1-blue" alt="Version 0.6.1" /></a>
+  <a href="https://www.npmjs.com/package/snoop-ui"><img src="https://img.shields.io/npm/v/snoop-ui" alt="npm version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" /></a>
 </p>
 
@@ -134,6 +134,8 @@ runner.
 
 ### Local development integration
 
+- TypeScript/JavaScript import-alias resolution using `paths` and `baseUrl`, including supported extended tsconfig files.
+- Next.js adapter loads the project's `snoop.config.ts` settings for scanning, rules, route sweeps and editor integration.
 - Dev-only Vite plugin.
 - Next.js adapter for supported development workflows.
 - CLI commands for initialization and scanning.
@@ -149,16 +151,20 @@ frontend workflow. They can complement one another.
 
 | Tool | Primarily designed for | Where it differs from Snoop |
 |---|---|---|
-| **Storybook** | Building, documenting and testing components through authored stories and story configuration. | Snoop derives its initial component catalog from the repository and adds runtime geometry, style provenance, usage analysis and diagnostics. Storybook remains stronger when teams need carefully authored stories, documentation and story-based workflows. |
-| **Onlook** | Visual editing of React interfaces, with changes connected to source code and AI-assisted workflows. | Snoop currently emphasizes repository discovery, inspection, measurements, style provenance and diagnostics inside the project's development workflow. It is not yet a full visual source editor. |
-| **React Developer Tools** | Inspecting the live React component tree, props, state and profiling behavior in a running application. | Snoop adds repository-derived component inventory, source usage relationships, CSS/style provenance and codebase diagnostics. React DevTools remains the dedicated tool for React runtime internals and profiling. |
-| **Browser DevTools** | Inspecting the live DOM, computed CSS, network, performance and browser execution. | Snoop connects rendered measurements and style information back to its scanned component/source model, and adds repository-level component and usage views. Browser DevTools remains essential for deep browser debugging. |
+| [**Storybook**](https://storybook.js.org/) | Building, documenting and testing components and pages in isolation through stories, controls and its testing/documentation ecosystem. | Snoop derives its initial component catalog from the repository and adds runtime geometry, style provenance, usage analysis and diagnostics. Storybook remains stronger when teams need carefully authored stories, documentation and story-based workflows. |
+| [**Onlook**](https://onlook.ai/) | A local-first desktop visual editor for existing React codebases, with direct code synchronization, visual styling, responsive tools and AI-assisted design workflows. | Snoop currently emphasizes repository discovery, inspection, measurements, style provenance and diagnostics inside the project's development workflow. It is not yet a full visual source editor. |
+| [**React Developer Tools**](https://react.dev/learn/react-developer-tools) | Inspecting the live React component tree, editing props/state and profiling performance in a running application. | Snoop adds repository-derived component inventory, source usage relationships, CSS/style provenance and codebase diagnostics. React DevTools remains the dedicated tool for React runtime internals and profiling. |
+| [**Browser DevTools**](https://developer.chrome.com/docs/devtools/) | Inspecting the live DOM, computed CSS, network, performance and browser execution. | Snoop connects rendered measurements and style information back to its scanned component/source model, and adds repository-level component and usage views. Browser DevTools remains essential for deep browser debugging. |
 | **Snoop** | Connecting repository-derived component discovery, rendered UI inspection, style/source understanding and component-related checks in one local workspace. | It is not a replacement for the tools above; it brings complementary project-aware context into one place. |
 
-The distinction is not that one tool is universally better. Storybook is story-driven;
-React DevTools is runtime-React-driven; browser DevTools is browser-runtime-driven;
-visual editors focus on changing interfaces. Snoop's current focus is to connect
-the **existing repository, its component relationships and its rendered UI**.
+The distinction is not that one tool is universally better. Storybook is strongest
+when a team wants authored stories, component documentation and a mature
+component-testing workflow. Onlook is focused on visually designing and changing
+real React code. React DevTools specializes in React runtime inspection, while
+browser DevTools specializes in browser-level debugging. Snoop currently focuses
+on repository-derived component discovery, source usages, rendered measurements,
+style provenance and diagnostics. These tools can be used together rather than
+being treated as mutually exclusive.
 
 ---
 
@@ -172,6 +178,8 @@ state, not the long-term product vision.
 | React component discovery | Available |
 | Component tree, search and usage map | Available |
 | JSX usage-site information | Available |
+| TypeScript/JavaScript path-alias resolution | Available for supported tsconfig/jsconfig paths and baseUrl configurations |
+| Next.js snoop.config.ts support | Available for scan, rules, sweep and editor settings |
 | Vite live app inspection | Available |
 | Vite isolated component canvas | Available |
 | Next.js live app inspection | Available |
@@ -185,6 +193,11 @@ state, not the long-term product vision.
 | AI agent | Not included |
 | Vue, Svelte, Solid or Angular adapters | Not currently supported |
 | Electron desktop application | Not included |
+
+Recent 0.6.1 work also improves alias-aware usage/dead-code analysis, Next.js
+configuration handling, route-sweep redirect reporting, token usage detection,
+accessibility script delivery, and recovery from slow or disconnected dashboard
+states.
 
 Snoop is development-only. It should not add its instrumentation or dashboard to
 production builds. The current product is local-first and does not require an AI
