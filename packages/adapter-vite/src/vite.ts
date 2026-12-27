@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin, ViteDevServer } from 'vite';
@@ -14,31 +15,40 @@ import { createCanvasPlugin } from './canvas.js';
 const AXE_CORE_URL = '/__snoop/axe-core.js';
 
 /**
+ * Read axe-core's minified browser build. The published package ships it as
+ * `dist/axe.min.js` (copied at build time) so it is not inlined into
+ * `vite.js`; in the source layout it comes from the workspace dependency.
+ */
+export function loadAxeSource(): string | null {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [join(here, 'axe.min.js'), resolve(here, '..', 'dist', 'axe.min.js')];
+  try {
+    candidates.push(createRequire(import.meta.url).resolve('axe-core/axe.min.js'));
+  } catch {
+    // axe-core is not installed next to the source; the bundled copy is used.
+  }
+  for (const file of candidates) {
+    if (existsSync(file)) return readFileSync(file, 'utf8');
+  }
+  return null;
+}
+
+/**
  * Vite plugin to serve the axe-core module at a known URL.
  * The agent fetches the browser build as text and evaluates it to avoid
- * virtual module resolution issues with dynamic imports.
+ * virtual module resolution issues with dynamic imports. The file is read on
+ * the first request, so projects that never run axe never load it.
  */
 function createAxeCorePlugin(): Plugin {
-  let axeCoreCode: string | null = null;
+  let axeCoreCode: string | null | undefined;
 
   return {
     name: 'snoop:axe-core',
     enforce: 'pre',
-    async buildStart() {
-      // Pre-load axe-core so we can serve it in dev
-      try {
-        const axeModule = await import('axe-core');
-        const axe = axeModule.default ?? axeModule;
-        // `axe.source` is the full browser build; the agent evaluates it and
-        // reads `window.axe`.
-        axeCoreCode = typeof axe.source === 'string' ? axe.source : null;
-      } catch {
-        axeCoreCode = null;
-      }
-    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (req.url === AXE_CORE_URL) {
+          if (axeCoreCode === undefined) axeCoreCode = loadAxeSource();
           if (axeCoreCode) {
             res.setHeader('Content-Type', 'application/javascript');
             res.end(axeCoreCode);

@@ -142,6 +142,7 @@
   },
   "files": [
     "dist",
+    "!dist/**/*.map",
     "schemas"
   ],
   "scripts": {
