@@ -1,144 +1,303 @@
-<div align=center>
-<img width="763" height="237" alt="snoop_banner" src="docs/assets/brand/snoop-banner.png" />
+# Snoop
+
+<div align="center">
+  <img width="763" height="237" alt="Snoop banner" src="docs/assets/brand/snoop-banner.png" />
 </div>
-<br>
 
-[![CI](https://github.com/rubyaj24/snoop-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/rubyaj24/snoop-ui/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.5.0-brightgreen)](https://www.npmjs.com/package/snoop-ui)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p align="center">
+  <strong>Explore the components you already have. Inspect how they actually render.</strong>
+</p>
 
-**A Storybook that reads your repo directly.** Every exported component in a
-left sidebar, the exact component rendered in a center canvas, and its props,
-styles, and diagnostics on the right — with per-component tests, and live edits
-coming next.
+<p align="center">
+  A local-first React component workbench that turns an existing repository into an explorable UI workspace.
+</p>
 
-Snoop is a local, no-AI component workbench for React apps, served at `/ui` from
-a dev plugin. No hand-written stories, no telemetry, no outbound network calls.
+<p align="center">
+  <a href="https://github.com/rubyaj24/snoop-ui/actions/workflows/ci.yml"><img src="https://github.com/rubyaj24/snoop-ui/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://www.npmjs.com/package/snoop-ui"><img src="https://img.shields.io/badge/version-0.6.1-blue" alt="Version 0.6.1" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" /></a>
+</p>
 
-> **Status:** 0.5.0 is published on npm with the read-only inspector foundation.
-> On top of it, the three-pane workbench (CW-1) and per-component test runner
-> (CW-3) are implemented in this repo: isolated canvas on Vite, app inspector on
-> Next.js, and a Tests tab that runs Snoop diagnostics plus the project's own
-> Vitest/Jest tests. Prop overrides / source write-back (CW-2) and isolation
-> hardening (CW-4) are the remaining work; see [the plan](#plan) and
-> [the handbook](handbook.md#1-positioning).
+Snoop is a development-time workbench for React applications. Install it in a
+project, open `/ui`, and explore the components discovered from your source
+code. Select a component, inspect its usages and rendered instances, view its
+styles and measurements, and run relevant diagnostics and project tests.
+
+**No hand-written stories are required for Snoop's repository-derived component
+catalog.** Storybook can still be used alongside Snoop when a project already
+has stories or needs a dedicated story-driven workflow.
+
+> **Current status — 0.6.1:** the repository includes the three-pane workspace,
+> component and usage exploration, an isolated component canvas on Vite, a
+> whole-app inspector for Vite and Next.js, component-level diagnostics and
+> Vitest/Jest test integration. The isolated canvas is currently Vite-only;
+> Next.js uses App mode. Snoop is React-focused and development-only. See
+> [current capabilities and limitations](#current-capabilities-and-limitations).
+
+---
+
+## Why Snoop?
+
+As an application grows, its UI knowledge gets scattered across source files,
+imports, CSS, routes, runtime state and test suites.
+
+A developer trying to understand an unfamiliar codebase often has to:
+- Search for a component definition and then find all its usages.
+- Start the application and navigate to a route where the component appears.
+- Inspect the browser to understand its actual dimensions and computed styles.
+- Trace a visual value back through utility classes, CSS Modules or global CSS.
+- Find the tests related to the component.
+- Work out whether a component is unused, duplicated or simply not rendered on
+  the current route.
+
+Snoop brings those activities into one local workspace.
+
+It is designed especially for developers **working in an existing React
+repository**: understanding what is already there, diagnosing visual issues,
+and exploring component behavior without first writing a collection of stories
+or moving to a separate hosted service.
+
+### The idea
+
+- **Discover** — build a component catalog from the repository.
+- **Navigate** — move between component definitions, source usages and rendered
+  instances.
+- **Inspect** — see actual browser measurements and computed styles with source
+  provenance where available.
+- **Test** — view Snoop findings and run the project's relevant Vitest/Jest
+  tests.
+- **Understand** — use usage relationships, dead-code candidates, cascade and
+  token-impact information to investigate the existing UI.
+
+Snoop is not intended to replace your editor, browser DevTools, test runner or
+Storybook. It connects useful parts of those workflows around the codebase you
+already have.
+
+---
+
+## What Snoop provides
+
+### Repository-derived component workbench
+
+The Explorer discovers components from scanned source files and lets you search
+and select them. Usage information helps distinguish a component that is
+referenced from one that has no known static usage.
+
+- Component catalog and search.
+- Component usage relationships and JSX call sites.
+- Dead-component and unused-export candidates.
+- Source locations and editor links when configured.
+- Usage map at `/ui/usage`.
+
+Static analysis cannot prove that a component is never used in every possible
+runtime scenario. Dynamic imports, runtime registration and other indirect
+patterns can affect usage detection, so dead-code results should be treated as
+**candidates**, not proof.
+
+### Visual workspace
+
+Snoop provides two ways to inspect the UI:
+
+- **Canvas mode:** render the selected component in isolation. Available with
+  the Vite adapter.
+- **App mode:** inspect the running application in its development preview,
+  select rendered elements, inspect measurements and navigate routes.
+
+The workspace includes a selection/inspection workflow, box-model overlays,
+skeleton information, viewport controls and component details. Only elements
+that actually render can be measured; a component absent from the current route
+is reported as not rendered rather than assigned invented dimensions.
+
+### Runtime and style inspection
+
+- Element geometry measured in the browser.
+- Computed styles from browser CSSOM.
+- Style provenance for supported inline styles, global CSS, CSS Modules and
+  Tailwind CSS v3/v4.
+- Source file and line information when the resolver can establish it.
+- Cascade and token-impact views.
+- Explicit provenance/confidence distinctions where a source cannot be
+  established exactly.
+
+### Diagnostics and tests
+
+- Deterministic UI and style diagnostics with severity and confidence.
+- Baselines to keep known findings from overwhelming subsequent scans.
+- Snoop diagnostics associated with the selected component.
+- The project's Vitest or Jest tests filtered by component file or relative
+  import, where supported.
+- Test execution through a same-origin, session-token-protected endpoint.
+
+Snoop orchestrates the project's test runner; it does not replace Vitest or
+Jest. Test availability depends on the project's installed and detectable
+runner.
+
+### Local development integration
+
+- Dev-only Vite plugin.
+- Next.js adapter for supported development workflows.
+- CLI commands for initialization and scanning.
+- Local manifest and runtime communication.
+- Source watching and refresh during development.
+
+---
+
+## How Snoop compares
+
+Snoop overlaps with several tools, but they solve different parts of the
+frontend workflow. They can complement one another.
+
+| Tool | Primarily designed for | Where it differs from Snoop |
+|---|---|---|
+| **Storybook** | Building, documenting and testing components through authored stories and story configuration. | Snoop derives its initial component catalog from the repository and adds runtime geometry, style provenance, usage analysis and diagnostics. Storybook remains stronger when teams need carefully authored stories, documentation and story-based workflows. |
+| **Onlook** | Visual editing of React interfaces, with changes connected to source code and AI-assisted workflows. | Snoop currently emphasizes repository discovery, inspection, measurements, style provenance and diagnostics inside the project's development workflow. It is not yet a full visual source editor. |
+| **React Developer Tools** | Inspecting the live React component tree, props, state and profiling behavior in a running application. | Snoop adds repository-derived component inventory, source usage relationships, CSS/style provenance and codebase diagnostics. React DevTools remains the dedicated tool for React runtime internals and profiling. |
+| **Browser DevTools** | Inspecting the live DOM, computed CSS, network, performance and browser execution. | Snoop connects rendered measurements and style information back to its scanned component/source model, and adds repository-level component and usage views. Browser DevTools remains essential for deep browser debugging. |
+| **Snoop** | Connecting repository-derived component discovery, rendered UI inspection, style/source understanding and component-related checks in one local workspace. | It is not a replacement for the tools above; it brings complementary project-aware context into one place. |
+
+The distinction is not that one tool is universally better. Storybook is story-driven;
+React DevTools is runtime-React-driven; browser DevTools is browser-runtime-driven;
+visual editors focus on changing interfaces. Snoop's current focus is to connect
+the **existing repository, its component relationships and its rendered UI**.
+
+---
+
+## Current capabilities and limitations
+
+Snoop is actively evolving. The following describes the current 0.6.1 repository
+state, not the long-term product vision.
+
+| Capability | Current status |
+|---|---|
+| React component discovery | Available |
+| Component tree, search and usage map | Available |
+| JSX usage-site information | Available |
+| Vite live app inspection | Available |
+| Vite isolated component canvas | Available |
+| Next.js live app inspection | Available |
+| Next.js isolated component canvas | Not available yet; workspace uses App mode |
+| Runtime geometry and overlays | Available for rendered, tagged elements |
+| Inline, global CSS, CSS Modules and Tailwind v3/v4 provenance | Supported, with documented limitations |
+| Cascade, token impact and snapshot diff | Available in the workbench |
+| Snoop diagnostics | Available |
+| Project Vitest/Jest test integration | Available where a supported runner is detected |
+| Source write-back / visual editing | Not part of the current 0.6.1 release |
+| AI agent | Not included |
+| Vue, Svelte, Solid or Angular adapters | Not currently supported |
+| Electron desktop application | Not included |
+
+Snoop is development-only. It should not add its instrumentation or dashboard to
+production builds. The current product is local-first and does not require an AI
+provider or hosted Snoop service.
+
+---
 
 ## Install
 
+Requirements:
+
+- Node.js `>=22.18.0`
+- React `^18.3.0 || ^19.0.0`
+- Vite `^6.3.1 || ^7.0.0 || ^8.0.0` for the Vite integration
+- Next.js `^15.0.0 || ^16.0.0` for the Next.js adapter
+- Tailwind CSS `^3.4.0 || ^4.0.0` is optional
+
+Install the package:
+
 ```bash
-npm i -D snoop-ui
+npm install -D snoop-ui
 ```
+
+### Vite
+
+Add the Snoop plugin to your Vite configuration:
 
 ```ts
 // vite.config.ts
-import snoop from 'snoop-ui/vite';
-import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import snoop from 'snoop-ui/vite';
 
-export default defineConfig({ plugins: [snoop(), react()] });
+export default defineConfig({
+  plugins: [snoop(), react()],
+});
 ```
 
-Start the dev server and open `/ui`.
+Start your normal development server and open the Snoop dashboard at
+`http://localhost:5173/ui` (use your configured Vite port).
 
-For Next.js, wrap your config instead (see [Next.js adapter](docs/nextjs-adapter.md)):
+### Next.js
 
-```ts
-// next.config.ts
-import { withSnoop } from 'snoop-ui/next';
+See the complete [Next.js adapter guide](docs/nextjs-adapter.md). The Next.js
+integration requires its development instrumentation setup; follow the guide
+rather than only wrapping `next.config.ts`.
 
-export default withSnoop({});
+### Scan without opening the workspace
+
+```bash
+npx snoop init
+npx snoop scan
 ```
 
-Supported versions:
+The scan manifest is written to `.snoop/manifest.json` by default.
 
-- Node `>=22.18.0`
-- React `^18.3.0 || ^19.0.0`
-- Vite `^6.3.1 || ^7.0.0 || ^8.0.0` (use `@vitejs/plugin-react` 5 on Vite 6 and 7)
-- Next.js `^15.0.0 || ^16.0.0` (optional, via `snoop-ui/next`)
-- Tailwind CSS `^3.4.0 || ^4.0.0` (optional)
+For detailed setup, configuration and troubleshooting, start with the
+[Quickstart](docs/quickstart.md).
 
-If install or startup fails, see [Troubleshooting](docs/troubleshooting.md).
+---
 
-## Philosophy
+## How it works
 
-Seven rules guide every change:
+At a high level:
 
-1. **Accuracy before breadth.** Measured values must match browser DevTools.
-   One wrong number is worse than ten missing features.
-2. **Calm by default.** Few, actionable diagnostics with severity and confidence.
-   A baseline keeps a first scan from becoming noise.
-3. **Local-first and no AI.** No telemetry, analytics, or outbound network calls
-   at install time or runtime.
-4. **Dev-only.** The Vite plugin uses `apply: 'serve'`; no Snoop code or source
-   tags reach a production build.
-5. **One schema everywhere.** The dashboard, CLI, and CI read the same manifest
-   and diagnostic formats.
-6. **Small, boring dependencies.** Prefer widely used, permissively licensed
-   packages, and enforce runtime/dashboard bundle budgets.
-7. **Safe writes.** Snoop writes only under `.snoop/` by default. Workbench
-   edits are opt-in and user-triggered: previews first, and any future source
-   write-back must show a diff, undo byte-for-byte, refuse stale files, warn on
-   a dirty git tree, and never run in a production build.
+1. The CLI and adapter detect and scan supported project files.
+2. The scanner builds a manifest containing component definitions, usages,
+   imports, styles and diagnostics.
+3. A development-only transform tags supported JSX elements with source
+   locations.
+4. The runtime agent observes rendered elements in the browser and reports
+   geometry and computed styles.
+5. The local dashboard connects the repository manifest with runtime
+   observations and lets the developer explore the results.
 
-## What works today
+Snoop keeps static facts and runtime observations distinct. A source component
+may exist without being rendered on the current route; a rendered element may
+have inferred or unavailable source mapping. The UI should communicate these
+differences rather than guessing.
 
-**Three-pane workbench (`/ui`, CW-1)**
+---
 
-- **Left:** every exported component found in the repo, searchable, with usage
-  and dead-code status; plus `/ui/usage` for dead components, unused exports,
-  and clusters.
-- **Center:** the selected component rendered in isolation on Vite, from its
-  manifest source location with Vite's own transform pipeline (source tags,
-  CSS Modules, and Tailwind included). Switch to **App** mode for the whole-app
-  iframe inspector, click-to-source, route sweeps, and in-context debugging.
-  On Next.js, the dashboard starts in App mode; isolated canvas is Vite-only.
-- **Right:** declared props, runtime values, measured geometry and style
-  provenance, states & variants, cascade, impact ("affects N places"), and a
-  snapshot diff.
+## Design principles
 
-**Per-component tests (CW-3)**
+1. **Accuracy before breadth.** A measured value should agree with the browser;
+   an unknown value is better than a fabricated one.
+2. **Evidence before conclusions.** Static usage and dead-code results are
+   reported with their limits.
+3. **Local-first.** Core inspection does not require a hosted service or AI.
+4. **Development-only.** Instrumentation is restricted to supported development
+   workflows and must not leak into production builds.
+5. **One project model.** The CLI, adapters and workspace share versioned
+   manifest and diagnostic contracts.
+6. **Small, focused integrations.** Prefer established tools over rebuilding
+   their core functionality.
+7. **Safe changes.** Current inspection is read-only with respect to application
+   source. Future editing must preview changes and require explicit approval.
 
-- **Tests** tab shows Snoop diagnostics for the selected component alongside
-  the project's Vitest or Jest tests filtered by filename or relative import.
-- Runs the project's local runner with an argument array (never a shell), keeps
-  JSON reports in a temp directory outside the project, and kills timed-out
-  runs. The `/__snoop/tests` endpoint is same-origin and session-token gated.
+---
 
-**Read-only inspector foundation (0.5.0)**
+## Roadmap
 
-- Deterministic scanner and `snoop scan` → `.snoop/manifest.json` (no root
-  `components.json`), with content-hash caching and per-file error recovery.
-- DevTools-accurate runtime measurement, labelled geometry skeletons, overlay,
-  and click-to-source.
-- One style resolver across inline styles, global CSS, CSS Modules, and
-  Tailwind v3/v4, with the winning rule's file and line and `EXTRACTED` /
-  `INFERRED` provenance labels.
-- 17 deterministic rules with severity, confidence, and a baseline that keeps
-  known issues quiet.
-- `snoop init` and `snoop scan`; Markdown docs with relative-link checking.
-
-## Plan
-
-Work proceeds in reviewable milestone slices (details in [AGENTS.md](AGENTS.md#2-current-status)
-and [handbook.md](handbook.md#scope-by-release)):
-
-- **CW-1 — Three-pane `/ui`:** implemented.
-- **CW-2 — Edits & prop overrides:** declared-prop controls, live class/style
-  overrides previewed before they affect anything, then opt-in source write-back
-  with preview diff, byte-for-byte undo, stale-file refusal, and a dirty-git
-  warning.
-- **CW-3 — Per-component tests:** implemented.
-- **CW-4 — Isolation & release hardening:** config-driven providers and fixtures,
-  responsive and theme controls, Vite/Next parity for the canvas, and
-  performance and bundle gates.
-
-## Documentation
-
-- [Documentation index](docs/README.md)
-- [Quickstart](docs/quickstart.md)
-- [Concepts](docs/concepts.md)
+The current workbench direction is tracked in:
+- [Product roadmap](docs/PRODUCT-ROADMAP.md)
 - [Product and strategy handbook](handbook.md)
-- [Engineering instructions for agents](AGENTS.md)
+- [Engineering instructions](AGENTS.md)
+
+The immediate focus is improving the existing workbench and hardening component
+isolation. Future directions include safer visual-to-source editing, broader
+testing integrations and additional framework adapters. These are roadmap
+items, not claims about the current release.
+
+---
 
 ## Development
 
@@ -147,7 +306,7 @@ pnpm install
 pnpm check
 ```
 
-Individual commands:
+Individual checks:
 
 ```bash
 pnpm build
@@ -158,4 +317,5 @@ pnpm docs:links
 pnpm pack:smoke
 ```
 
-Snoop is released under the [MIT license](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md).
+Snoop is released under the [MIT License](LICENSE). See
+[CONTRIBUTING.md](CONTRIBUTING.md).
