@@ -65,6 +65,7 @@ import { Workspace } from './workspace.js';
 import { Inspector } from './inspector.js';
 import { Drawer } from './drawer.js';
 import { selectDrawerTab, type DrawerTab } from './workspace-layout.js';
+import { canvasPropsNotice, canvasUrlFor, planCanvasProps } from './canvas-props.js';
 import {
   buildCapabilityReport,
   callSitesFor,
@@ -601,8 +602,16 @@ export function App() {
     () => new Set((snapshot?.manifest.deadComponents ?? []).map((entry) => entry.id)),
     [snapshot],
   );
-  const canvasUrl = `${CANVAS_PATH}${selectedId ? `?component=${encodeURIComponent(selectedId)}` : ''}`;
+  // The canvas mounts a component in isolation, so required props and children
+  // get placeholders from the scanned props table; otherwise it renders empty.
+  const canvasProps = useMemo(
+    () => (selected ? planCanvasProps(selected.props, selected.name) : null),
+    [selected],
+  );
+  const canvasUrl = canvasUrlFor(CANVAS_PATH, selectedId, canvasProps);
   const previewSrc = viewMode === 'canvas' ? canvasUrl : iframeUrl || (session?.appUrl ?? '');
+  const propsNotice = viewMode === 'canvas' ? canvasPropsNotice(canvasProps) : null;
+  const workspaceNotice = [canvasNotice, propsNotice].filter(Boolean).join(' ') || null;
 
   const selectComponent = useCallback(
     (id: string) => {
@@ -1118,7 +1127,7 @@ export function App() {
               toggleInspect={toggleInspect}
               agentConnected={agentConnected}
               sweepProgress={sweepProgress}
-              canvasNotice={canvasNotice}
+              canvasNotice={workspaceNotice}
             />
 
             <div class="panel-host" hidden={!panels.inspector}>
