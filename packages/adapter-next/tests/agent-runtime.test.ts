@@ -145,10 +145,17 @@ describe('Next agent dashboard bridge', () => {
 
     const socket = sockets[0]!;
     socket.emit('open', {});
-    expect(socket.sent).toEqual([{ type: 'relay', payload: { kind: 'ready' } }]);
+    // Outside a dashboard preview the window has no frame name, so the agent
+    // reports frame null and the dashboard will not mistake it for its preview.
+    expect(socket.sent).toEqual([{ type: 'relay', payload: { kind: 'ready', frame: null } }]);
 
     const relay = (payload: unknown) =>
       socket.emit('message', { data: JSON.stringify({ type: 'relay', payload }) });
+
+    // Commands addressed to a dashboard's preview frame are ignored here, so a
+    // dashboard's Inspect never takes over clicks in this tab.
+    relay({ kind: 'inspect', enabled: true, frame: 'dashboard-preview' });
+    expect(documentHandlers.get('click')?.length ?? 0).toBe(0);
 
     relay({ kind: 'measure', enabled: true });
     expect(

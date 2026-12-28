@@ -131,11 +131,18 @@ Placeholders come from the scanned props table, never from React internals.
 | Control                           | Description                                                                                                                                                                                                       |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Canvas / App**                  | Canvas renders the selected component in isolation. App shows the running app in a same-origin iframe. Canvas is disabled, with a fallback to App, when the session reports `canvas: false` (the Next.js adapter) |
-| **Inspect**                       | Toggle click-to-inspect (requires an app connection)                                                                                                                                                              |
-| **Box model**                     | Chip that toggles the margin, border, and padding overlay                                                                                                                                                         |
-| **Skeleton**                      | Chip that shows the skeleton block in the Inspector Code section                                                                                                                                                  |
-| **Isolate**                       | App mode only. Isolates the selected element                                                                                                                                                                      |
+| **Inspect**                       | Toggle click-to-inspect (requires an app connection). In App mode a notice says that clicks select elements instead of reaching the app. It shows **Inspect (paused)** while a route sweep runs                   |
+| **Isolate**                       | App mode only. Dims everything except the selected component. Switching to Canvas turns it off                                                                                                                    |
 | **Back / Forward / Reload / URL** | App mode only. Navigate the iframe                                                                                                                                                                                |
+
+**Box model** and **Skeleton** are toggles inside the Inspector, next to the
+blocks they control: Box model in Appearance → Styles, Skeleton in Code.
+
+The toolbar only drives this dashboard's own preview. The preview iframe is
+named `snoop-preview:<id>`, the agent inside reads that name, and commands and
+measurements carry the id. The same app open in another tab, or a second
+dashboard, ignores this dashboard's Inspect, Isolate and selection, and its
+measurements never reach this Inspector.
 
 The old static "Desktop" and "100%" labels were removed. There is no zoom control. The viewport control is in the Inspector States view.
 

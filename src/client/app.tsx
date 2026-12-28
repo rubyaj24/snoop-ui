@@ -363,6 +363,16 @@ export function App() {
     setDetailMissing(null);
     setFocusSrc(null);
     lastSelectKey.current = null;
+    // Isolate has no control in Canvas mode, so it must not carry over: the
+    // canvas agent would receive it on connect with no way to turn it off.
+    if (viewMode === 'canvas' && isolateRef.current) {
+      isolateRef.current = false;
+      setIsolated(false);
+      const socket = socketRef.current;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        sendRelay(socket, { kind: 'isolate', enabled: false });
+      }
+    }
   }, [viewMode]);
 
   /** Post one route's elements for the measured rules and replace that route's results. */
@@ -1117,10 +1127,6 @@ export function App() {
               navigateIframe={navigateIframe}
               handleIframeLoad={handleIframeLoad}
               previewSrc={previewSrc}
-              showBoxModel={showBoxModel}
-              setShowBoxModel={setShowBoxModel}
-              showSkeleton={showSkeleton}
-              setShowSkeleton={setShowSkeleton}
               isolated={isolated}
               toggleIsolated={toggleIsolated}
               inspectEnabled={inspectEnabled}
@@ -1147,6 +1153,7 @@ export function App() {
                 stepInstance={stepInstance}
                 skeleton={skeleton}
                 showSkeleton={showSkeleton}
+                setShowSkeleton={setShowSkeleton}
                 inspectorTab={inspectorTab}
                 setInspectorTab={setInspectorTab}
                 openDrawer={openDrawer}
@@ -1160,6 +1167,7 @@ export function App() {
                 onRetry={retryPreview}
                 viewMode={viewMode}
                 showBoxModel={showBoxModel}
+                setShowBoxModel={setShowBoxModel}
                 selectedSources={selectedSources}
                 styleCards={styleCards}
                 sweptRoutes={sweptRoutes}

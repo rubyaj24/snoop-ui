@@ -1,6 +1,5 @@
 import type { RefObject } from 'preact';
-import type { Dispatch, StateUpdater } from 'preact/hooks';
-import type { SessionInfo } from './api.js';
+import { PREVIEW_FRAME_NAME, type SessionInfo } from './api.js';
 import { Icons } from './icons.js';
 import type { SweepProgress, ViewMode } from './types.js';
 
@@ -19,10 +18,6 @@ export interface WorkspaceProps {
   navigateIframe(url: string): void;
   handleIframeLoad(): void;
   previewSrc: string;
-  showBoxModel: boolean;
-  setShowBoxModel: Dispatch<StateUpdater<boolean>>;
-  showSkeleton: boolean;
-  setShowSkeleton: Dispatch<StateUpdater<boolean>>;
   isolated: boolean;
   toggleIsolated(): void;
   inspectEnabled: boolean;
@@ -47,10 +42,6 @@ export function Workspace({
   navigateIframe,
   handleIframeLoad,
   previewSrc,
-  showBoxModel,
-  setShowBoxModel,
-  showSkeleton,
-  setShowSkeleton,
   isolated,
   toggleIsolated,
   inspectEnabled,
@@ -136,24 +127,6 @@ export function Workspace({
           </div>
         )}
         <div class="toolbar-controls">
-          <button
-            type="button"
-            class={showBoxModel ? 'chip' : 'chip is-off'}
-            aria-pressed={showBoxModel}
-            onClick={() => setShowBoxModel(!showBoxModel)}
-          >
-            <span class="chip-dot" aria-hidden="true" />
-            Box model
-          </button>
-          <button
-            type="button"
-            class={showSkeleton ? 'chip' : 'chip is-off'}
-            aria-pressed={showSkeleton}
-            onClick={() => setShowSkeleton(!showSkeleton)}
-          >
-            <span class="chip-dot" aria-hidden="true" />
-            Skeleton
-          </button>
           {viewMode === 'inspector' && (
             <button
               type="button"
@@ -186,7 +159,7 @@ export function Workspace({
             }
           >
             <span class="chip-dot" aria-hidden="true" />
-            Inspect
+            {inspectEnabled && sweepProgress.phase === 'running' ? 'Inspect (paused)' : 'Inspect'}
           </button>
         </div>
       </div>
@@ -197,11 +170,19 @@ export function Workspace({
         </div>
       )}
 
+      {inspectEnabled && viewMode === 'inspector' && sweepProgress.phase !== 'running' && (
+        <div class="canvas-notice" role="status">
+          Inspect is on: clicks in the preview select elements instead of reaching your app. Turn
+          Inspect off to use the app.
+        </div>
+      )}
+
       <div class="live-canvas">
         {session ? (
           <iframe
             key={viewMode}
             ref={iframeRef}
+            name={PREVIEW_FRAME_NAME}
             class="preview-frame"
             title={viewMode === 'canvas' ? 'Isolated component canvas' : 'Live app preview'}
             src={previewSrc}

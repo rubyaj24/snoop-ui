@@ -3,7 +3,9 @@ import type { ProjectCapabilities } from '@snoopui/core/schema/session.js';
 import type { StyleIndex } from '@snoopui/core/schema/styles.js';
 import type { Diagnostic, DiagnosticsFile } from '@snoopui/core/schema/diagnostics.js';
 import {
+  dashboardAcceptsAgent,
   isAgentMessage,
+  PREVIEW_FRAME_PREFIX,
   type AgentMessage,
   type DashboardMessage,
   type MeasuredElement,
@@ -11,6 +13,24 @@ import {
 } from '@snoopui/core/runtime/protocol.js';
 
 const API_PREFIX = '/__snoop';
+
+function createFrameId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  // randomUUID needs a secure context; a dashboard opened over a LAN address is not one.
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+/**
+ * Identifies this dashboard's preview iframe. Commands are addressed to it and
+ * agent messages from any other frame (the same app in another tab, or a
+ * second dashboard's preview) are ignored, so they cannot race this one.
+ */
+export const PREVIEW_FRAME_ID = createFrameId();
+
+/** `name` for the preview iframe; the agent inside reads it as `window.name`. */
+export const PREVIEW_FRAME_NAME = `${PREVIEW_FRAME_PREFIX}${PREVIEW_FRAME_ID}`;
 
 export type ScanStatus = 'idle' | 'scanning' | 'ready' | 'error';
 
@@ -245,7 +265,9 @@ export function connectSocket(token: string, handlers: SocketHandlers): WebSocke
       return;
     }
 
-    handlers.onRelay?.(message.payload);
+    if (dashboardAcceptsAgent(PREVIEW_FRAME_ID, message.payload.frame)) {
+      handlers.onRelay?.(message.payload);
+    }
   });
 
   return socket;
@@ -256,7 +278,10 @@ export function requestRefresh(socket: WebSocket): void {
 }
 
 export function sendRelay(socket: WebSocket, payload: DashboardMessage): void {
-  const envelope: RelayEnvelope = { type: 'relay', payload };
+  const envelope: RelayEnvelope = {
+    type: 'relay',
+    payload: { ...payload, frame: PREVIEW_FRAME_ID },
+  };
   socket.send(JSON.stringify(envelope));
 }
 

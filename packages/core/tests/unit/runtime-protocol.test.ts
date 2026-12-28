@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   AGENT_ROLE,
+  agentAcceptsCommand,
   DASHBOARD_ROLE,
+  dashboardAcceptsAgent,
+  PREVIEW_FRAME_PREFIX,
+  previewFrameFromName,
   isAgentMessage,
   isDashboardMessage,
   isRecord,
@@ -145,5 +149,51 @@ describe('bridge helpers', () => {
     expect(isRecord([])).toBe(true);
     expect(isRecord(null)).toBe(false);
     expect(isRecord('value')).toBe(false);
+  });
+});
+
+describe('preview frame addressing', () => {
+  it('reads the frame id only from a dashboard preview window name', () => {
+    expect(previewFrameFromName(`${PREVIEW_FRAME_PREFIX}abc123`)).toBe('abc123');
+    expect(previewFrameFromName(PREVIEW_FRAME_PREFIX)).toBe(null);
+    expect(previewFrameFromName('')).toBe(null);
+    expect(previewFrameFromName(undefined)).toBe(null);
+    expect(previewFrameFromName('app-window')).toBe(null);
+  });
+
+  it('lets an agent apply only commands for its own frame', () => {
+    // The preview agent follows its dashboard.
+    expect(agentAcceptsCommand('a', 'a')).toBe(true);
+    // Another dashboard's preview is ignored.
+    expect(agentAcceptsCommand('a', 'b')).toBe(false);
+    // The same app in another tab has no frame and ignores addressed commands.
+    expect(agentAcceptsCommand(null, 'a')).toBe(false);
+    // Commands from a dashboard that predates frames still apply.
+    expect(agentAcceptsCommand(null, undefined)).toBe(true);
+    expect(agentAcceptsCommand('a', undefined)).toBe(true);
+  });
+
+  it('lets a dashboard accept only its own preview, plus legacy and server messages', () => {
+    expect(dashboardAcceptsAgent('a', 'a')).toBe(true);
+    expect(dashboardAcceptsAgent('a', 'b')).toBe(false);
+    // An agent outside any preview (another tab) reports frame null.
+    expect(dashboardAcceptsAgent('a', null)).toBe(false);
+    // Older agents and server-sent presence carry no frame.
+    expect(dashboardAcceptsAgent('a', undefined)).toBe(true);
+  });
+
+  it('validates the optional frame on both message directions', () => {
+    expect(isAgentMessage({ kind: 'ready', frame: 'a' })).toBe(true);
+    expect(isAgentMessage({ kind: 'ready', frame: null })).toBe(true);
+    expect(isAgentMessage({ kind: 'ready', frame: '' })).toBe(false);
+    expect(isAgentMessage({ kind: 'ready', frame: 7 })).toBe(false);
+    expect(isDashboardMessage({ kind: 'inspect', enabled: true, frame: 'a' })).toBe(true);
+    expect(isDashboardMessage({ kind: 'inspect', enabled: true, frame: {} })).toBe(false);
+    expect(
+      isRelayEnvelope({
+        type: 'relay',
+        payload: { kind: 'select', srcs: ['a.tsx:1:1'], frame: 'a' },
+      }),
+    ).toBe(true);
   });
 });
