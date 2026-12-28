@@ -38,7 +38,7 @@ jobs:
           if grep -rE "(openai|anthropic|@snoop-ui/ai|@modelcontextprotocol)" \
             --include="*.ts" --include="*.tsx" \
             --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist \
-            src/; then
+            src/ packages/*/src/; then
             echo "❌ AI dependency found in core source"
             exit 1
           fi
@@ -55,10 +55,26 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Run tests with network monitoring
+      # Each package's Vitest setup (packages/core/tests/setup/no-network.ts)
+      # makes any connection to a non-loopback host throw, so a network call
+      # fails the test run.
+      - name: Run tests with outbound connections blocked
         run: pnpm test
-        env:
-          NODE_OPTIONS: '--experimental-vm-modules'
+
+  dependency-audit:
+    name: Dependency Advisories
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Production dependencies are what users install; fail on high or critical.
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high
 
   browser-tests:
     name: Browser Parity Tests

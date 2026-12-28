@@ -40,8 +40,13 @@ except the local bridge.
   `http://127.0.0.1:3000` by default) on the WebSocket and on
   `/__snoop/session`, by exact match with no wildcard. The token check still
   applies to every socket.
+- Every Snoop route checks the `Host` header against the address the server is
+  bound to (`127.0.0.1:<port>` or `localhost:<port>`), which blocks DNS
+  rebinding. On a dev server exposed with `--host`, requests that arrive through
+  a LAN address are refused, so the dashboard only works from the same machine.
 - The dashboard API is read-only. Only `GET` and `HEAD` are accepted, and the
-  dashboard only serves files from its own build directory. The one exception is
+  dashboard only serves files from its own build directory (paths that resolve
+  outside it are refused). One exception is
   `POST /__snoop/measured`, which only computes: it runs the measured rules
   (`layout/proximity`, `render/error`, `console/error`, `image/failed`,
   `layout/zero-size`, `layout/overflow`) over elements the dashboard posts and
@@ -49,13 +54,35 @@ except the local bridge.
   request with a cross-origin `Origin`, sends no CORS headers, accepts at most 2 MB
   and 5000 elements, and writes nothing. `a11y/contrast` and `a11y/axe` are not
   run there because they need per-element detail that measurements do not carry.
+- `GET /__snoop/tests?component=<id>` runs the project's own tests for one
+  component. It has the same guards as `/__snoop/measured` (session token,
+  same-origin only, no CORS). The component must be in the manifest; Snoop then
+  runs the local `vitest` or `jest` from `node_modules/.bin` with an argument
+  list, never a shell, only on test files found next to that component, with a
+  60 second timeout that kills the whole process group. It writes a temporary
+  JSON report under the system temp directory and deletes it.
+- WebSocket frames larger than 8 MB are refused instead of buffered.
 - The per-session token is generated per dev-server session and is handed to the
   dashboard through `/__snoop/session`. It is not written to disk and never
   leaves the machine.
-- Files are written only under `.snoop/` in the MVP. `snoop init` may create
-  `snoop.config.ts` when it does not exist.
-- Write-back is v1 and will add a preview, diff, undo, dirty-git warning, and a
-  project-folder write boundary.
+- Files are written only under `.snoop/`. `snoop init` may create
+  `snoop.config.ts` when it does not exist. Snoop never writes your source
+  files; source write-back is not implemented.
+
+## What code in your app can reach
+
+With the Vite adapter the dashboard is served from your dev server, so it shares
+an origin with your app. Any script running in your app's pages during
+development, including its dependencies, can read the session token from
+`/__snoop/session` and then use the dashboard API: read the manifest, styles and
+diagnostics, drive the agent over the WebSocket, and run the project's tests
+through `/__snoop/tests`. That is the same trust such code already has, since it
+can fetch your source files from the dev server directly. Pages on other sites
+cannot: they fail the `Host`, origin and token checks.
+
+The agent loads axe-core by fetching `/__snoop/axe-core.js` from your dev server
+and evaluating it. An app whose Content Security Policy forbids `unsafe-eval`
+in development does not get `a11y/axe` results; nothing else is affected.
 
 ## What the dashboard can see
 
