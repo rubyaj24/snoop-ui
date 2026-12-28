@@ -2,6 +2,11 @@
   "name": "@snoopui/core",
   "version": "0.6.2",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rubyaj24/snoop-ui.git",
+    "directory": "packages/core"
+  },
   "type": "module",
   "description": "Snoop core: scanner, styles, rules, schemas, protocols",
   "main": "dist/index.js",
