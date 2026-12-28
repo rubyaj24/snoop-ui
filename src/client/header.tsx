@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { ScanSnapshot, ScanStatus, SessionInfo } from './api.js';
-import { connectionLabel, scanSummary } from './status.js';
+import { connectionProblem, scanSummary } from './status.js';
 import type { ConnectionState } from './types.js';
 import { headerSummary } from './workspace-layout.js';
 import type { CapabilityReport } from './component-usages.js';
@@ -14,7 +14,6 @@ export interface HeaderProps {
   usagePage: boolean;
   diffPage: boolean;
   connection: ConnectionState;
-  agentConnected: boolean;
   status: ScanStatus;
   stats: { files: number; cachedFiles: number } | undefined;
   drawerOpen: boolean;
@@ -32,7 +31,6 @@ export function Header({
   usagePage,
   diffPage,
   connection,
-  agentConnected,
   status,
   stats,
   drawerOpen,
@@ -76,17 +74,16 @@ export function Header({
       </nav>
 
       <div class="topbar-actions">
-        <div class={`connection-indicator is-${connection}`} title={connectionLabel(connection)}>
-          <span class="connection-dot" aria-hidden="true" />
-          <span>
-            {connection === 'open'
-              ? 'Connected'
-              : connection === 'connecting'
-                ? 'Connecting…'
-                : 'Offline, retrying'}
-          </span>
-        </div>
-        <span class="topbar-status">{agentConnected ? 'App connected' : 'No app'}</span>
+        {connectionProblem(connection) && (
+          <div
+            class="connection-indicator is-closed"
+            role="status"
+            title="Live updates stopped. Snoop keeps retrying; check that the dev server is running."
+          >
+            <span class="connection-dot" aria-hidden="true" />
+            <span>{connectionProblem(connection)}</span>
+          </div>
+        )}
         <span class="topbar-status" title={scanSummary(status, stats)}>
           {scanSummary(status, stats)}
         </span>

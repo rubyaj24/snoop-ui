@@ -1028,7 +1028,6 @@ export function App() {
         usagePage={usagePage}
         diffPage={diffPage}
         connection={connection}
-        agentConnected={agentConnected}
         status={status}
         stats={stats}
         drawerOpen={drawerOpen}

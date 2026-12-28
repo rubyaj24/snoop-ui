@@ -31,17 +31,16 @@ The Explorer, Inspector, and Drawer each have a collapse button, so the Workspac
 
 ## Header
 
-| Element                          | Description                                                                                                                   |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Brand**                        | Snoop wordmark                                                                                                                |
-| **Host name**                    | The project or host name as plain text. There is no project switcher                                                          |
-| **Workbench / Usage map / Diff** | Links between the workbench and the `/ui/usage` and diff routes                                                               |
-| **Capabilities**                 | Opens a popover listing the detected framework, React, Tailwind, and test runner, and which features are available or why not |
-| **Connection**                   | WebSocket status: `Live` / `Connecting` / `Offline`                                                                           |
-| **App connected**                | Runtime agent status: `App connected` / `No app`                                                                              |
-| **Scan status**                  | `Idle` / `Scanning` / `Up to date` / `Scan failed`, with the number of cached files                                           |
-| **Issue count**                  | Button that toggles the bottom drawer on the Diagnostics tab                                                                  |
-| **Open app**                     | Opens the running app in a new browser tab. This link appears once, in the header                                             |
+| Element                          | Description                                                                                                                                               |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Brand**                        | Snoop wordmark                                                                                                                                            |
+| **Host name**                    | The project or host name as plain text. There is no project switcher                                                                                      |
+| **Workbench / Usage map / Diff** | Links between the workbench and the `/ui/usage` and diff routes                                                                                           |
+| **Capabilities**                 | Opens a popover listing the detected framework, React, Tailwind, and test runner, and which features are available or why not                             |
+| **Offline, retrying**            | Shown only when live updates from the dev server stop. A healthy connection shows nothing; a preview that has not connected is explained in the workspace |
+| **Scan status**                  | `Idle` / `Scanning` / `Up to date` / `Scan failed`, with the number of cached files                                                                       |
+| **Issue count**                  | Button that toggles the bottom drawer on the Diagnostics tab                                                                                              |
+| **Open app**                     | Opens the running app in a new browser tab. This link appears once, in the header                                                                         |
 
 ---
 
