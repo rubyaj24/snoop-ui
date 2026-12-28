@@ -4,8 +4,10 @@ name: Publish to npm
 # Prerelease versions (anything with a `-`, e.g. 0.1.0-beta.22) go to the
 # `beta` dist-tag; plain versions go to `latest`.
 #
-# NPM_TOKEN must be an npm automation token or a granular token with
-# "bypass two-factor authentication" enabled; CI cannot answer an OTP prompt.
+# Authentication uses npm trusted publishing (OIDC): no token is stored. Each
+# published package must list this repository and workflow file
+# (rubyaj24/snoop-ui, publish.yml) as a trusted publisher on npmjs.com. The job
+# needs `id-token: write` so GitHub can issue the OIDC token pnpm exchanges.
 
 on:
   release:
@@ -14,6 +16,8 @@ on:
 
 permissions:
   contents: read
+  # Lets the job request a GitHub OIDC token for npm trusted publishing.
+  id-token: write
 
 concurrency:
   group: publish
@@ -76,5 +80,3 @@ jobs:
       # failed run can be retried.
       - name: Publish
         run: pnpm -r --filter "./packages/*" publish --access public --tag "${{ steps.version.outputs.tag }}" --no-git-checks
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
