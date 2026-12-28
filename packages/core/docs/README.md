@@ -10,16 +10,16 @@ Runs in Node only (ESM). It uses Node built-ins such as `node:fs` and
 
 ## What it contains
 
-| Area         | Source                | Responsibility                                                                                                      |
-| ------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Config       | `src/config.ts`       | `defineConfig`, `findConfigFile`, `loadConfig` for `snoop.config.ts`                                                |
-| Scanner      | `src/scanner/`        | Finds exported React components, props, usages, imports and JSX blocks; builds the manifest. Cache: `.snoop/cache/` |
-| Styles       | `src/styles/`         | PostCSS parsing, token table, CSS Modules, Tailwind v3/v4 theme, style provenance                                   |
-| Rules        | `src/rules/`          | The deterministic rules, plus `computeCascade` and `computeImpactGraph`                                             |
-| Diff         | `src/scan/diff.ts`    | `diffManifests`, `diffDiagnostics`, `formatDiffMarkdown`                                                            |
-| Schemas      | `src/schema/`         | zod schemas for the manifest, diagnostics, styles, config and session; committed JSON Schemas in `schemas/`         |
-| Server       | `src/server/`         | Connect middleware, WebSocket bridge, scan service, capabilities, component test runner                             |
-| Runtime code | `src/runtime/`        | Protocol types, source tagging, measurement and overlay helpers shared with the browser agent                       |
+| Area         | Source             | Responsibility                                                                                                      |
+| ------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Config       | `src/config.ts`    | `defineConfig`, `findConfigFile`, `loadConfig` for `snoop.config.ts`                                                |
+| Scanner      | `src/scanner/`     | Finds exported React components, props, usages, imports and JSX blocks; builds the manifest. Cache: `.snoop/cache/` |
+| Styles       | `src/styles/`      | PostCSS parsing, token table, CSS Modules, Tailwind v3/v4 theme, style provenance                                   |
+| Rules        | `src/rules/`       | The deterministic rules, plus `computeCascade` and `computeImpactGraph`                                             |
+| Diff         | `src/scan/diff.ts` | `diffManifests`, `diffDiagnostics`, `formatDiffMarkdown`                                                            |
+| Schemas      | `src/schema/`      | zod schemas for the manifest, diagnostics, styles, config and session; committed JSON Schemas in `schemas/`         |
+| Server       | `src/server/`      | Connect middleware, WebSocket bridge, scan service, capabilities, component test runner                             |
+| Runtime code | `src/runtime/`     | Protocol types, source tagging, measurement and overlay helpers shared with the browser agent                       |
 
 ## Scan a project
 

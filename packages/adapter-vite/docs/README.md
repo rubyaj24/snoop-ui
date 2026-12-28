@@ -31,11 +31,11 @@ The examples list `snoop()` before the React plugin. The main plugin runs with
 
 `snoop()` returns three plugins:
 
-| Plugin name       | Role                                                                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `snoop:axe-core`  | Serves the `axe-core` browser build at `/__snoop/axe-core.js` for the `a11y/axe` rule                                              |
-| `snoop-ui`        | The main plugin. Tags source, injects the runtime agent (`virtual:snoop-agent`), starts the scan service, middleware and WebSocket |
-| `snoop:canvas`    | Serves the isolated component canvas at `/__snoop/canvas.html`, mounting the selected component from its manifest location         |
+| Plugin name      | Role                                                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `snoop:axe-core` | Serves the `axe-core` browser build at `/__snoop/axe-core.js` for the `a11y/axe` rule                                              |
+| `snoop-ui`       | The main plugin. Tags source, injects the runtime agent (`virtual:snoop-agent`), starts the scan service, middleware and WebSocket |
+| `snoop:canvas`   | Serves the isolated component canvas at `/__snoop/canvas.html`, mounting the selected component from its manifest location         |
 
 In `configureServer` the main plugin:
 

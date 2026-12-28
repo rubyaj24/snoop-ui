@@ -10,12 +10,12 @@ npm install -D snoop-ui
 
 ## Entry points
 
-| Import                         | Provides                                                                                     | Backed by                                               |
-| ------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `snoop-ui`                     | `defineConfig`, `scanProject`, schemas, rules and the rest of core's public API; also `withSnoop` and `register` from the Next adapter | [`@snoopui/core`](../../core/docs/README.md), [`@snoopui/adapter-next`](../../adapter-next/docs/README.md) |
-| `snoop-ui/vite`                | The Vite plugin (default export, also `snoop`)                                                | [`@snoopui/adapter-vite`](../../adapter-vite/docs/README.md)                |
-| `snoop-ui/next`                | `withSnoop` and `register` for Next.js App Router                                             | [`@snoopui/adapter-next`](../../adapter-next/docs/README.md)                |
-| `snoop` (bin)                  | `snoop init` and `snoop scan`                                                                 | [`@snoopui/cli`](../../cli/docs/README.md)                                  |
+| Import          | Provides                                                                                                                               | Backed by                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `snoop-ui`      | `defineConfig`, `scanProject`, schemas, rules and the rest of core's public API; also `withSnoop` and `register` from the Next adapter | [`@snoopui/core`](../../core/docs/README.md), [`@snoopui/adapter-next`](../../adapter-next/docs/README.md) |
+| `snoop-ui/vite` | The Vite plugin (default export, also `snoop`)                                                                                         | [`@snoopui/adapter-vite`](../../adapter-vite/docs/README.md)                                               |
+| `snoop-ui/next` | `withSnoop` and `register` for Next.js App Router                                                                                      | [`@snoopui/adapter-next`](../../adapter-next/docs/README.md)                                               |
+| `snoop` (bin)   | `snoop init` and `snoop scan`                                                                                                          | [`@snoopui/cli`](../../cli/docs/README.md)                                                                 |
 
 The browser agent ([`@snoopui/runtime`](../../runtime/docs/README.md)) is
 bundled by the adapters and is not a direct entry point.
@@ -66,13 +66,13 @@ in the [configuration reference](../../../docs/config.md).
 
 ## Requirements
 
-| Dependency   | Range                                 |
-| ------------ | ------------------------------------- |
-| Node         | `>=22.18.0`                           |
-| React        | `^18.3.0 \|\| ^19.0.0`                |
-| Vite         | `^6.3.1 \|\| ^7.0.0 \|\| ^8.0.0`      |
-| Next.js      | `^15.0.0 \|\| ^16.0.0`                |
-| Tailwind CSS | `^3.4.0 \|\| ^4.0.0` (optional)       |
+| Dependency   | Range                            |
+| ------------ | -------------------------------- |
+| Node         | `>=22.18.0`                      |
+| React        | `^18.3.0 \|\| ^19.0.0`           |
+| Vite         | `^6.3.1 \|\| ^7.0.0 \|\| ^8.0.0` |
+| Next.js      | `^15.0.0 \|\| ^16.0.0`           |
+| Tailwind CSS | `^3.4.0 \|\| ^4.0.0` (optional)  |
 
 Vite and Next.js are peers for their own integration only. The package is ESM
 only, development-only, local-first, and makes no outbound network calls.

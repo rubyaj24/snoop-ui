@@ -16,3 +16,5 @@ coverage/
 
 # Intentionally unformatted tsconfig fixtures (comments, invalid JSON)
 tests/fixtures/usage-map/alias-*/tsconfig.json
+# Generated from docs/README.md at pack time
+README.md

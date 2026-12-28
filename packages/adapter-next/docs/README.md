@@ -49,14 +49,14 @@ config unchanged. In development it:
 
 Options (all optional):
 
-| Option           | Default                              | Meaning                                                                                              |
-| ---------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `basePath`       | `/ui`                                | Where the dashboard is served                                                                        |
-| `appUrl`         | `http://localhost:3000` (or `PORT`)  | App URL loaded in the dashboard preview                                                              |
-| `cache`          | `true`                               | Content-hash scan cache                                                                              |
-| `runtime`        | `true`                               | Serve the runtime agent                                                                              |
-| `port`           | `4123` (or `SNOOP_PORT`)             | Snoop server port on `127.0.0.1`. A taken port is an error; Snoop never falls back to another port    |
-| `allowedOrigins` | none                                 | Extra exact app origins allowed to reach the Snoop server. `localhost` and `127.0.0.1` on port 3000 (or `PORT`) are always allowed |
+| Option           | Default                             | Meaning                                                                                                                            |
+| ---------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `basePath`       | `/ui`                               | Where the dashboard is served                                                                                                      |
+| `appUrl`         | `http://localhost:3000` (or `PORT`) | App URL loaded in the dashboard preview                                                                                            |
+| `cache`          | `true`                              | Content-hash scan cache                                                                                                            |
+| `runtime`        | `true`                              | Serve the runtime agent                                                                                                            |
+| `port`           | `4123` (or `SNOOP_PORT`)            | Snoop server port on `127.0.0.1`. A taken port is an error; Snoop never falls back to another port                                 |
+| `allowedOrigins` | none                                | Extra exact app origins allowed to reach the Snoop server. `localhost` and `127.0.0.1` on port 3000 (or `PORT`) are always allowed |
 
 ### `register()`
 

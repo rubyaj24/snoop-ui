@@ -55,3 +55,10 @@ tmp/
 opencode.*
 # pnpm store
 .pnpm-store/
+
+# npm READMEs generated at pack time from each package's docs/README.md
+packages/core/README.md
+packages/runtime/README.md
+packages/cli/README.md
+packages/adapter-vite/README.md
+packages/unplugin/README.md
