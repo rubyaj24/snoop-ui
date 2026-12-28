@@ -768,6 +768,11 @@ ul {
   color: var(--action-primary-hover);
 }
 
+.chip .icon {
+  width: 14px;
+  height: 14px;
+}
+
 .chip-dot {
   width: 4px;
   height: 4px;

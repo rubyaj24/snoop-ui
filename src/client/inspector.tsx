@@ -18,6 +18,8 @@ import { ImpactView } from './impact-view.js';
 import type { ViewMode } from './types.js';
 import type { CallSite } from './component-usages.js';
 import { copyText, formatAgentHandoff } from './agent-handoff.js';
+import { Icons } from './icons.js';
+import type { ComponentChildren } from 'preact';
 
 const MAX_STYLE_CARDS = 12;
 
@@ -285,6 +287,7 @@ export function Inspector({
               <div class="panel-toggles">
                 <PanelToggle
                   label="Skeleton"
+                  icon={Icons.skeleton}
                   title="Show the selected component's tagged elements and their lines"
                   on={showSkeleton}
                   onToggle={() => setShowSkeleton((value) => !value)}
@@ -424,6 +427,7 @@ export function Inspector({
           <div class="panel-toggles">
             <PanelToggle
               label="Box model"
+              icon={Icons.boxModel}
               title="Show margin, border and padding for the selected element"
               on={showBoxModel}
               onToggle={() => setShowBoxModel((value) => !value)}
@@ -658,11 +662,13 @@ function CopyForAgent({ text }: { text: () => string }) {
 function PanelToggle({
   label,
   title,
+  icon,
   on,
   onToggle,
 }: {
   label: string;
   title: string;
+  icon: ComponentChildren;
   on: boolean;
   onToggle(): void;
 }) {
@@ -674,7 +680,7 @@ function PanelToggle({
       title={title}
       onClick={onToggle}
     >
-      <span class="chip-dot" aria-hidden="true" />
+      {icon}
       {label}
     </button>
   );

@@ -106,4 +106,57 @@ export const Icons = {
       />
     </svg>
   ),
+  // Toolbar tools. Stroke icons on a 16x16 grid, 1.5px rounded strokes.
+  // Inspect: an arrow pointer picking an element.
+  inspect: (
+    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
+      <path
+        d="M3 2.5L12.5 6.5L8.5 8.5L6.5 12.5L3 2.5Z"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+      />
+      <path d="M8.75 8.75L13 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+    </svg>
+  ),
+  // Isolate: corner brackets framing a solid centre, everything else hidden.
+  isolate: (
+    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
+      <path
+        d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <rect x="5.5" y="5.5" width="5" height="5" rx="1" fill="currentColor" />
+    </svg>
+  ),
+  // Box model: margin, border and content as nested boxes.
+  boxModel: (
+    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
+      <rect
+        x="1.75"
+        y="1.75"
+        width="12.5"
+        height="12.5"
+        rx="1.5"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-dasharray="2 2"
+      />
+      <rect x="5" y="5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.5" />
+    </svg>
+  ),
+  // Skeleton: a structure outline, a parent with indented children.
+  skeleton: (
+    <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
+      <path
+        d="M2.5 3.5H9M5 8H13.5M5 12.5H11M2.5 3.5V12.5"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+      />
+    </svg>
+  ),
 };
