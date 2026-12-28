@@ -34,7 +34,7 @@
     "@snoopui/core": "workspace:*",
     "@snoopui/runtime": "workspace:*",
     "@snoopui/unplugin": "workspace:*",
-    "ws": "^8.22.2"
+    "ws": "^8.23.0"
   },
   "scripts": {
     "build": "pnpm -r run build",
