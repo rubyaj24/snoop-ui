@@ -1,20 +1,23 @@
+// SVG presentation attributes are written in their SVG (kebab-case) form:
+// Preact sets attributes as named, so strokeWidth would reach the DOM as an
+// unknown attribute and the stroke would fall back to 1px with square ends.
 export const Icons = {
   scan: (
     <svg viewBox="0 0 18 18" fill="none" class="icon" aria-hidden="true">
       <path
         d="M3 6.5V4.5A1.5 1.5 0 0 1 4.5 3H6.5M11.5 3H13.5A1.5 1.5 0 0 1 15 4.5V6.5M15 11.5V13.5A1.5 1.5 0 0 1 13.5 15H11.5M6.5 15H4.5A1.5 1.5 0 0 1 3 13.5V11.5"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
       />
       <circle cx="9" cy="9" r="1.5" fill="currentColor" />
     </svg>
   ),
   search: (
     <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
-      <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.5" />
+      <path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
     </svg>
   ),
   down: (
@@ -22,9 +25,9 @@ export const Icons = {
       <path
         d="M3.5 5.5L7 9L10.5 5.5"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
       />
     </svg>
   ),
@@ -33,15 +36,15 @@ export const Icons = {
       <path
         d="M9 2.5L15.5 6L9 9.5L2.5 6L9 2.5Z"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
+        stroke-width="1.5"
+        stroke-linejoin="round"
       />
       <path
         d="M2.5 9L9 12.5L15.5 9M2.5 12L9 15.5L15.5 12"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
       />
     </svg>
   ),
@@ -50,16 +53,16 @@ export const Icons = {
       <path
         d="M9 2L15 5.25V12.75L9 16L3 12.75V5.25L9 2Z"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
+        stroke-width="1.5"
+        stroke-linejoin="round"
       />
-      <path d="M3 5.25L9 8.5L15 5.25M9 8.5V16" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M3 5.25L9 8.5L15 5.25M9 8.5V16" stroke="currentColor" stroke-width="1.5" />
     </svg>
   ),
   monitor: (
     <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
-      <rect x="2" y="3" width="12" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M6 13.5H10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <rect x="2" y="3" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5" />
+      <path d="M6 13.5H10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
     </svg>
   ),
   back: (
@@ -67,9 +70,9 @@ export const Icons = {
       <path
         d="M10 4L6 8L10 12"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
       />
     </svg>
   ),
@@ -78,20 +81,28 @@ export const Icons = {
       <path
         d="M6 4L10 8L6 12"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
       />
     </svg>
   ),
+  // Circular arrow (reload), drawn inside the 16x16 box.
   refresh: (
     <svg viewBox="0 0 16 16" fill="none" class="icon" aria-hidden="true">
       <path
-        d="M8 3C10.2 3 12 4.8 12 7C12 8.2 11.2 9.2 10 9.7V14M8 3L4 6L4 3.5M8 21C5.8 21 4 19.2 4 17C4 15.8 4.8 14.8 6 14.3V9M8 21L12 18L12 19.5"
+        d="M13.5 8A5.5 5.5 0 1 1 8 2.5C9.54 2.5 11.01 3.11 12.12 4.17L13.5 5.5"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M13.5 2.5V5.5H10.5"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
       />
     </svg>
   ),
