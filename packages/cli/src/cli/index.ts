@@ -1,17 +1,28 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
 import { cac } from 'cac';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { relativePosix } from '@snoopui/core/utils/paths.js';
+import { createInterface } from 'node:readline/promises';
+import { detectProject } from './detect.js';
 import { initConfig, injectNextLayout, NEXT_AGENT_PATH, DEFAULT_SNOOP_PORT } from './init.js';
+import { automaticSteps, buildPlan, formatPlan } from './plan.js';
 import { DEFAULT_MANIFEST_PATH, runScan } from './scan.js';
 
-// Built to dist/cli.js, so the package manifest is one level up.
-const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, '..', 'package.json'), 'utf8'));
+// Built to dist/cli.js, so the package manifest is one level up; from the
+// source (src/cli/index.ts, used by tests) it is two levels up.
+const manifestPath = [
+  resolve(import.meta.dirname, '..', 'package.json'),
+  resolve(import.meta.dirname, '..', '..', 'package.json'),
+].find((path) => existsSync(path));
+const pkg = JSON.parse(readFileSync(manifestPath ?? '', 'utf8')) as { version: string };
 
 interface InitCliOptions {
   cwd?: string;
   force?: boolean;
+  yes?: boolean;
+  dryRun?: boolean;
+  port?: string | number;
 }
 
 interface ScanCliOptions {
@@ -24,34 +35,91 @@ interface ScanCliOptions {
 const cli = cac('snoop');
 
 cli
-  .command('init', 'Create a snoop.config.ts file')
-  .option('--force', 'Overwrite an existing config')
+  .command('init', 'Detect the framework, show a setup plan, and apply it after you confirm')
+  .option('--yes', 'Apply the plan without asking')
+  .option('--dry-run', 'Show the plan and change nothing')
+  .option('--force', 'Overwrite an existing snoop.config.ts')
   .option('--cwd <path>', 'Project directory')
-  .option('--port <number>', 'Snoop server port for the agent script')
-  .action(async (options: InitCliOptions & { port?: string }) => {
+  .option('--port <number>', 'Snoop server port for the Next.js agent script')
+  .action(async (options: InitCliOptions) => {
     const cwd = resolve(options.cwd ?? process.cwd());
-    try {
-      const result = await initConfig({ cwd, force: options.force });
-      console.log(`Created ${displayPath(cwd, result.path)}.`);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
+    const port = options.port ? parseInt(String(options.port), 10) : undefined;
+    const plan = buildPlan(detectProject(cwd), {
+      ...(port ? { port } : {}),
+      ...(options.force ? { force: true } : {}),
+    });
+    console.log(formatPlan(plan));
+    if (!plan.supported) return;
+
+    const automatic = automaticSteps(plan);
+    if (automatic.length === 0) {
+      printNext(plan);
+      return;
+    }
+    if (options.dryRun) {
+      console.log('\nDry run: no changes made.');
+      return;
     }
 
-    const port = options.port ? parseInt(options.port, 10) : undefined;
-    const layout = await injectNextLayout({ cwd, port });
-    if (layout.status === 'injected') {
-      console.log(`Added the dev-only Snoop agent script to ${displayPath(cwd, layout.path)}.`);
-    } else if (layout.status === 'already-present') {
-      console.log(`${displayPath(cwd, layout.path)} already includes the Snoop agent script.`);
-    } else if (layout.status === 'manual') {
-      const agentSrc = `http://127.0.0.1:${port ?? DEFAULT_SNOOP_PORT}${NEXT_AGENT_PATH}`;
-      console.log(
-        `${layout.reason} Add this inside <body> of ${displayPath(cwd, layout.path)}:\n` +
-          `  {process.env.NODE_ENV === 'development' && <script type="module" src="${agentSrc}" />}`,
+    let apply = options.yes === true;
+    if (!apply) {
+      if (!process.stdin.isTTY) {
+        console.log('\nNo changes made. Run `snoop init --yes` to apply the [snoop] steps.');
+        return;
+      }
+      apply = await confirm(
+        `\nApply ${automatic.length} [snoop] ${automatic.length === 1 ? 'step' : 'steps'}? [y/N] `,
       );
     }
+    if (!apply) {
+      console.log('No changes made.');
+      return;
+    }
+
+    for (const step of automatic) {
+      if (step.kind === 'create-config') {
+        const result = await initConfig({ cwd, force: step.overwrite });
+        console.log(
+          `${step.overwrite ? 'Overwrote' : 'Created'} ${displayPath(cwd, result.path)}.`,
+        );
+      } else if (step.kind === 'layout-agent') {
+        const layout = await injectNextLayout({ cwd, ...(port ? { port } : {}) });
+        if (layout.status === 'injected') {
+          console.log(`Added the dev-only Snoop agent script to ${displayPath(cwd, layout.path)}.`);
+        } else if (layout.status === 'manual') {
+          const agentSrc = `http://127.0.0.1:${port ?? DEFAULT_SNOOP_PORT}${NEXT_AGENT_PATH}`;
+          console.log(
+            `${layout.reason} Add this inside <body> of ${displayPath(cwd, layout.path)}:\n` +
+              `  {process.env.NODE_ENV === 'development' && <script type="module" src="${agentSrc}" />}`,
+          );
+        }
+      }
+    }
+    printNext(plan);
   });
+
+function printNext(plan: ReturnType<typeof buildPlan>): void {
+  const manual = plan.steps.filter((step) => step.kind === 'manual');
+  console.log('');
+  if (manual.length > 0) {
+    console.log(
+      `Next: finish the ${manual.length} [you] ${manual.length === 1 ? 'step' : 'steps'} above, then:`,
+    );
+  } else {
+    console.log('Next:');
+  }
+  for (const line of plan.start) console.log(`  ${line}`);
+}
+
+async function confirm(question: string): Promise<boolean> {
+  const readline = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = (await readline.question(question)).trim().toLowerCase();
+    return answer === 'y' || answer === 'yes';
+  } finally {
+    readline.close();
+  }
+}
 
 cli
   .command('scan', 'Scan the project and write .snoop/manifest.json')
