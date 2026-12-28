@@ -2,6 +2,11 @@
   "name": "@snoopui/runtime",
   "version": "0.6.2",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rubyaj24/snoop-ui.git",
+    "directory": "packages/runtime"
+  },
   "type": "module",
   "description": "Snoop browser runtime agent",
   "main": "dist/agent.js",

@@ -2,6 +2,11 @@
   "name": "snoop-ui",
   "version": "0.6.2",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rubyaj24/snoop-ui.git",
+    "directory": "packages/snoop-ui"
+  },
   "type": "module",
   "description": "A local, no-AI inspector for React apps. Installs the Snoop Vite plugin, the /ui dashboard, and the snoop CLI.",
   "keywords": [

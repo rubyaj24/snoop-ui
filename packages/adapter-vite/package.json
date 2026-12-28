@@ -2,6 +2,11 @@
   "name": "@snoopui/adapter-vite",
   "version": "0.6.2",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rubyaj24/snoop-ui.git",
+    "directory": "packages/adapter-vite"
+  },
   "type": "module",
   "description": "Snoop Vite adapter - Vite plugin with dev server integration",
   "main": "dist/vite.js",

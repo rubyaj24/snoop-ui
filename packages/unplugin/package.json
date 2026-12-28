@@ -2,6 +2,11 @@
   "name": "@snoopui/unplugin",
   "version": "0.6.2",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rubyaj24/snoop-ui.git",
+    "directory": "packages/unplugin"
+  },
   "type": "module",
   "description": "Snoop unplugin core - shared transform and hooks for all bundlers",
   "main": "dist/index.js",
