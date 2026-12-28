@@ -1,5 +1,15 @@
 # @snoopui/cli
 
+## 0.6.2
+
+### Patch Changes
+
+- 2eff147: Smaller install. The published packages no longer include sourcemaps; `@snoopui/core` shares code between its entry points instead of duplicating the scanner and server in each one; and `@snoopui/adapter-vite` ships axe-core's minified browser build as `dist/axe.min.js`, read only when the dashboard requests it, instead of inlining the full build into `vite.js`. Unpacked size across the seven packages drops from about 6.7 MB to 1.3 MB, with no behaviour change.
+- Updated dependencies [fafa03a]
+- Updated dependencies [cd4e6ad]
+- Updated dependencies [2eff147]
+  - @snoopui/core@0.6.2
+
 ## 0.6.1
 
 ### Patch Changes

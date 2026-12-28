@@ -1,5 +1,28 @@
 # @snoopui/adapter-vite
 
+## 0.6.2
+
+### Patch Changes
+
+- 386a782: The isolated canvas no longer renders components with required content as an empty box. The dashboard passes placeholder values for `children` and for required props with a plain JSON type (strings, React nodes, numbers, booleans, string-literal unions), based on the scanned props table, and the canvas notice lists which props were filled and which required props still need real values. Explorer rows show a compact issue count so component names are no longer cut to one letter, and hovering a row shows the full name and status.
+- fafa03a: The dashboard now controls only its own preview. Relay messages carry an optional `frame` id taken from the preview iframe's name, so the same app open in another tab (for example through **Open app**) no longer turns on Inspect or Isolate, follows the selection, or mixes its measurements into the Inspector and route findings. Older agents and dashboards without frames keep working. Isolate turns off when you switch to Canvas, Inspect shows a notice in App mode and reads **Inspect (paused)** during a route sweep, and the Box model and Skeleton toggles moved into the Inspector sections they control.
+
+  The header no longer shows "Connected" and "App connected" while everything works. It shows "Offline, retrying" only when live updates from the dev server stop; a preview that has not connected is still explained in the workspace.
+
+- 84b666d: The Inspector's Quality section has a **Copy for agent** button. It copies the selected component's findings as a plain-text brief, with each finding's code, severity, confidence, location, suggested fix and swept routes, ready to paste into a coding agent or an issue. Snoop sends nothing; the text only leaves the machine through your own paste.
+- cd4e6ad: Security hardening. The WebSocket bridge refuses frames over 8 MB instead of buffering them; the canvas and axe-core Vite plugins are marked `apply: 'serve'` so they can never take part in a production build; the component test runner skips test file names that start with `-`, which the runner would read as an option; and editor links built in the Inspector URL-encode the file path, as the Usage map already did.
+- 2eff147: Smaller install. The published packages no longer include sourcemaps; `@snoopui/core` shares code between its entry points instead of duplicating the scanner and server in each one; and `@snoopui/adapter-vite` ships axe-core's minified browser build as `dist/axe.min.js`, read only when the dashboard requests it, instead of inlining the full build into `vite.js`. Unpacked size across the seven packages drops from about 6.7 MB to 1.3 MB, with no behaviour change.
+- 08ef297: Dashboard icons render as designed. Their stroke attributes were written in React's camelCase (`strokeWidth`), which Preact passes to the DOM unchanged and SVG ignores, so every icon drew a 1px line with square ends. The preview's Refresh icon is also redrawn: its old path extended outside the 16×16 box and was clipped.
+
+  The Inspect, Isolate, Box model and Skeleton toggles show an icon for what each one does instead of a plain dot.
+
+- Updated dependencies [fafa03a]
+- Updated dependencies [cd4e6ad]
+- Updated dependencies [2eff147]
+  - @snoopui/core@0.6.2
+  - @snoopui/runtime@0.6.2
+  - @snoopui/unplugin@0.6.2
+
 ## 0.6.1
 
 ### Patch Changes

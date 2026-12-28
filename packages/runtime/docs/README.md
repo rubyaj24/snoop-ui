@@ -1,122 +1,77 @@
 # @snoopui/runtime
 
-## Package Documentation
+The Snoop browser agent. It runs inside the app being inspected, measures
+rendered elements, and talks to the Snoop dashboard over a WebSocket. It is
+built as one self-contained ES module and is not meant to be installed by hand.
 
-This package is part of the Snoop UI monorepo.
+## How it is delivered
 
-### Overview
+- With Vite, [`@snoopui/adapter-vite`](../../adapter-vite/docs/README.md) serves the built file as the
+  virtual module `virtual:snoop-agent` and injects it into the dev HTML. The
+  plugin applies to `serve` only, so the agent never reaches a production build.
+- With Next.js, [`@snoopui/adapter-next`](../../adapter-next/docs/README.md) serves it at
+  `/__snoop/agent.js` on the Snoop server (`127.0.0.1:4123`), and `snoop init`
+  adds the dev-only `<script>` tag to the root layout.
 
-`@snoopui/runtime` is a small browser agent that measures rendered boxes, reads the CSS cascade, and catches render errors. It runs inside the app's dev iframe and communicates with the Snoop server via WebSocket. The agent is dev-only and is stripped from production builds via `apply: 'serve'` Vite plugin configuration.
+## What the agent does
 
-### Overview
+- Measures the geometry of source-tagged elements (`data-snoop-src`) with
+  `getBoundingClientRect()`. It measures visible elements by default.
+- Reads computed styles with `getComputedStyle()`, with full detail only for the
+  selected element.
+- Draws the selection, hover and box-model overlay inside the app document.
+- Forces pseudo-states (`:hover`, `:focus`, `:active`, `:focus-visible`,
+  `:focus-within`) on the selected element for inspection.
+- Records render errors and `console.error` output against the nearest tagged
+  element so the `render/error` and `console/error` rules can report them.
+- Loads `axe-core` on demand for the `a11y/axe` rule.
 
-The runtime agent is injected into the running React app and performs the following:
+It stays idle until the dashboard asks for measurements. An open dev server
+without the dashboard costs one WebSocket.
 
-- Measures element geometry via `getBoundingClientRect()`
-- Reads computed styles via `getComputedStyle()`
-- Sends measurements to the dashboard server
-- Receives rule diagnostics from the server
-- Handles overlay rendering and pop-out fallback
+The agent connects to `/__snoop/session` for a session token and then to
+`/__snoop/ws`. The server relays messages by role and never reads their payloads.
+It reconnects automatically if the connection drops.
 
-### Usage
+## API
 
-The agent is automatically included when the Vite plugin `snoop-ui/vite` is used. No manual installation required.
+The entry point starts the agent on import. The package also exports:
 
 ```ts
-// vite.config.ts
-import snoop from 'snoop-ui/vite';
-import react from '@vitejs/plugin-react';
+import { startAgent } from '@snoopui/runtime';
 
-export default defineConfig({
-  plugins: [snoop(), react()],
+startAgent({
+  sessionEndpoint: '/__snoop/session', // default
+  websocketEndpoint: '/__snoop/ws', // default
 });
 ```
 
-The agent appears as a virtual module `@snoopui/agent` and is bundled into the app's dev build only.
+`startAgent` does nothing outside a browser. The protocol types (`Rect`,
+`MeasuredElement`, `ElementDetail`, `AgentMessage`, `DashboardMessage`, ...) are
+re-exported from `@snoopui/core/runtime/protocol.js`, where they are defined.
 
-### API
+## Constraints
 
-**Agent Interface (internal, not typically imported directly):**
+- No Node built-ins: the agent must run in the browser.
+- Self-contained: the `@snoopui/core/runtime/*` helpers are bundled into
+  `dist/agent.js`, so the host app resolves no bare imports.
+- Size is budgeted. `pnpm bundle:size` at the repository root fails when the
+  agent grows past its limit.
 
-```ts
-// The agent is served as a virtual module:
-// <script type="module" src="@snoopui/agent"></script>
-// or imported via: import { measure } from '@snoopui/agent'
-```
-
-**Measurement Types:**
-
-```ts
-interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  top: number;
-  left: number;
-  right: number;
-  bottom: number;
-}
-
-interface MeasuredElement {
-  src: string; // `file:line:col` from data-snoop-src
-  tag: string; // JSX element tag name
-  rect: Rect; // Geometry rectangle
-}
-```
-
-**Bridge Protocol:**
-
-```ts
-// Messages travel between dashboard and agent via WebSocket.
-// Role: 'agent' | 'dashboard'
-// Never interpreted by the server (relay-only).
-```
-
-### Development
+## Development
 
 ```bash
-# Install
-pnpm install
-
-# Build the runtime agent
-pnpm build   # tsup, outputs dist/agent.js
-
-# The agent is automatically included via the Vite plugin
-
-# Tests
-pnpm test     # Vitest unit tests
-
-# Test:browser (if Chromium available)
-pnpm test:browser  # E2e tests with real Chrome
+pnpm --filter @snoopui/runtime build       # vite build, outputs dist/agent.js
+pnpm --filter @snoopui/runtime test
+pnpm --filter @snoopui/runtime typecheck
+pnpm test:browser                          # from the root: parity against a real Chrome
 ```
 
-### Build
+The browser parity check compares Snoop's geometry and computed styles with the
+browser's own values within 1px. It skips locally when no Chrome is found and
+fails in CI when the browser is missing. The runtime package's own unit test is
+currently a placeholder; behavior is covered by the core and browser tests.
 
-```bash
-pnpm build
-```
+## License
 
-Built with `tsup`:
-
-- Entry: `src/index.ts`
-- Name: `SnoopAgent`
-- Formats: `['es']`
-- OutDir: `dist/`
-- Minify: off in dev, on for production (excluded from prod builds)
-- Target: `es2022`
-
-The agent is **dev-only**: `apply: 'serve'` ensures it is absent from production bundles.
-
-### Test
-
-```bash
-pnpm test     # Unit tests for agent-entry, loader, port
-pnpm test:browser  # Real-browser parity tests (headless Chrome)
-```
-
-Tests verify: geometry measurements match browser DevTools, computed style resolution, WebSocket message format, overlay rendering, and production leak check (no Snoop code in production output).
-
-### License
-
-MIT. See `LICENSE` file for details.
+MIT. See [LICENSE](../LICENSE).

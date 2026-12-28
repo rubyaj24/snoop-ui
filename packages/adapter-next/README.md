@@ -11,4 +11,4 @@ import { withSnoop } from 'snoop-ui/next';
 export default withSnoop({});
 ```
 
-Supports Next.js `^15.0.0 || ^16.0.0`. See the [Next.js adapter docs](https://github.com/rubyaj24/snoop-ui/blob/main/docs/nextjs-adapter.md).
+Supports Next.js `^15.0.0 || ^16.0.0`. See the [Next.js adapter docs](https://github.com/rubyaj24/snoop-ui/blob/master/docs/nextjs-adapter.md).

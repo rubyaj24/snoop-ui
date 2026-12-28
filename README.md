@@ -34,6 +34,107 @@ has stories or needs a dedicated story-driven workflow.
 > Next.js uses App mode. Snoop is React-focused and development-only. See
 > [current capabilities and limitations](#current-capabilities-and-limitations).
 
+**Contents:** [Screenshots](#screenshots) · [Install](#install) ·
+[Why Snoop?](#why-snoop) · [What Snoop provides](#what-snoop-provides) ·
+[How Snoop compares](#how-snoop-compares) ·
+[Current capabilities and limitations](#current-capabilities-and-limitations) ·
+[How it works](#how-it-works) · [Design principles](#design-principles) ·
+[Roadmap](#roadmap) · [Development](#development)
+
+---
+
+## Screenshots
+
+Captured from `examples/demo-vite` running at `/ui`.
+
+### Workbench
+
+Component catalog on the left, the selected component on the canvas with
+source-tagged overlays, and its properties and runtime values on the right.
+
+![Snoop workbench showing the component catalog, canvas and properties panel](docs/assets/screenshots/workbench.png)
+
+### One component, in detail
+
+The `Card` component selected in the catalog.
+
+**Props.** Declared props with their types, required/optional status and
+defaults, plus the measured runtime values of the rendered element.
+
+![Card props: declared props with types and defaults, and measured runtime values](docs/assets/screenshots/component-props.png)
+
+**Styles.** Box model and each winning declaration with its source file and
+line, whether it is a token or a hardcoded value, and how many places it
+affects.
+
+![Card styles: box model and style provenance with file and line](docs/assets/screenshots/component-styles.png)
+
+**Quality.** Diagnostics for this component, each with severity, source
+location and a suggested replacement.
+
+![Card quality: diagnostics with severity and suggested fixes](docs/assets/screenshots/component-quality.png)
+
+### Usage map
+
+Shared, single-use and not-rendered components, with dead components and unused
+exports.
+
+![Snoop usage map grouping components by how they are rendered](docs/assets/screenshots/usage.png)
+
+---
+
+## Install
+
+Requirements:
+
+- Node.js `>=22.18.0`
+- React `^18.3.0 || ^19.0.0`
+- Vite `^6.3.1 || ^7.0.0 || ^8.0.0` for the Vite integration
+- Next.js `^15.0.0 || ^16.0.0` for the Next.js adapter
+- Tailwind CSS `^3.4.0 || ^4.0.0` is optional
+
+Install the package:
+
+```bash
+npm install -D snoop-ui
+```
+
+### Vite
+
+Add the Snoop plugin to your Vite configuration:
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import snoop from 'snoop-ui/vite';
+
+export default defineConfig({
+  plugins: [snoop(), react()],
+});
+```
+
+Start your normal development server and open the Snoop dashboard at
+`http://localhost:5173/ui` (use your configured Vite port).
+
+### Next.js
+
+See the complete [Next.js adapter guide](docs/nextjs-adapter.md). The Next.js
+integration requires its development instrumentation setup; follow the guide
+rather than only wrapping `next.config.ts`.
+
+### Scan without opening the workspace
+
+```bash
+npx snoop init
+npx snoop scan
+```
+
+The scan manifest is written to `.snoop/manifest.json` by default.
+
+For detailed setup, configuration and troubleshooting, start with the
+[Quickstart](docs/quickstart.md).
+
 ---
 
 ## Why Snoop?
@@ -134,10 +235,12 @@ runner.
 
 ### Local development integration
 
-- TypeScript/JavaScript import-alias resolution using `paths` and `baseUrl`, including supported extended tsconfig files.
-- Next.js adapter loads the project's `snoop.config.ts` settings for scanning, rules, route sweeps and editor integration.
 - Dev-only Vite plugin.
-- Next.js adapter for supported development workflows.
+- Next.js adapter for supported development workflows. It loads the project's
+  `snoop.config.ts` settings for scanning, rules, route sweeps and editor
+  integration.
+- TypeScript/JavaScript import-alias resolution using `paths` and `baseUrl`,
+  including supported extended tsconfig files.
 - CLI commands for initialization and scanning.
 - Local manifest and runtime communication.
 - Source watching and refresh during development.
@@ -205,60 +308,6 @@ provider or hosted Snoop service.
 
 ---
 
-## Install
-
-Requirements:
-
-- Node.js `>=22.18.0`
-- React `^18.3.0 || ^19.0.0`
-- Vite `^6.3.1 || ^7.0.0 || ^8.0.0` for the Vite integration
-- Next.js `^15.0.0 || ^16.0.0` for the Next.js adapter
-- Tailwind CSS `^3.4.0 || ^4.0.0` is optional
-
-Install the package:
-
-```bash
-npm install -D snoop-ui
-```
-
-### Vite
-
-Add the Snoop plugin to your Vite configuration:
-
-```ts
-// vite.config.ts
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
-import snoop from 'snoop-ui/vite';
-
-export default defineConfig({
-  plugins: [snoop(), react()],
-});
-```
-
-Start your normal development server and open the Snoop dashboard at
-`http://localhost:5173/ui` (use your configured Vite port).
-
-### Next.js
-
-See the complete [Next.js adapter guide](docs/nextjs-adapter.md). The Next.js
-integration requires its development instrumentation setup; follow the guide
-rather than only wrapping `next.config.ts`.
-
-### Scan without opening the workspace
-
-```bash
-npx snoop init
-npx snoop scan
-```
-
-The scan manifest is written to `.snoop/manifest.json` by default.
-
-For detailed setup, configuration and troubleshooting, start with the
-[Quickstart](docs/quickstart.md).
-
----
-
 ## How it works
 
 At a high level:
@@ -301,6 +350,7 @@ differences rather than guessing.
 ## Roadmap
 
 The current workbench direction is tracked in:
+
 - [Product roadmap](docs/PRODUCT-ROADMAP.md)
 - [Product and strategy handbook](handbook.md)
 - [Engineering instructions](AGENTS.md)

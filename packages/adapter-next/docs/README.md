@@ -1,121 +1,99 @@
 # @snoopui/adapter-next
 
-## Package Documentation
+The Next.js adapter for Snoop. **Internal package.** It is a dependency of
+[`snoop-ui`](../../snoop-ui/docs/README.md) and its API may change without notice. Do not
+install it directly: install `snoop-ui` and import from `snoop-ui/next`.
 
-This package is part of the Snoop UI monorepo.
+Supports Next.js `^15.0.0 || ^16.0.0`, App Router, development only, with both
+Turbopack and webpack. The setup steps, architecture diagram and troubleshooting
+live in the [Next.js adapter guide](../../../docs/nextjs-adapter.md); this page
+describes the package itself.
 
-### Overview
-
-`@snoopui/adapter-next` provides the Next.js App Router adapter for Snoop. It supports Next.js `^15.0.0 || ^16.0.0` with App Router only (no webpack, no Turbopack in this package — those are handled by the core scanner). The adapter wires the `withSnoop()` function, registers a fixed-port server (`127.0.0.1:4123`), and integrates the tagging transform and runtime agent for Next.js projects.
-
-### Usage
-
-```ts
-// next.config.ts
-import { withSnoop } from 'snoop-ui/next';
-
-export default withSnoop({});
-```
-
-```ts
-// vite.config.ts (if also using Vite)
-import snoop from 'snoop-ui/vite';
-import next from '@vitejs/plugin-next';
-import react from '@vitejs/plugin-react';
-
-export default defineConfig({
-  plugins: [snoop(), react(), next()],
-});
-```
-
-### API
-
-**`withSnoop()` HOC:**
-
-```ts
-import { withSnoop } from 'snoop-ui/next';
-
-export default withSnoop({
-  // Options (all optional)
-  // port: 4123,     // Fixed port for Snoop server
-  // agentUrl: 'http://127.0.0.1:4123',  // Custom WebSocket URL
-});
-```
-
-**`withSnoop()` wires:**
-
-1. **Webpack pre-loader** and **Turbopack rules** — tags JSX with `data-snoop-src="file:line:col"`
-2. **Fixed-port server** — `127.0.0.1:4123` (Snoop dashboard + WebSocket bridge)
-3. **`register()`** — starts the Snoop server from `instrumentation.ts`
-4. **Dev-only agent script** — injected into `instrumentation.ts`, idempotent, skipped when layout cannot be parsed
-5. **Production leak check** — ensures no Snoop code/tags/agent URL in production output
-
-**`withSnoop()` is injected as a Next.js config modifier. It runs only in dev mode.**
-
-### Configuration
-
-The adapter integrates with `snoop.config.ts`:
+## Usage
 
 ```ts
 // next.config.ts
 import { withSnoop } from 'snoop-ui/next';
 
 export default withSnoop({
-  // Pass options to customize Snoop behavior
-  // config: { /* snoop config */ }
+  // your Next.js config
 });
 ```
 
-The fixed port `127.0.0.1:4123` is used so the agent can connect directly to the dashboard without port negotiation.
-
-### Development
-
-```bash
-# Install
-pnpm install
-
-# Build the adapter
-pnpm build:adapter-next  # or: pnpm --filter @snoopui/adapter-next run build
-
-# Development workflow
-# 1. Start Next.js dev server (usually `next dev`)
-# 2. Open http://127.0.0.1:4123/ui for the dashboard
-# 3. The agent connects automatically
-
-# Run tests
-pnpm test
-
-# Lint
-pnpm lint
-
-# Format
-pnpm format
+```ts
+// instrumentation.ts (or src/instrumentation.ts, next to the app directory)
+export async function register() {
+  if (process.env.NODE_ENV === 'production') return;
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { register: registerSnoop } = await import('snoop-ui/next');
+    registerSnoop();
+  }
+}
 ```
 
-### Build
+Run `npx snoop init` to create `snoop.config.ts` and add the dev-only agent
+`<script>` tag to the root layout. Then start `next dev` and open the dashboard
+at `http://127.0.0.1:4123/ui`.
+
+## API
+
+### `withSnoop(nextConfig, options?)`
+
+Returns the Next config with Snoop added. In production builds it returns the
+config unchanged. In development it:
+
+- adds a webpack `pre` loader and Turbopack rules for `*.tsx` and `*.jsx` that
+  tag intrinsic JSX elements with `data-snoop-src="file:line:col"` (the loader is
+  CommonJS, `dist/loader.cjs`; a file it cannot tag is returned unchanged);
+- resolves the Snoop port, the app URL and the allowed origins.
+
+Options (all optional):
+
+| Option           | Default                              | Meaning                                                                                              |
+| ---------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `basePath`       | `/ui`                                | Where the dashboard is served                                                                        |
+| `appUrl`         | `http://localhost:3000` (or `PORT`)  | App URL loaded in the dashboard preview                                                              |
+| `cache`          | `true`                               | Content-hash scan cache                                                                              |
+| `runtime`        | `true`                               | Serve the runtime agent                                                                              |
+| `port`           | `4123` (or `SNOOP_PORT`)             | Snoop server port on `127.0.0.1`. A taken port is an error; Snoop never falls back to another port    |
+| `allowedOrigins` | none                                 | Extra exact app origins allowed to reach the Snoop server. `localhost` and `127.0.0.1` on port 3000 (or `PORT`) are always allowed |
+
+### `register()`
+
+Starts the Snoop HTTP and WebSocket server from the instrumentation hook. It
+does nothing in production or on the Edge runtime, and is idempotent. It does
+not inject the agent; the layout tag from `snoop init` does that.
+
+### Other exports
+
+`startSnoopServer`, `stopSnoopServer`, `getSnoopOptions`, `resolveSnoopPort` and
+`createNextPlugin`, mainly for tests and tooling. The default export is
+`withSnoop`. The package also exposes `./register`.
+
+## Limits
+
+- No isolated component canvas yet. The workspace uses App mode.
+- The dashboard and agent connect over a fixed port, so the app origin differs
+  from the Snoop origin. The WebSocket and `/__snoop/session` accept only
+  allow-listed app origins and require the session token.
+- Next.js 14 and the Pages Router are not supported.
+
+## Production safety
+
+Snoop code, `data-snoop-src` tags and the agent URL must not appear in a
+production build. The adapter's tests include a leak check for this.
+
+## Development
 
 ```bash
-pnpm build:adapter-next
+pnpm --filter @snoopui/adapter-next build   # tsup, then the browser agent via Vite
+pnpm --filter @snoopui/adapter-next test
+pnpm --filter @snoopui/adapter-next typecheck
 ```
 
-Built with `tsup`:
+The dashboard files are not built here. The adapter reads them from the
+installed `@snoopui/adapter-vite` build (`dist/client`).
 
-- Configures Next.js with `withSnoop()`
-- Registers Webpack `pre` loader and Turbopack rules
-- Wires `register()` from `instrumentation.ts`
-- Fixed port: `127.0.0.1:4123`
-- Production leak check: checks that no Snoop code/tags/agent URL appears in production output
-- Fixed-port server started via `instrumentation.ts` via `register()`
+## License
 
-### Test
-
-```bash
-pnpm test     # Vitest tests for withSnoop(), loader, server lifecycle
-pnpm test:browser  # E2e: Webpack, Turbopack, and production leak check
-```
-
-Test coverage includes: `withSnoop()` idempotency, webpack pre-loader tagging, Turbopack rules, fixed-port server lifecycle, `snoop init` integration, and production build leak check (exit 0 when clean).
-
-### License
-
-INTERNAL. See `LICENSE` file for details. (Published as `@snoopui/adapter-next@0.1.2` on npm; `0.1.3` built locally but not published due to npm org permissions.)
+MIT. See the repository [LICENSE](../../../LICENSE).
