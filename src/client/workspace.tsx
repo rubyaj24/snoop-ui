@@ -140,7 +140,7 @@ export function Workspace({
                   : 'The runtime agent is not connected to the app yet'
               }
             >
-              <span class="chip-dot" aria-hidden="true" />
+              {Icons.isolate}
               Isolate
             </button>
           )}
@@ -158,7 +158,7 @@ export function Workspace({
                   : 'The runtime agent is not connected to the app yet'
             }
           >
-            <span class="chip-dot" aria-hidden="true" />
+            {Icons.inspect}
             {inspectEnabled && sweepProgress.phase === 'running' ? 'Inspect (paused)' : 'Inspect'}
           </button>
         </div>
