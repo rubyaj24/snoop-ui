@@ -44,6 +44,7 @@ function createAxeCorePlugin(): Plugin {
 
   return {
     name: 'snoop:axe-core',
+    apply: 'serve',
     enforce: 'pre',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {

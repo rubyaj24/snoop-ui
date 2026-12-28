@@ -66,6 +66,7 @@ import { Inspector } from './inspector.js';
 import { Drawer } from './drawer.js';
 import { selectDrawerTab, type DrawerTab } from './workspace-layout.js';
 import { canvasPropsNotice, canvasUrlFor, planCanvasProps } from './canvas-props.js';
+import { editorLink } from './editor-link.js';
 import {
   buildCapabilityReport,
   callSitesFor,
@@ -963,13 +964,7 @@ export function App() {
     },
     [instanceIndex, instances],
   );
-  const siteHref = (site: CallSite): string | null =>
-    session?.editor
-      ? session.editor
-          .replace('{file}', site.file)
-          .replace('{line}', String(site.line))
-          .replace('{col}', String(site.col))
-      : null;
+  const siteHref = (site: CallSite): string | null => editorLink(session?.editor, site);
   const capabilityReport = useMemo(
     () =>
       buildCapabilityReport({
@@ -1000,13 +995,13 @@ export function App() {
   };
   const selectedIssues = selectedDiagnostics.length;
   const selectedLine = selected?.loc?.start.line;
-  const editorHref =
-    selected && session?.editor
-      ? session.editor
-          .replace('{file}', selected.file)
-          .replace('{line}', String(selectedLine ?? 1))
-          .replace('{col}', String(selected.loc?.start.col ?? 1))
-      : null;
+  const editorHref = selected
+    ? editorLink(session?.editor, {
+        file: selected.file,
+        line: selectedLine,
+        col: selected.loc?.start.col,
+      })
+    : null;
   const sourceKinds = [...new Set(styleCards.map((card) => sourceLabel(card.source)))];
   const host = window.location.host;
   const basePath = session?.basePath ?? '/ui';

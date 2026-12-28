@@ -377,10 +377,10 @@ export async function runComponentTests(
     return emptyResult(detected.runner, `Component file "${componentFile}" is not available.`);
   }
 
-  const files = (await findComponentTestFiles(root, componentFile, options.componentName)).slice(
-    0,
-    MAX_TEST_FILES,
-  );
+  // A file name that starts with '-' would be read as a runner option, so it is skipped.
+  const files = (await findComponentTestFiles(root, componentFile, options.componentName))
+    .filter((file) => !file.startsWith('-'))
+    .slice(0, MAX_TEST_FILES);
   if (files.length === 0) {
     return { ...emptyResult(detected.runner), files: [] };
   }

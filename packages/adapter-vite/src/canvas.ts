@@ -244,6 +244,7 @@ void mount();
 export function createCanvasPlugin(getState: () => CanvasState): Plugin {
   return {
     name: 'snoop:canvas',
+    apply: 'serve',
     enforce: 'pre',
     resolveId(id) {
       if (id === VIRTUAL_CANVAS_ID || id === RESOLVED_CANVAS_ID) {

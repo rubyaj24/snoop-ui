@@ -5,6 +5,8 @@ import { parseRole, type BridgeRole } from '../runtime/protocol.js';
 import { createOriginSet, normalizeOrigin } from './origins.js';
 import type { ScanService, ScanSnapshot } from './service.js';
 
+const MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
+
 export interface SnoopWebSocketOptions {
   service: ScanService;
   path?: string;
@@ -46,7 +48,9 @@ export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSo
   const path = options.path ?? DEFAULT_PATH;
   const { service } = options;
   const allowedOrigins = createOriginSet(options.allowedOrigins);
-  const wss = new WebSocketServer({ noServer: true });
+  // The largest legitimate message is an elements frame (the HTTP route caps a
+  // sweep at 5000 elements in 2 MB); a larger frame is refused, not buffered.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   const clients = new Map<WebSocket, ClientState>();
   const unsubscribe = service.subscribe((snapshot) => broadcast(snapshot));
 

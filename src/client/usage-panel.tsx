@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import { callSitesFor, type CallSite } from './component-usages.js';
+import { editorLink } from './editor-link.js';
 import {
   buildClusters,
   buildUnusedExportRows,
@@ -27,12 +28,7 @@ interface UsagePanelProps {
 }
 
 function editorHref(template: string | undefined, site: CallSite): string | null {
-  return template
-    ? template
-        .replace('{file}', () => site.file.split('/').map(encodeURIComponent).join('/'))
-        .replace('{line}', () => String(site.line))
-        .replace('{col}', () => String(site.col))
-    : null;
+  return editorLink(template, site);
 }
 
 interface RowProps {
