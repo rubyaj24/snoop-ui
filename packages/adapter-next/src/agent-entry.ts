@@ -14,7 +14,9 @@ import {
 } from '@snoopui/core/runtime/measure.js';
 import { createOverlay, type Overlay, type OverlayItem } from '@snoopui/core/runtime/overlay.js';
 import {
+  agentAcceptsCommand,
   isDashboardMessage,
+  previewFrameFromName,
   type AgentMessage,
   type DashboardMessage,
   type MeasuredElement,
@@ -54,6 +56,9 @@ async function run(_options: Record<string, unknown>): Promise<void> {
   const endpoints = resolveAgentEndpoints(
     (document.currentScript as HTMLScriptElement | null)?.src,
   );
+  // Inside the dashboard preview the iframe's name carries its frame id; the
+  // same app open in another tab has no id and ignores the dashboard's commands.
+  const ownFrame = previewFrameFromName(window.name);
   const state: State = {
     socket: null,
     overlay: null,
@@ -74,7 +79,7 @@ async function run(_options: Record<string, unknown>): Promise<void> {
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       return;
     }
-    socket.send(JSON.stringify({ type: 'relay', payload: message }));
+    socket.send(JSON.stringify({ type: 'relay', payload: { ...message, frame: ownFrame } }));
   }
 
   function sendElements(): void {
@@ -311,7 +316,10 @@ async function run(_options: Record<string, unknown>): Promise<void> {
         (payload as { type?: unknown }).type === 'relay' &&
         isDashboardMessage((payload as { payload?: unknown }).payload)
       ) {
-        handleDashboardMessage((payload as { payload: DashboardMessage }).payload);
+        const message = (payload as { payload: DashboardMessage }).payload;
+        if (agentAcceptsCommand(ownFrame, message.frame)) {
+          handleDashboardMessage(message);
+        }
       }
     });
 

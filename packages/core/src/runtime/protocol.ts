@@ -73,42 +73,86 @@ export interface ElementDetail {
   axeViolations?: Array<{ id: string; message: string; impact: string }>;
 }
 
+/**
+ * The dashboard names its preview iframe `snoop-preview:<id>`. A browsing
+ * context keeps its name across navigations, so an agent inside the preview
+ * can tell it apart from the same app open in another tab.
+ */
+export const PREVIEW_FRAME_PREFIX = 'snoop-preview:';
+
+/** The preview frame id encoded in a window name, or null outside the preview. */
+export function previewFrameFromName(name: string | null | undefined): string | null {
+  if (!name || !name.startsWith(PREVIEW_FRAME_PREFIX)) return null;
+  const id = name.slice(PREVIEW_FRAME_PREFIX.length);
+  return id.length > 0 ? id : null;
+}
+
+/**
+ * Relay messages carry the preview frame they belong to. Agents send their own
+ * frame id, or null when they are not inside a dashboard preview. Dashboards
+ * address commands to their preview's frame id. `undefined` means a sender
+ * from before frames existed, and is accepted by both sides.
+ */
+export interface Framed {
+  frame?: string | null;
+}
+
+/** An agent applies a dashboard command only if it is addressed to its frame. */
+export function agentAcceptsCommand(
+  ownFrame: string | null,
+  target: string | null | undefined,
+): boolean {
+  return target === undefined || (ownFrame !== null && target === ownFrame);
+}
+
+/** A dashboard accepts agent messages only from its own preview frame. */
+export function dashboardAcceptsAgent(
+  previewFrame: string,
+  sender: string | null | undefined,
+): boolean {
+  return sender === undefined || sender === previewFrame;
+}
+
 /** Messages sent by the runtime agent to the dashboard. */
-export type AgentMessage =
-  | { kind: 'ready' }
-  | { kind: 'presence'; connected: boolean }
-  | { kind: 'elements'; elements: MeasuredElement[] }
-  | { kind: 'detail'; detail: ElementDetail }
-  /**
-   * The agent could not find a rendered element for a selection, so no
-   * `detail` will follow. Older dashboards ignore this message.
-   */
-  | { kind: 'detail-missing'; src: string; nth?: number }
-  | { kind: 'click'; src: string }
-  | { kind: 'hover'; src: string | null };
+export type AgentMessage = Framed &
+  (
+    | { kind: 'ready' }
+    | { kind: 'presence'; connected: boolean }
+    | { kind: 'elements'; elements: MeasuredElement[] }
+    | { kind: 'detail'; detail: ElementDetail }
+    /**
+     * The agent could not find a rendered element for a selection, so no
+     * `detail` will follow. Older dashboards ignore this message.
+     */
+    | { kind: 'detail-missing'; src: string; nth?: number }
+    | { kind: 'click'; src: string }
+    | { kind: 'hover'; src: string | null }
+  );
 
 /** Pseudo-states that can be forced on an element. */
 export type PseudoState = 'hover' | 'focus' | 'active' | 'focus-visible' | 'focus-within';
 
 /** Messages sent by the dashboard to the runtime agent. */
-export type DashboardMessage =
-  | { kind: 'measure'; enabled: boolean }
-  | { kind: 'inspect'; enabled: boolean }
-  | { kind: 'isolate'; enabled: boolean }
-  | {
-      kind: 'select';
-      srcs: string[];
-      /** Scroll the first source to the centre of the viewport. */
-      reveal?: boolean;
-      /**
-       * Pick one rendered instance of the first source: an index into its
-       * visible elements ordered top to bottom, then left to right.
-       */
-      nth?: number;
-    }
-  | { kind: 'sync' }
-  | { kind: 'pseudo'; src: string; pseudo: PseudoState; enabled: boolean }
-  | { kind: 'viewport'; width: number };
+export type DashboardMessage = Framed &
+  (
+    | { kind: 'measure'; enabled: boolean }
+    | { kind: 'inspect'; enabled: boolean }
+    | { kind: 'isolate'; enabled: boolean }
+    | {
+        kind: 'select';
+        srcs: string[];
+        /** Scroll the first source to the centre of the viewport. */
+        reveal?: boolean;
+        /**
+         * Pick one rendered instance of the first source: an index into its
+         * visible elements ordered top to bottom, then left to right.
+         */
+        nth?: number;
+      }
+    | { kind: 'sync' }
+    | { kind: 'pseudo'; src: string; pseudo: PseudoState; enabled: boolean }
+    | { kind: 'viewport'; width: number }
+  );
 
 export type RelayPayload = AgentMessage | DashboardMessage;
 
@@ -120,6 +164,9 @@ export interface RelayEnvelope {
 /** Reject malformed messages at the bridge instead of crashing either side. */
 export function isAgentMessage(value: unknown): value is AgentMessage {
   if (!isRecord(value) || typeof value.kind !== 'string') {
+    return false;
+  }
+  if (value.frame !== undefined && value.frame !== null && !isNonEmptyString(value.frame)) {
     return false;
   }
 
@@ -148,6 +195,9 @@ export function isAgentMessage(value: unknown): value is AgentMessage {
 
 export function isDashboardMessage(value: unknown): value is DashboardMessage {
   if (!isRecord(value) || typeof value.kind !== 'string') {
+    return false;
+  }
+  if (value.frame !== undefined && value.frame !== null && !isNonEmptyString(value.frame)) {
     return false;
   }
 

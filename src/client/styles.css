@@ -2929,7 +2929,9 @@ button.chip:disabled {
   background: var(--action-tint);
 }
 
-/* Quality: copy findings as a brief for a coding agent */
+/* Optional blocks inside Inspector sections (Box model, Skeleton) and the
+   Quality copy action share one right-aligned row style. */
+.panel-toggles,
 .agent-handoff {
   display: flex;
   justify-content: flex-end;

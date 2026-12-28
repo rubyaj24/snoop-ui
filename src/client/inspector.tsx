@@ -37,6 +37,7 @@ export interface InspectorProps {
   stepInstance(direction: 1 | -1): void;
   skeleton: SkeletonRow[];
   showSkeleton: boolean;
+  setShowSkeleton: Dispatch<StateUpdater<boolean>>;
   inspectorTab: InspectorTab;
   setInspectorTab(tab: InspectorTab): void;
   openDrawer(tab: DrawerTab): void;
@@ -51,6 +52,7 @@ export interface InspectorProps {
   onRetry(): void;
   viewMode: ViewMode;
   showBoxModel: boolean;
+  setShowBoxModel: Dispatch<StateUpdater<boolean>>;
   selectedSources: string[];
   styleCards: StyleCard[];
   sweptRoutes: ReadonlyMap<string, string[]>;
@@ -81,6 +83,7 @@ export function Inspector({
   stepInstance,
   skeleton,
   showSkeleton,
+  setShowSkeleton,
   inspectorTab,
   setInspectorTab,
   openDrawer,
@@ -94,6 +97,7 @@ export function Inspector({
   onRetry,
   viewMode,
   showBoxModel,
+  setShowBoxModel,
   selectedSources,
   styleCards,
   sweptRoutes,
@@ -278,6 +282,14 @@ export function Inspector({
                   </button>
                 )}
               </div>
+              <div class="panel-toggles">
+                <PanelToggle
+                  label="Skeleton"
+                  title="Show the selected component's tagged elements and their lines"
+                  on={showSkeleton}
+                  onToggle={() => setShowSkeleton((value) => !value)}
+                />
+              </div>
               {showSkeleton && (
                 <div class="skeleton-panel">
                   <span class="section-title">Skeleton</span>
@@ -409,6 +421,14 @@ export function Inspector({
 
       {inspectorTab === 'styles' && (
         <div class="style-declarations">
+          <div class="panel-toggles">
+            <PanelToggle
+              label="Box model"
+              title="Show margin, border and padding for the selected element"
+              on={showBoxModel}
+              onToggle={() => setShowBoxModel((value) => !value)}
+            />
+          </div>
           {showBoxModel && activeDetail && <BoxModel detail={activeDetail} />}
           {!activeDetail ? (
             <div class="muted-note">
@@ -631,5 +651,31 @@ function CopyForAgent({ text }: { text: () => string }) {
             : ''}
       </span>
     </div>
+  );
+}
+
+/** A chip that shows or hides an optional block inside an Inspector section. */
+function PanelToggle({
+  label,
+  title,
+  on,
+  onToggle,
+}: {
+  label: string;
+  title: string;
+  on: boolean;
+  onToggle(): void;
+}) {
+  return (
+    <button
+      type="button"
+      class={on ? 'chip' : 'chip is-off'}
+      aria-pressed={on}
+      title={title}
+      onClick={onToggle}
+    >
+      <span class="chip-dot" aria-hidden="true" />
+      {label}
+    </button>
   );
 }
