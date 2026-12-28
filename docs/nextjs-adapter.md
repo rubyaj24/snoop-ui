@@ -32,9 +32,12 @@ pnpm exec snoop init
 pnpm exec snoop init --port 4200
 ```
 
-This creates `snoop.config.ts` (only if one does not exist) and adds a
-development-only agent `<script>` tag to the root layout. It is idempotent: a
-second run reports that the tag is already present.
+`init` detects the App Router and prints a plan before changing anything.
+After you confirm (or with `--yes`), it creates `snoop.config.ts` (only if one
+does not exist) and adds a development-only agent `<script>` tag to the root
+layout. Steps 2 and 3 below are printed in the plan as code for you to add;
+`init` does not edit `instrumentation.ts` or `next.config`. It is idempotent: a
+second run reports these steps as done.
 
 The tag looks like this (port matches your config):
 

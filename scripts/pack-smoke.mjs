@@ -73,7 +73,7 @@ try {
   }
   // `snoop init` writes a config that imports `defineConfig` from 'snoop-ui';
   // the scan then has to load it.
-  execFileSync(snoopBin, ['init'], { cwd: consumer, stdio: 'pipe' });
+  execFileSync(snoopBin, ['init', '--yes'], { cwd: consumer, stdio: 'pipe' });
   if (!existsSync(join(consumer, 'snoop.config.ts'))) {
     fail('snoop init did not write snoop.config.ts.');
   }

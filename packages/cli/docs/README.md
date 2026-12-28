@@ -11,29 +11,34 @@ The CLI has two commands: `init` and `scan`. There is no `check` or `diff`
 command; snapshot diffing is available in the dashboard and as
 `diffManifests` in `@snoopui/core`.
 
-| Command      | What it does                                                                                                                                 |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `snoop init` | Creates `snoop.config.ts` if none exists. In a Next.js App Router project it also adds the dev-only agent `<script>` tag to the root layout. |
-| `snoop scan` | Scans the project and writes the manifest to `.snoop/manifest.json`.                                                                         |
+| Command      | What it does                                                                                                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `snoop init` | Detects the framework, prints a setup plan, and after you confirm creates `snoop.config.ts` and (Next.js App Router) adds the dev-only agent `<script>` to the root layout. |
+| `snoop scan` | Scans the project and writes the manifest to `.snoop/manifest.json`.                                                                                                        |
 
 Run `snoop --help` or `snoop <command> --help` for the option list.
 
 ### `snoop init`
 
 ```bash
-npx snoop init
-npx snoop init --cwd ./packages/app
-npx snoop init --force          # overwrite an existing snoop.config.ts
-npx snoop init --port 4200      # Snoop server port written into the agent script
+npx snoop init               # detect, print the plan, ask before writing
+npx snoop init --dry-run     # print the plan only
+npx snoop init --yes         # apply without asking (also needed outside a terminal)
+npx snoop init --cwd ./apps/web
+npx snoop init --force       # overwrite an existing snoop.config.ts
+npx snoop init --port 4200   # Snoop server port written into the Next.js agent script
 ```
 
-- Without `--force`, an existing `snoop.config.ts` is left alone and the command
-  exits with an error.
-- The Next.js layout edit is idempotent. If the layout cannot be parsed safely,
-  `init` prints the line to add by hand instead of editing the file.
-- Projects that are not Next.js App Router are not otherwise modified. The Vite
-  config is never touched; add the plugin yourself (see the
-  [quickstart](../../../docs/quickstart.md)).
+- `init` only writes `snoop.config.ts` and, in a Next.js App Router project, the
+  dev-only agent tag in the root layout. Changes to `vite.config`,
+  `next.config` or `instrumentation.ts` are printed as code for you to add.
+- Without a terminal and without `--yes`, it prints the plan and changes
+  nothing.
+- For frameworks Snoop does not support yet (Next.js Pages Router, TanStack
+  Start, React Router framework mode, Remix, Create React App) it explains why
+  and makes no changes.
+- See the [CLI reference](../../../docs/cli.md#snoop-init) for the full
+  behaviour.
 
 ### `snoop scan`
 

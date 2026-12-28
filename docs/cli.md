@@ -1,43 +1,56 @@
 # CLI reference
 
-The MVP CLI exposes `init` and `scan`. `check` is v1 work.
+The CLI has two commands: `init` and `scan`.
 
 ## `snoop init`
 
-Creates a `snoop.config.ts` file when one does not already exist. It does not
-modify the Vite config; the quickstart shows the manual plugin step.
+`init` looks at the project first and prints a setup plan. It writes nothing
+until you confirm.
 
-In a Next.js App Router project (a `next` dependency and `app/layout.tsx|jsx` or
-`src/app/layout.tsx|jsx`), `init` also adds this line as the first child of
-`<body>`:
+1. **Detect.** It reads `package.json`, the lockfile and the config files in
+   the project directory and reports the framework, package manager, React,
+   TypeScript, Tailwind and test runner, plus which Snoop pieces are already in
+   place. Detected frameworks: Vite + React, Next.js App Router, Next.js Pages
+   Router, TanStack Start, React Router framework mode, Remix, Create React App,
+   and a monorepo root.
+2. **Plan.** Each step is marked:
+   - `[snoop]` – `init` does it: create `snoop.config.ts`, and in a Next.js App
+     Router project add the dev-only agent `<script>` to `<body>` of the root
+     layout.
+   - `[you]` – a change to your own build config (`vite.config`,
+     `next.config`, `instrumentation.ts`). Snoop never edits these; the plan
+     shows the exact code to add.
+   - `[done]` – already set up.
+3. **Confirm.** In a terminal it asks `Apply N [snoop] steps? [y/N]`. With
+   `--yes` it applies without asking. Without a terminal (CI, scripts) and
+   without `--yes`, it prints the plan and changes nothing.
 
-```tsx
-{
-  process.env.NODE_ENV === 'development' && (
-    <script type="module" src="http://127.0.0.1:4123/__snoop/agent.js" />
-  );
-}
-```
+Supported today: Vite + React and the Next.js App Router. For the Pages Router,
+TanStack Start, React Router framework mode, Remix and Create React App, `init`
+explains why and makes no changes. At a monorepo root it asks you to run it in
+the app package with `--cwd`.
 
-The edit is idempotent: a layout that already references `/__snoop/agent.js` is
-left alone. If the layout has no single `<body>` element, `init` prints the line
-for you to add by hand. Non-Next projects are not touched.
+The layout edit is idempotent: a layout that already references
+`/__snoop/agent.js` is left alone. If the layout has no single `<body>`
+element, `init` prints the line for you to add by hand.
 
 ```bash
-pnpm snoop init
-pnpm snoop init --cwd ./packages/app
-pnpm snoop init --force
-pnpm snoop init --port 4200   # custom Snoop server port
+pnpm snoop init               # show the plan, then ask
+pnpm snoop init --dry-run     # show the plan only
+pnpm snoop init --yes         # apply the [snoop] steps without asking
+pnpm snoop init --cwd ./apps/web
+pnpm snoop init --port 4200   # custom Snoop server port for Next.js
 ```
 
 Options:
 
-- `--force` — overwrite an existing `snoop.config.ts`.
+- `--yes` — apply the `[snoop]` steps without asking.
+- `--dry-run` — print the plan and change nothing.
+- `--force` — overwrite an existing `snoop.config.ts` (otherwise it is reported
+  as done and left alone).
 - `--cwd <path>` — project directory, default the current directory.
-- `--port <number>` — Snoop server port for the agent script (default: 4123, or from `snoop.config.ts`).
-
-Without `--force`, an existing config is left untouched and the command exits
-with an error.
+- `--port <number>` — Snoop server port for the Next.js agent script (default:
+  4123, or from `snoop.config.ts`).
 
 ## `snoop scan`
 
