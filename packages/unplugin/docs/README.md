@@ -1,128 +1,52 @@
 # @snoopui/unplugin
 
-## Package Documentation
+A placeholder for a future bundler-agnostic Snoop plugin. **It does not contain
+the tagging transform or any shared logic today, and no other Snoop package
+imports it.** Do not install it directly.
 
-This package is part of the Snoop UI monorepo.
+## Current state
 
-### Overview
+`src/index.ts` exports two small factories, `createVitePlugin` and
+`createSnoopPlugin`, plus the option types `SnoopPluginOptions` and
+`SnoopUnpluginOptions`. Both factories forward to `snoop()` from
+[`@snoopui/adapter-vite`](../../adapter-vite/docs/README.md) through a CommonJS `require`.
 
-`@snoopui/unplugin` provides the bundler-agnostic core for Snoop. It contains the shared transform, hooks, and plugin logic that can be used by Vite, webpack, Rspack, and esbuild integrations. The Vite adapter (`@snoopui/adapter-vite`) and Next.js adapter (`@snoopui/adapter-next`) both depend on this package's core functionality.
+Known problems with the current code:
 
-### Overview
+- The package is ESM-only (`"type": "module"`), where `require` is not defined.
+  The forwarding calls are therefore not expected to work in a built ESM
+  consumer.
+- It does not declare `@snoopui/adapter-vite` as a dependency, while
+  `@snoopui/adapter-vite` declares this package as one. Making the forwarding
+  work would create a dependency cycle.
+- `unplugin` and the Babel packages are listed as dependencies but not used.
 
-The unplugin package is the foundation that all other Snoop adapters build upon. It contains:
+The real implementations live elsewhere:
 
-- **`transform`** - The JSX tagging transform that adds `data-snoop-src` attributes
-- **`hooks`** - Common hooks for component detection and style tracking
-- **`plugin`** - Plugin factory for different bundlers
-- **`runtime`** - Shared runtime agent configuration
-- **`styles`** - Style resolution utilities (Tailwind v3/v4, CSS Modules, global CSS)
+| Concern                                | Where it lives                                                         |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| JSX source tagging (`data-snoop-src`)  | `@snoopui/core`, `src/runtime/tagging.ts`                              |
+| Vite plugin                            | [`@snoopui/adapter-vite`](../../adapter-vite/docs/README.md)                           |
+| Next.js integration                    | [`@snoopui/adapter-next`](../../adapter-next/docs/README.md)                           |
 
-### Usage
+## Direction
 
-```ts
-// Core usage (low-level, for custom bundler integrations):
-import { createTransform } from '@snoopui/unplugin';
+The project decision (see `AGENTS.md`) is that the server core stays
+bundler-agnostic so an `unplugin` can be added later without a rewrite. The
+tagging code in core is the part that would move or be wrapped here. Support for
+webpack, Rspack or esbuild is explicitly out of scope until the workbench is
+stable, and Next.js ships only as `snoop-ui/next`.
 
-const transform = createTransform({
-  // Transform options
-});
+Until that work is scheduled, either keep this package as an empty placeholder
+or remove it. That decision is open.
 
-// For Vite, use the adapter instead:
-// import snoop from 'snoop-ui/vite';
-
-// For Next.js, use the Next adapter:
-// import { withSnoop } from 'snoop-ui/next';
-```
-
-### API
-
-**Main Exports:**
-
-| Export                      | Description                                                   |
-| --------------------------- | ------------------------------------------------------------- |
-| `createTransform(options)`  | Creates a JSX transform that adds `data-snoop-src` attributes |
-| `createPlugin(bundler)`     | Creates a bundler-specific plugin (Vite, webpack, etc.)       |
-| `createRuntimeConfig()`     | Creates the runtime agent configuration                       |
-| `resolveTailwindV3(config)` | Resolves Tailwind v3 theme values                             |
-| `resolveTailwindV4(css)`    | Resolves Tailwind v4 `@theme` values                          |
-| `RULE_NAMES`                | All available rule names                                      |
-
-**Transform Options:**
-
-```ts
-import { createTransform } from '@snoopui/unplugin';
-
-const transform = createTransform({
-  debug: false, // Enable debug logging
-  tagAttribute: 'data-snoop-src', // Custom data attribute name
-});
-```
-
-**Plugin Factory:**
-
-```ts
-import { createPlugin } from '@snoopui/unplugin';
-
-const vitePlugin = createPlugin('vite');
-// Returns a Vite plugin compatible with `import snoop from 'snoop-ui/vite'`
-```
-
-**Rule Names:**
-
-```ts
-[
-  'token/hardcoded-match',
-  'token/near-match',
-  'token/undefined-var',
-  'layout/proximity',
-  'style/redundant-rules',
-];
-```
-
-### Development
+## Development
 
 ```bash
-# Install
-pnpm install
-
-# Build
-pnpm build   # tsup, outputs to dist/
-
-# Tests
-pnpm test     # Vitest test suite for transform and hooks
-
-# Lint
-pnpm lint
-
-# Format
-pnpm format
+pnpm --filter @snoopui/unplugin build
+pnpm --filter @snoopui/unplugin typecheck
 ```
 
-### Build
+## License
 
-```bash
-pnpm build
-```
-
-Built with `tsup`:
-
-- Entry: `src/index.ts`
-- Outputs to `dist/`
-- ESM format
-- Declarations included
-
-The package is **bundler-agnostic**: the same core logic powers `@snoopui/adapter-vite` and `@snoopui/adapter-next` (and would power webpack/Rspack/esbuild adapters in the future).
-
-### Test
-
-```bash
-pnpm test     # Vitest tests for transform, hooks, plugin factory
-pnpm typecheck  # TypeScript checking
-```
-
-Test coverage includes: JSX element tagging, intrinsic component handling, `data-snoop-src` attribute format, transform round-trip, and hook correctness.
-
-### License
-
-MIT. See `LICENSE` file for details.
+MIT. See [LICENSE](../LICENSE).

@@ -1,5 +1,20 @@
 # snoop-ui
 
+## 0.6.2
+
+### Patch Changes
+
+- Updated dependencies [386a782]
+- Updated dependencies [fafa03a]
+- Updated dependencies [84b666d]
+- Updated dependencies [cd4e6ad]
+- Updated dependencies [2eff147]
+- Updated dependencies [08ef297]
+  - @snoopui/adapter-vite@0.6.2
+  - @snoopui/core@0.6.2
+  - @snoopui/adapter-next@0.6.2
+  - @snoopui/cli@0.6.2
+
 ## 0.6.1
 
 ### Patch Changes

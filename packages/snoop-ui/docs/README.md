@@ -1,128 +1,94 @@
-# @snoopui/snoop-ui
+# snoop-ui
 
-## Package Documentation
-
-This package is part of the Snoop UI monorepo.
-
-### Overview
-
-`snoop-ui` is the unscoped wrapper package that users install to get started with Snoop. It re-exports `@snoopui/core`, exposes `snoop-ui/vite` for Vite integration, provides the `snoop` bin CLI (`scan`, `check`, `init`), and serves as the main entry point for the Snoop ecosystem. Users install `snoop-ui` as a dependency and add the Vite plugin to their `vite.config.ts`.
-
-### Usage
+The package users install. It is a thin wrapper that exposes the Snoop
+workbench through one short name. It contains no logic of its own; each entry
+point re-exports one of the scoped `@snoopui/*` packages.
 
 ```bash
-# Install
-npm i -D snoop-ui
+npm install -D snoop-ui
+```
 
-# Add plugin to Vite config
-import snoop from 'snoop-ui/vite';
+## Entry points
+
+| Import                         | Provides                                                                                     | Backed by                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `snoop-ui`                     | `defineConfig`, `scanProject`, schemas, rules and the rest of core's public API; also `withSnoop` and `register` from the Next adapter | [`@snoopui/core`](../../core/docs/README.md), [`@snoopui/adapter-next`](../../adapter-next/docs/README.md) |
+| `snoop-ui/vite`                | The Vite plugin (default export, also `snoop`)                                                | [`@snoopui/adapter-vite`](../../adapter-vite/docs/README.md)                |
+| `snoop-ui/next`                | `withSnoop` and `register` for Next.js App Router                                             | [`@snoopui/adapter-next`](../../adapter-next/docs/README.md)                |
+| `snoop` (bin)                  | `snoop init` and `snoop scan`                                                                 | [`@snoopui/cli`](../../cli/docs/README.md)                                  |
+
+The browser agent ([`@snoopui/runtime`](../../runtime/docs/README.md)) is
+bundled by the adapters and is not a direct entry point.
+
+## Vite
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import snoop from 'snoop-ui/vite';
 
 export default defineConfig({
   plugins: [snoop(), react()],
 });
 ```
 
-Then start the dev server and open `/ui`:
+Start the dev server and open `/ui` on its origin, for example
+`http://localhost:5173/ui`.
 
-```bash
-pnpm dev
-# Open: http://127.0.0.1:4123/ui
-```
-
-### API
-
-- `snoop-ui/vite` - Vite dev plugin (default export)
-- `snoop-ui/next` - Next.js App Router adapter (`withSnoop()` HOC)
-- `snoop` - CLI command: `scan`, `check`, `init`
-- `@snoopui/core` - Core scanner, styles, rules, schemas
-- `@snoopui/runtime` - Browser runtime agent
-- `@snoopui/scanner` - Component discovery and manifest generation
-- `@snoopui/styles` - Style resolver (inline, Tailwind, CSS Modules, global CSS)
-- `@snoopui/rules` - Issues engine with rule execution
-- `@snoopui/writer` - Write-back: AST edits, diff, undo stack (v1)
-- `@snoopui/vite-plugin` / `@snoop-ui/unplugin` - Bundler-agnostic plugin core
-
-### Configuration
-
-Snoop is configured via `snoop.config.ts` at the project root:
+## Next.js
 
 ```ts
+// next.config.ts
+import { withSnoop } from 'snoop-ui/next';
+
+export default withSnoop({});
+```
+
+Next.js also needs the instrumentation hook and a layout script tag. Follow the
+[Next.js adapter guide](../../../docs/nextjs-adapter.md). The dashboard runs at
+`http://127.0.0.1:4123/ui`.
+
+## Configuration
+
+```ts
+// snoop.config.ts
 import { defineConfig } from 'snoop-ui';
 
 export default defineConfig({
-  include: ['src/**/*.{tsx,jsx}'],
-  tokens: ['src/styles/tokens.css'],
-  providers: './snoop.providers.tsx',
-  tolerance: { px: 1 },
-  baseline: '.snoop/baseline.json',
-  rules: {
-    'token/hardcoded-match': 'warning',
-    'token/near-match': 'info',
-    'token/undefined-var': 'error',
-    'layout/proximity': 'info',
-    'style/redundant-rules': 'info',
-  },
-  layoutProximity: {
-    px: 10,
-  },
+  include: ['src/**/*.{tsx,ts,jsx,js}'],
+  rules: { 'token/near-match': 'info', 'a11y/axe': 'off' },
 });
 ```
 
-Available configuration options:
+`npx snoop init` creates this file if it does not exist. The full option list is
+in the [configuration reference](../../../docs/config.md).
 
-| Option            | Type                                                      | Default                  | Description                         |
-| ----------------- | --------------------------------------------------------- | ------------------------ | ----------------------------------- |
-| `include`         | `string[]`                                                | `['src/**/*.{tsx,jsx}']` | Globs to scan for components        |
-| `tokens`          | `string[]`                                                | `[]`                     | Paths to token CSS files            |
-| `providers`       | `string`                                                  | `undefined`              | Custom component providers          |
-| `tolerance`       | `{ px: number }`                                          | `{ px: 0 }`              | Measurement tolerance               |
-| `layoutProximity` | `{ px: number }`                                          | `{ px: 10 }`             | Proximity tolerance for layout rule |
-| `baseline`        | `string`                                                  | `'.snoop/baseline.json'` | Path to baseline JSON               |
-| `rules`           | `Record<string, 'off' \| 'info' \| 'warning' \| 'error'>` | `{}`                     | Rule severity configuration         |
+## Requirements
 
-### Development
+| Dependency   | Range                                 |
+| ------------ | ------------------------------------- |
+| Node         | `>=22.18.0`                           |
+| React        | `^18.3.0 \|\| ^19.0.0`                |
+| Vite         | `^6.3.1 \|\| ^7.0.0 \|\| ^8.0.0`      |
+| Next.js      | `^15.0.0 \|\| ^16.0.0`                |
+| Tailwind CSS | `^3.4.0 \|\| ^4.0.0` (optional)       |
+
+Vite and Next.js are peers for their own integration only. The package is ESM
+only, development-only, local-first, and makes no outbound network calls.
+
+## Development
+
+The wrapper has no build step; its published files are `index.js`, `vite.js`,
+`next.js`, `bin.js` and their `.d.ts` files. Develop against the workspace from
+the repository root:
 
 ```bash
-# Install
 pnpm install
-
-# Run typecheck
-pnpm typecheck
-
-# Run all checks
-pnpm check
-
-# Run tests
-pnpm test
-
-# Build
-pnpm build
-
-# Lint
-pnpm lint
-
-# Format
-pnpm format
+pnpm check        # the single local gate; matches CI
+pnpm pack:smoke   # packs the wrapper and opens /ui in a fresh fixture
 ```
 
-### Build
+## License
 
-```bash
-pnpm build
-```
-
-The package is built with `tsup` and outputs to `dist/`. ESM only, `"type": "module"`.
-
-### Test
-
-```bash
-pnpm test     # Run Vitest test suite
-pnpm test:watch  # Run tests in watch mode
-```
-
-163+ tests pass across the workspace. Tests cover scanner, rules, styles, CLI, and runtime parity.
-
-### License
-
-MIT. See `LICENSE` file for details.
+MIT. See [LICENSE](../LICENSE).
