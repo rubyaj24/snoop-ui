@@ -13,3 +13,5 @@ coverage/
 .vscode/
 *.swp
 *.swo
+# Generated from docs/README.md at pack time
+README.md

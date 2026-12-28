@@ -41,7 +41,8 @@
   },
   "files": [
     "dist",
-    "!dist/**/*.map"
+    "!dist/**/*.map",
+    "README.md"
   ],
   "scripts": {
     "build": "tsup && vite build --config vite.client.config.ts",
@@ -51,7 +52,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "prepack": "node ../../scripts/package-readme.mjs"
   },
   "dependencies": {
     "@snoopui/core": "workspace:*",

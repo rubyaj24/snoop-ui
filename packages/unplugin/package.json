@@ -21,7 +21,8 @@
   },
   "files": [
     "dist",
-    "!dist/**/*.map"
+    "!dist/**/*.map",
+    "README.md"
   ],
   "scripts": {
     "build": "tsup",
@@ -31,7 +32,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "prepack": "node ../../scripts/package-readme.mjs"
   },
   "dependencies": {
     "unplugin": "^1.0.0",

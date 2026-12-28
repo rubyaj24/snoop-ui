@@ -23,11 +23,11 @@ Known problems with the current code:
 
 The real implementations live elsewhere:
 
-| Concern                                | Where it lives                                                         |
-| -------------------------------------- | ---------------------------------------------------------------------- |
-| JSX source tagging (`data-snoop-src`)  | `@snoopui/core`, `src/runtime/tagging.ts`                              |
-| Vite plugin                            | [`@snoopui/adapter-vite`](../../adapter-vite/docs/README.md)                           |
-| Next.js integration                    | [`@snoopui/adapter-next`](../../adapter-next/docs/README.md)                           |
+| Concern                               | Where it lives                                               |
+| ------------------------------------- | ------------------------------------------------------------ |
+| JSX source tagging (`data-snoop-src`) | `@snoopui/core`, `src/runtime/tagging.ts`                    |
+| Vite plugin                           | [`@snoopui/adapter-vite`](../../adapter-vite/docs/README.md) |
+| Next.js integration                   | [`@snoopui/adapter-next`](../../adapter-next/docs/README.md) |
 
 ## Direction
 

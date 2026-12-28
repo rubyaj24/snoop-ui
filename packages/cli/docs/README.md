@@ -11,10 +11,10 @@ The CLI has two commands: `init` and `scan`. There is no `check` or `diff`
 command; snapshot diffing is available in the dashboard and as
 `diffManifests` in `@snoopui/core`.
 
-| Command      | What it does                                                                                              |
-| ------------ | --------------------------------------------------------------------------------------------------------- |
+| Command      | What it does                                                                                                                                 |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `snoop init` | Creates `snoop.config.ts` if none exists. In a Next.js App Router project it also adds the dev-only agent `<script>` tag to the root layout. |
-| `snoop scan` | Scans the project and writes the manifest to `.snoop/manifest.json`.                                      |
+| `snoop scan` | Scans the project and writes the manifest to `.snoop/manifest.json`.                                                                         |
 
 Run `snoop --help` or `snoop <command> --help` for the option list.
 
@@ -44,12 +44,12 @@ npx snoop scan --config ./snoop.config.ts
 npx snoop scan --no-cache
 ```
 
-| Option            | Default                  | Meaning                                  |
-| ----------------- | ------------------------ | ---------------------------------------- |
-| `--out <path>`    | `.snoop/manifest.json`   | Where to write the manifest              |
-| `--cwd <path>`    | current directory        | Project directory                        |
-| `--config <path>` | auto-detected            | Config file to load                      |
-| `--no-cache`      | cache on                 | Disable the content-hash scan cache      |
+| Option            | Default                | Meaning                             |
+| ----------------- | ---------------------- | ----------------------------------- |
+| `--out <path>`    | `.snoop/manifest.json` | Where to write the manifest         |
+| `--cwd <path>`    | current directory      | Project directory                   |
+| `--config <path>` | auto-detected          | Config file to load                 |
+| `--no-cache`      | cache on               | Disable the content-hash scan cache |
 
 The scan prints the component and file counts, how many files came from the
 cache, and how many files had warnings. A file that cannot be parsed is reported

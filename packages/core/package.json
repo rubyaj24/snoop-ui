@@ -148,7 +148,8 @@
   "files": [
     "dist",
     "!dist/**/*.map",
-    "schemas"
+    "schemas",
+    "README.md"
   ],
   "scripts": {
     "build": "tsup",
@@ -163,7 +164,8 @@
     "schemas": "node scripts/generate-schemas.mjs",
     "bundle:size": "node scripts/check-bundle-size.mjs",
     "docs:links": "node scripts/check-docs-links.mjs",
-    "licenses:check": "node scripts/check-licenses.mjs"
+    "licenses:check": "node scripts/check-licenses.mjs",
+    "prepack": "node ../../scripts/package-readme.mjs"
   },
   "dependencies": {
     "@babel/parser": "^7.28.5",
