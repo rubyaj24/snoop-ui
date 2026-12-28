@@ -14,15 +14,13 @@ export function statusLabel(status: ScanStatus): string {
   }
 }
 
-export function connectionLabel(connection: ConnectionState): string {
-  switch (connection) {
-    case 'open':
-      return 'Live updates connected';
-    case 'connecting':
-      return 'Connecting to live updates';
-    default:
-      return 'Live updates offline; retrying';
-  }
+/**
+ * Header note for the live-update connection. A healthy connection needs no
+ * label (calm by default), so this only returns text when updates have
+ * stopped. The workspace explains a preview that has not connected.
+ */
+export function connectionProblem(connection: ConnectionState): string | null {
+  return connection === 'closed' ? 'Offline, retrying' : null;
 }
 
 /** Scan status with the cached file count, folded into the header. */
