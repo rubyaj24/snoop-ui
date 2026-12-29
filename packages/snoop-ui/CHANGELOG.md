@@ -1,5 +1,18 @@
 # snoop-ui
 
+## 0.6.3
+
+### Patch Changes
+
+- bbb2c57: Fix `a11y/contrast` and `a11y/axe`, which never reported: the dashboard now posts the selected element's detail to `POST /__snoop/measured` and Quality shows their findings for the selection. `a11y/contrast` uses 3:1 for large text, skips transparent or translucent backgrounds and colours it cannot parse, and blends translucent text. `token/overridden` now reports a scoped selector that redefines a root design token (theme selectors excluded) instead of duplicating `token/hardcoded-match`. The Diff page lists JSX changes instead of `[object Object]`. Next.js: production builds replace the Snoop imports with an inline no-op so nothing is bundled or traced, dev keeps the Snoop server external, and Turbopack dev no longer fails when `@babel/preset-typescript` is not installed. `ws` is bumped to 8.23.4.
+- 2024a44: `snoop init` now detects the project before changing anything and prints a setup plan: framework (Vite + React, Next.js App Router or Pages Router, TanStack Start, React Router framework mode, Remix, Create React App, monorepo root), package manager, React, TypeScript, Tailwind, test runner, and which Snoop pieces are already wired. Steps marked `[snoop]` (create `snoop.config.ts`, add the Next.js layout agent tag) are applied only after you confirm, or with `--yes`; steps marked `[you]` (Vite plugin, `next.config`, `instrumentation.ts`) are shown as code to add. `--dry-run` prints the plan only. Without a terminal and without `--yes`, `init` now changes nothing, so scripts that relied on the old behaviour need `--yes`. An existing `snoop.config.ts` is reported as done instead of failing the command. Unsupported frameworks get a plain explanation and no changes; at a monorepo root, `init` lists the app packages to run it in.
+- Updated dependencies [bbb2c57]
+- Updated dependencies [2024a44]
+  - @snoopui/core@0.6.3
+  - @snoopui/adapter-vite@0.6.3
+  - @snoopui/adapter-next@0.6.3
+  - @snoopui/cli@0.6.3
+
 ## 0.6.2
 
 ### Patch Changes
