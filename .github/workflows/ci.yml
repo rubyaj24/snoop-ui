@@ -21,6 +21,12 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # pnpm check runs the browser parity tests, which fail in CI without Chrome.
+      - uses: browser-actions/setup-chrome@latest
+      - name: Set SNOOP_CHROME
+        run: |
+          CHROME_PATH=$(which google-chrome || which google-chrome-stable || which chromium || which chromium-browser)
+          echo "SNOOP_CHROME=$CHROME_PATH" >> "$GITHUB_ENV"
       - run: pnpm check
       - run: pnpm pack:smoke
       - name: Pack smoke on the oldest supported Vite
@@ -55,6 +61,8 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Package tests import @snoopui/core from its built dist.
+      - run: pnpm build
       # Each package's Vitest setup (packages/core/tests/setup/no-network.ts)
       # makes any connection to a non-loopback host throw, so a network call
       # fails the test run.
