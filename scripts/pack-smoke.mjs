@@ -5,7 +5,15 @@
 // The browser step loads the app in headless Chrome and waits for the agent to
 // connect. It skips locally when no Chrome is found and fails in CI.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -81,6 +89,53 @@ try {
   const manifest = JSON.parse(readFileSync(join(consumer, '.snoop', 'manifest.json'), 'utf8'));
   if (!manifest.nodes?.some((node) => node.name === 'Hello')) {
     fail('snoop scan did not find the Hello component.');
+  }
+
+  // Entry points must work when called, not only import: the Next.js wrapper
+  // returns a config in dev and production, and `register` is a function.
+  writeFileSync(
+    join(consumer, 'next-entry.mjs'),
+    [
+      "const { withSnoop, register } = await import('snoop-ui/next');",
+      "if (typeof register !== 'function') throw new Error('register is not a function');",
+      'const config = withSnoop({});',
+      "if (process.env.NODE_ENV === 'production') {",
+      "  if (config.turbopack !== undefined) throw new Error('production config has turbopack rules');",
+      "  if (typeof config.webpack !== 'function') throw new Error('production config has no webpack hook');",
+      '} else {',
+      "  if (typeof config.webpack !== 'function') throw new Error('dev config has no webpack hook');",
+      "  if (!config.turbopack?.rules) throw new Error('dev config has no turbopack rules');",
+      "  if (typeof config.rewrites !== 'function') throw new Error('dev config has no rewrites');",
+      '}',
+      '',
+    ].join('\n'),
+  );
+  for (const mode of ['development', 'production']) {
+    try {
+      execFileSync(process.execPath, ['next-entry.mjs'], {
+        cwd: consumer,
+        stdio: 'pipe',
+        env: { ...process.env, NODE_ENV: mode },
+      });
+    } catch (error) {
+      fail(`snoop-ui/next failed in ${mode}: ${String(error.stderr || error.message).trim()}`);
+    }
+  }
+
+  // A production build with the plugin succeeds and contains nothing from Snoop.
+  execFileSync(join(consumer, 'node_modules', '.bin', 'vite'), ['build'], {
+    cwd: consumer,
+    stdio: 'pipe',
+  });
+  const built = readdirSync(join(consumer, 'dist'), { recursive: true })
+    .map((file) => join(consumer, 'dist', String(file)))
+    .filter((file) => /\.(?:js|html|css)$/.test(file))
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
+  for (const marker of ['data-snoop-src', '__snoop', 'snoop-agent', '@snoopui/']) {
+    if (built.includes(marker)) {
+      fail(`vite build output contains "${marker}"; Snoop must be dev-only.`);
+    }
   }
 
   const port = await freePort();
