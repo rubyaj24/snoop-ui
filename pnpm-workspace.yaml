@@ -12,3 +12,9 @@ minimumReleaseAgeExclude:
   - '@snoopui/core@0.1.1'
   - '@snoopui/runtime@0.1.1'
   - '@snoopui/unplugin@0.1.1'
+overrides:
+  # Patched releases for transitive copies that upstream has not bumped yet.
+  postcss@<8.5.23: ^8.5.23
+  terser@<5.51.3: ^5.51.3
+  # next 15.5 pins sharp 0.34 (optional, demo-next only); 0.35.5 fixes the advisories.
+  sharp@<0.35.5: ^0.35.5
