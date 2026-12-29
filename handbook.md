@@ -157,19 +157,19 @@ Versions are intentionally omitted here: pin exact versions in the lockfile, tes
 
 ### Runtime dependencies
 
-| Dependency                                                   | Used for                                                  | Stage                   | Risk and fallback                                                                                        |
-| ------------------------------------------------------------ | --------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `react-docgen-typescript`                                    | Component names, props, types, defaults                   | MVP                     | Slow on very large TypeScript projects; cache results and fall back to `react-docgen` for plain JS       |
-| `@babel/parser`, `@babel/traverse`                           | JSX parsing, tagging transform, skeleton tree             | MVP                     | Stable and widely used; tagging must stay fast in dev                                                    |
-| `postcss`, `postcss-selector-parser`, `postcss-value-parser` | Parse CSS and CSS Modules, match selectors, read values   | MVP                     | Mature; edge cases in nested CSS and preprocessors need fixtures                                         |
-| `tailwindcss` (peer)                                         | Map class names to values using the project's own theme   | MVP                     | v3 reads a config file; v4 moved theme into CSS (`@theme`). Support both and verify against current docs |
-| `unplugin`                                                   | One plugin codebase for Vite, webpack, Rspack and esbuild | MVP (Vite), v1 (others) | Bundler API differences; Vite first, others by demand                                                    |
-| `ws`                                                         | Browser-to-server channel for measurements and edits      | MVP                     | Small and stable; bind to `127.0.0.1` only                                                               |
-| `chokidar`                                                   | File watching for incremental re-scan                     | MVP                     | Use the bundler's watcher where available                                                                |
-| `axe-core`                                                   | Accessibility checks in the browser agent                 | v1                      | Loaded only when the check is enabled to keep the agent small                                            |
-| `recast` or `magic-string`                                   | Edit source while preserving formatting                   | v1                      | The core risk of write-back; every edit path needs round-trip tests                                      |
-| `zod` (or similar)                                           | Validate config, manifest and diagnostics                 | MVP                     | Keep it out of the browser bundle if size matters                                                        |
-| `cac` or `commander`                                         | CLI argument parsing                                      | MVP                     | Either is fine; pick one and stay                                                                        |
+| Dependency                           | Used for                                                  | Stage                   | Risk and fallback                                                                                        |
+| ------------------------------------ | --------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `react-docgen`                       | Component names, props, types, defaults                   | MVP                     | v8 handles TS props, `memo` and `forwardRef`; results are cached per content hash                        |
+| `@babel/parser`, `@babel/traverse`   | JSX parsing, tagging transform, skeleton tree             | MVP                     | Stable and widely used; tagging must stay fast in dev                                                    |
+| `postcss`, `postcss-selector-parser` | Parse CSS and CSS Modules, match selectors, read values   | MVP                     | Mature; edge cases in nested CSS and preprocessors need fixtures                                         |
+| `tailwindcss` (peer)                 | Map class names to values using the project's own theme   | MVP                     | v3 reads a config file; v4 moved theme into CSS (`@theme`). Support both and verify against current docs |
+| `unplugin`                           | One plugin codebase for Vite, webpack, Rspack and esbuild | MVP (Vite), v1 (others) | Bundler API differences; Vite first, others by demand                                                    |
+| `ws`                                 | Browser-to-server channel for measurements and edits      | MVP                     | Small and stable; bind to `127.0.0.1` only                                                               |
+| `chokidar`                           | File watching for incremental re-scan                     | MVP                     | Use the bundler's watcher where available                                                                |
+| `axe-core`                           | Accessibility checks in the browser agent                 | v1                      | Loaded only when the check is enabled to keep the agent small                                            |
+| `recast` or `magic-string`           | Edit source while preserving formatting                   | v1                      | The core risk of write-back; every edit path needs round-trip tests                                      |
+| `zod` (or similar)                   | Validate config, manifest and diagnostics                 | MVP                     | Keep it out of the browser bundle if size matters                                                        |
+| `cac` or `commander`                 | CLI argument parsing                                      | MVP                     | Either is fine; pick one and stay                                                                        |
 
 ### Peer dependencies
 
