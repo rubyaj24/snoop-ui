@@ -9,6 +9,7 @@
   },
   "type": "module",
   "description": "A local, no-AI inspector for React apps. Installs the Snoop Vite plugin, the /ui dashboard, and the snoop CLI.",
+  "homepage": "https://snoopui.vercel.app",
   "keywords": [
     "react",
     "vite",
@@ -17,7 +18,6 @@
     "tailwind",
     "inspector"
   ],
-  "homepage": "https://github.com/rubyaj24/snoop-ui#readme",
   "engines": {
     "node": ">=22.18.0"
   },

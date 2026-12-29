@@ -9,6 +9,7 @@
   },
   "type": "module",
   "description": "Snoop unplugin core - shared transform and hooks for all bundlers",
+  "homepage": "https://snoopui.vercel.app",
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",

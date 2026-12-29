@@ -21,7 +21,7 @@
     "type": "git",
     "url": "https://github.com/rubyaj24/snoop-ui.git"
   },
-  "homepage": "https://github.com/rubyaj24/snoop-ui#readme",
+  "homepage": "https://snoopui.vercel.app",
   "bin": {
     "snoop": "./packages/cli/dist/cli.js"
   },

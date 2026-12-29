@@ -9,6 +9,7 @@
   },
   "type": "module",
   "description": "Snoop browser runtime agent",
+  "homepage": "https://snoopui.vercel.app",
   "main": "dist/agent.js",
   "module": "dist/agent.js",
   "types": "dist/agent.d.ts",

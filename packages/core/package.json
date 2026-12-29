@@ -9,6 +9,7 @@
   },
   "type": "module",
   "description": "Snoop core: scanner, styles, rules, schemas, protocols",
+  "homepage": "https://snoopui.vercel.app",
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
