@@ -259,6 +259,7 @@ pnpm format
 pnpm check          # the single local gate; must match CI
 pnpm bundle:size
 pnpm docs:links
+pnpm deps:check     # published packages list no unused dependencies
 pnpm pack:smoke
 pnpm licenses:check
 ```
