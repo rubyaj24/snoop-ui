@@ -60,11 +60,10 @@ Render errors crash the entire component subtree. Error boundaries prevent whole
 
 ## Baseline support
 
-```json
-{
-  "render/error": ["src/ErrorBoundary.tsx:15:BrokenComponent"]
-}
-```
+Baselines are not applied yet: `baseline` in `snoop.config.ts` only reserves the
+path. Each finding carries a `fingerprint` that a baseline will match once it
+lands; see [Baseline](../README.md#baseline). Until then, mute the rule in
+config.
 
 ## Configuration
 

@@ -57,11 +57,10 @@ Fix each violation per axe-core's guidance. Common fixes:
 
 ## Baseline support
 
-```json
-{
-  "a11y/axe": ["src/Form.tsx:20:missing-label", "src/Button.tsx:5:role-button-no-keyboard"]
-}
-```
+Baselines are not applied yet: `baseline` in `snoop.config.ts` only reserves the
+path. Each finding carries a `fingerprint` that a baseline will match once it
+lands; see [Baseline](../README.md#baseline). Until then, mute the rule in
+config.
 
 ## Configuration
 
