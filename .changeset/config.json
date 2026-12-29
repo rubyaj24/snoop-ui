@@ -8,13 +8,12 @@
       "@snoopui/adapter-vite",
       "@snoopui/cli",
       "@snoopui/core",
-      "@snoopui/runtime",
-      "@snoopui/unplugin"
+      "@snoopui/runtime"
     ]
   ],
   "linked": [],
   "access": "public",
   "baseBranch": "master",
   "updateInternalDependencies": "patch",
-  "ignore": ["@snoopui/adapter-remix", "@snoopui/adapter-tanstack"]
+  "ignore": ["@snoopui/adapter-remix", "@snoopui/adapter-tanstack", "@snoopui/unplugin"]
 }

@@ -77,7 +77,7 @@ no isolated canvas yet and uses App mode.
 - Vite `^6.3.1 || ^7.0.0 || ^8.0.0` (peer dependency)
 - Node `>=22.18.0`, ESM only
 
-Depends on `@snoopui/core`, `@snoopui/runtime` and `@snoopui/unplugin`.
+Depends on `@snoopui/core` and `@snoopui/runtime`.
 
 ## Development
 

@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const packages = ['core', 'runtime', 'unplugin', 'adapter-vite', 'adapter-next', 'cli', 'snoop-ui'];
+const packages = ['core', 'runtime', 'adapter-vite', 'adapter-next', 'cli', 'snoop-ui'];
 const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const devVersions = rootPackage.devDependencies;
 

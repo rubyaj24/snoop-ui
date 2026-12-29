@@ -2,7 +2,8 @@
 
 A placeholder for a future bundler-agnostic Snoop plugin. **It does not contain
 the tagging transform or any shared logic today, and no other Snoop package
-imports it.** Do not install it directly.
+imports it.** The package is private and no longer published; versions already
+on npm are deprecated. Install `snoop-ui` instead.
 
 ## Current state
 
@@ -16,9 +17,8 @@ Known problems with the current code:
 - The package is ESM-only (`"type": "module"`), where `require` is not defined.
   The forwarding calls are therefore not expected to work in a built ESM
   consumer.
-- It does not declare `@snoopui/adapter-vite` as a dependency, while
-  `@snoopui/adapter-vite` declares this package as one. Making the forwarding
-  work would create a dependency cycle.
+- It does not declare `@snoopui/adapter-vite` as a dependency. Since 0.6.4,
+  `@snoopui/adapter-vite` no longer depends on this package either.
 - `unplugin` and the Babel packages are listed as dependencies but not used.
 
 The real implementations live elsewhere:

@@ -11,7 +11,6 @@ const publishablePackages = [
   'packages/runtime',
   'packages/adapter-vite',
   'packages/adapter-next',
-  'packages/unplugin',
 ];
 
 console.log('🔍 Verifying package tarballs...');
@@ -162,7 +161,6 @@ if (!hasError) {
       '@snoopui/runtime',
       '@snoopui/adapter-vite',
       '@snoopui/adapter-next',
-      '@snoopui/unplugin',
     ];
 
     for (const imp of imports) {
