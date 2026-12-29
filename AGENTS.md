@@ -30,37 +30,26 @@ conflict, stop and raise the conflict instead of silently choosing one.
 
 ## 2. Current status
 
-0.5.0 is published on npm (`latest`) with the read-only inspector foundation:
-M0 foundations, M1 scanner/CLI/demo fixtures, M2 Vite plugin, `/ui` shell,
-manifest API, and WebSocket bridge, M3 tagging, runtime measurement, overlay,
-and click-to-source, M4 style resolver and provenance, and M5 rules, diagnostics,
-and baseline; 0.3 rules depth, 0.4 usage map, 0.5 states & variants, and 0.6
-cascade/impact/diff are implemented.
+Published on npm: 0.6.3 (`latest`). 0.5.0 delivered the read-only inspector
+foundation (scanner, CLI, Vite plugin, `/ui` shell, manifest API, WebSocket
+bridge, tagging, runtime measurement, overlay, click-to-source, style
+provenance, rules and diagnostics with baseline fingerprints, usage map, states
+and variants, cascade/impact/diff). 0.6.0 added the redesigned workspace, and
+0.6.1–0.6.3 were fix releases. The baseline itself is not applied yet.
 
-The 0.6.0 workspace release adds the redesigned `/ui` (Explorer, Workspace,
-Inspector, Drawer), manifest `usageSites`, the Usages tab with exact rendered
-instance stepping (optional `nth` on the `select` message), the session
-`capabilities` report with a header popover, collapsible panels, and e2e
-coverage of these APIs. It is ready to publish; publishing is a separate,
-explicit step.
+**Roadmap:** `docs/PRODUCT-ROADMAP.md` is the single source for release order,
+scope and the current release. Do not keep release lists in this file or in
+`handbook.md`; edit the roadmap instead.
 
-**Direction change (2026-12-24):** the product is now the component workbench
-described in §1. The remaining 0.7/0.8 read-only roadmap and the "v1 write-back"
-line are superseded by the workbench milestones below; keep changes minimal and
-reviewable, and build on the existing scanner, provenance, and rules rather than
-replacing them.
+The workbench milestones keep their names because the roadmap and this file use
+them for scope:
 
-Workbench milestones (in order):
-
-- CW-1: three-pane `/ui` layout — repo component catalog on the left, isolated
-  component canvas in the center, properties panel on the right. **Implemented.**
-- CW-2: prop overrides and live edits panel — control declared props, override
-  classes/styles, preview changes; safe source write-back with diff and undo.
-- CW-3: per-component test runner — Snoop diagnostics for the selected
-  component plus the project's Vitest/Jest tests filtered to that component.
-  **Implemented** as the Tests tab backed by `GET /__snoop/tests`.
-- CW-4: isolation hardening — providers, fixtures, responsive and theme controls,
-  Next/Vite parity, performance and bundle gates.
+- CW-1: three-pane `/ui` layout. **Implemented** (0.6.0).
+- CW-2: prop overrides, class/style previews, and safe source write-back.
+  Roadmap 0.7.
+- CW-3: per-component test runner (`GET /__snoop/tests`). **Implemented.**
+- CW-4: isolation hardening. Providers and fixtures in roadmap 0.7; responsive,
+  theme, parity and performance gates in 0.8.
 
 `examples/demo-modern` and `examples/demo-legacy` are retained as golden and
 Vite 6 / Tailwind 3 compatibility fixtures; `examples/demo-vite` is the
@@ -412,6 +401,7 @@ Every release must keep these green:
 | 2026-12-26 | Adopt `docs/PRODUCT-ROADMAP.md` as the product sequencing document. Mapping: CW-1 and CW-3 are done and correspond to roadmap 0.6 Workspace Foundation and part of 0.7 Component Laboratory; CW-2 folds into roadmap 0.7; CW-4 folds into 0.7/0.8. Roadmap 0.10 (Git workflows incl. fetch/pull/push) and 0.11 (contextual agent/AI) are **deferred and not authorized**: principle 3 (no AI, no outbound network calls) and section 12 stay in force until an explicit later decision amends them. Playwright and Storybook integrations must be optional separate packages, never alter Storybook config, and never write outside allowed paths without the safe-write rules. Preact 11 plus plain CSS stays the dashboard stack and the Connect + `ws` server stays; the roadmap's React/Tailwind/Fastify/SQLite/Electron rows are not adopted. Naming: the old "0.6" (cascade/impact/diff) is already implemented and shipped in 0.5.0; roadmap "0.6.0" means Workspace Foundation. | Removes contradictions between the roadmap, AGENTS.md, and the cascade plan without changing locked decisions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | 2026-12-26 | 0.6.0 workspace redesign of the `/ui` dashboard (CW-1 layout update): global header, Explorer (Application/Components modes, status filters), Workspace (preview only), Inspector sections Properties/Appearance/Code/Quality, bottom drawer (Diagnostics, Test results); footer status bar removed. Cut: project switcher, Settings, Console tab, zoom control                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Simplifies the three-pane UI without removing working behavior; cut items would be new features. Client-only change, see `docs/0.6-workspace-redesign-plan.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | 2026-12-26 | 0.6.0 workspace release content: manifest `usageSites` (call sites, deterministic, defaults to empty), session `capabilities` (framework, React, Tailwind, test runner; optional), Usages tab, collapsible panels persisted under `snoop.panels.v1`, and optional `nth` on the dashboard `select` message so stepping selects the exact rendered instance. All additions are backward compatible                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Completes roadmap 0.6.0 Workspace Foundation without new dependencies, network calls, or source writes. See `docs/PRODUCT-ROADMAP.md` section 14 and `docs/schema.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 2026-12-29 | `docs/PRODUCT-ROADMAP.md` is the single roadmap. The 0.6.x patch plan (0.6.4 gates and fixes, 0.6.5 support policy) lives in its section 6; CW-2 and the providers/fixtures half of CW-4 are in 0.7, the rest of CW-4 in 0.8, baseline and `snoop check` in 0.9 with an open decision to pull them into 0.7. AGENTS.md and `handbook.md` no longer keep release lists                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | One source avoids conflicting plans; the handbook's historical 0.5–0.8 and v1 lists were already superseded                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ## 15. How to use this file
 

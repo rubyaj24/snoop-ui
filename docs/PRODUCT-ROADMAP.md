@@ -1,7 +1,8 @@
 # Snoop Product Roadmap
 
-> **Status:** Proposed product direction and release sequence  
-> **Last updated:** 2026-12-26  
+> **Status:** The single source for Snoop's product roadmap and release sequence. AGENTS.md, handbook.md and the plan documents point here instead of keeping their own release lists.  
+> **Last updated:** 2026-12-29  
+> **Current release line:** 0.6.x (0.6.3 published). Next: [0.6.4](#064--gates-and-correctness).  
 > **Repository:** rubyaj24/snoop-ui  
 > **Reconciliation (2026-12-26):** This roadmap is adopted as the product sequencing document, with the constraints in the AGENTS.md decision log (2026-12-26). AGENTS.md wins where they conflict.
 >
@@ -207,9 +208,9 @@ Storybook is an optional integration and a source of component stories, not a ma
 
 ---
 
-## 6. Proposed release roadmap
+## 6. Release roadmap
 
-This is the **new proposed product release sequence**. It intentionally changes the sequencing of the older 0.x feature roadmap so the workspace becomes useful before more analysis features are added.
+This is the product release sequence. It intentionally changes the sequencing of the older 0.x feature roadmap so the workspace becomes useful before more analysis features are added.
 
 These are milestone targets, not deadlines. Do not advance a release because a calendar date has arrived; advance when its release gate is met.
 
@@ -239,6 +240,45 @@ Scope:
 
 Not the goal: universal framework support, Electron, full visual editing or a complete AI agent.
 
+**Shipped:** 0.6.0 (2026-12-26), then fix releases 0.6.1, 0.6.2 and 0.6.3 (2026-12-29). See the root `CHANGELOG.md`.
+
+### 0.6.x patch releases
+
+Patch releases stay on stable `master`. Each item has a stable ID (G = gates, C = compatibility, F = fixes, H = housekeeping) for commits and changesets, the evidence for it, and the check that proves it done.
+
+#### 0.6.4 — gates and correctness
+
+**Outcome:** every gate in AGENTS.md section 11 runs in CI, the supported range is tested at its endpoints, and rules that report nothing or the wrong thing are fixed. Gates and C1–C2 land first so later fixes are covered. C1 is the most urgent: it may break `next build` on a version the peer range claims.
+
+| ID  | Item                                    | Evidence                                                                                                                               | Done when                                                                                                                                                                                          |
+| --- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1  | Vite production-build safety            | Only Next has a production check (`scripts/check-next-production.mjs`)                                                                 | A check builds `demo-vite` and `demo-legacy` and fails on `data-snoop-src`, the agent URL or `@snoopui` code in `dist/`; wired into `pnpm check` and CI; verified to fail without `apply: 'serve'` |
+| G2  | Performance budget                      | AGENTS.md section 11 requires a 500-component synthetic project; none exists                                                           | A CI job generates it in a temp dir, times a cold and an incremental scan, and fails past the budget. Open decision: budget values, set from the first CI measurement                              |
+| G3  | publint per package                     | `pnpm check` runs publint at the workspace root, so all nine "exports field is ignored" warnings are about the root manifest           | Each of the seven public packages is linted and clean                                                                                                                                              |
+| G4  | Wire `attw`                             | The script exists but is not in `pnpm check` or CI (AGENTS.md section 8)                                                               | CI runs `attw --profile esm-only` on all seven packages, or the script is removed                                                                                                                  |
+| G5  | Node 22 compatibility leg               | Every CI job uses Node 24                                                                                                              | A Node 22.18 job runs build, test, `verify:pack` and the quickstart e2e                                                                                                                            |
+| C1  | Next.js 16                              | In the peer range, untested. Next 16 builds with Turbopack by default; the 0.6.3 production fix only hooks webpack. Not yet reproduced | `next:e2e`, `next:e2e:turbo` and `next:prod-check` pass on Next 16, or 16 leaves the peer range (C3)                                                                                               |
+| C2  | Replace `next lint`                     | Deprecated, removed in Next 16                                                                                                         | demo-next lints with the ESLint CLI on Next 15 and 16                                                                                                                                              |
+| F1  | `render/error` never fires              | No path delivers render errors to the rule                                                                                             | A throwing component in demo-vite shows the finding in Quality; positive and negative fixture                                                                                                      |
+| F2  | `prop/missing-required` is wrong        | Reported during 0.6.3 triage                                                                                                           | Demo shows only true findings; fixtures for defaulted, spread and optional props                                                                                                                   |
+| F3  | `a11y/axe` on Next                      | axe-core loads only in the Vite adapter                                                                                                | demo-next `/rules/a11y` shows an `a11y/axe` finding for the selection                                                                                                                              |
+| F4  | "App connected" counts every agent      | The canvas preview's agent counts as an app connection                                                                                 | Only the app inspector's agent counts; client unit test                                                                                                                                            |
+| F5  | `component/extract-candidate` stability | Fingerprint uses a shifting ordinal; no cap; manifest changes with thresholds (AGENTS.md section 9)                                    | Unrelated blocks leave fingerprints unchanged; list is capped; changing thresholds leaves `manifest.json` byte-identical                                                                           |
+| F6  | Unresolved tsconfig `extends` is silent | Path aliases then fail without a warning                                                                                               | A fixture with a bad `extends` gets a scan warning and the scan completes                                                                                                                          |
+| H3  | `next-env.d.ts` churn                   | Every Next build rewrites it                                                                                                           | Committed in regenerated form or gitignored                                                                                                                                                        |
+
+**Release gate:** `pnpm check` green locally and in CI, including the new jobs; changesets and root `CHANGELOG.md` updated.
+
+#### 0.6.5 — support policy
+
+| ID  | Item                      | Done when                                                                                                                                                                                                                   |
+| --- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C3  | Next.js peer range        | Decided from C1. Next 15.0–15.2 lack the top-level `turbopack` key, so `next dev --turbo` gets no tags there. Open decision: `^15.3.0 \|\| ^16.0.0` (if C1 is green) or `^15.3.0`. Narrowing is called out in the changelog |
+| C4  | "Supported versions" doc  | `docs/README.md` lists each tested Node, React, Vite, Tailwind and Next version and the CI job that tests it; anything else in a peer range is "expected to work, not tested"                                               |
+| H1  | Dev-dependency advisories | `pnpm audit` (dev included) shows only documented `demo-legacy` Vite 6.3.1 entries; the eslint (`cross-spawn`, `minimatch`) and `@preact/preset-vite` (`domutils`, `css-what`) chains are updated or overridden             |
+
+**Owner action (H4):** delete the `NPM_TOKEN` repository secret and revoke the token on npmjs.com. Publishing uses OIDC.
+
 ### 0.7.0 — Component Laboratory
 
 **Outcome:** Developers can explore and interact with components independently.
@@ -254,6 +294,10 @@ Scope:
 - Isolation capability and limitation reporting.
 - Storybook discovery and integration.
 - Optional Storybook initialization with approval.
+
+**Workbench slices in this release:** CW-2 (prop overrides, class/style previews, then source write-back) and the providers/fixtures half of CW-4. Source write-back is user-triggered only and ships with every AGENTS.md rail: preview diff, byte-for-byte undo, stale-file refusal, dirty-git warning, dev-only; each rail has a test that fails without it, and write-back gets its own design document before code. Also: make axe-core (654 kB) an optional peer with a "not installed" hint, since it changes install instructions.
+
+Prereleases run on a `next` branch in changesets pre mode under the `next` dist-tag; 0.6.x stays stable.
 
 **Release gate:** Select a supported component and open an isolated preview; change supported props/data and see the preview update; reuse existing Storybook stories when available; clearly report components that cannot be isolated automatically.
 
@@ -273,6 +317,8 @@ Scope:
 - Cascade inspection and token impact features (already implemented in 0.5.0; see `0.6-cascade-impact-plan.md`). Remaining work here is integrating them into the workspace, not building them.
 - Light/dark and provider-aware preview improvements.
 
+**Workbench slices in this release:** the rest of CW-4: responsive and theme controls on the canvas, Vite/Next canvas parity tests, and performance and bundle gates for the isolated canvas.
+
 **Release gate:** Select an element and inspect accurate measured geometry; trace styles to source where evidence supports it; distinguish exact, inferred and unavailable source mappings; compare supported viewport outputs.
 
 ### 0.9.0 — Testing and Quality
@@ -289,6 +335,8 @@ Scope:
 - Saved test scenarios and route-level checks.
 - Test results linked to components/routes where evidence permits.
 - Test execution and failure output in the workspace.
+
+**Baseline and `snoop check`:** apply `.snoop/baseline.json` (known issues hidden with a "N known" count, new issues visible, fingerprints stable across line shifts), add `snoop check` (non-zero exit on non-baselined diagnostics at the configured severity) and `snoop scan --update-baseline`. Open decision: ship here, or pull forward to 0.7 because AGENTS.md treats the baseline as a "calm by default" principle and a release gate.
 
 **Release gate:** Run supported checks from Snoop; show actionable test results and relevant source/component context; make clear which checks were not run and why.
 
@@ -558,38 +606,19 @@ A milestone is complete only when:
 
 ---
 
-## 13. Relationship to existing repository plans
+## 13. Relationship to other documents
 
-This document records the proposed **product direction and release sequencing**. It does not silently delete or replace existing implementation plans.
+This file is the only roadmap. Other documents keep their own role and link here for release order and scope:
 
-Existing documents to preserve and reconcile:
+- `AGENTS.md`: coding rules, locked decisions and safety constraints. It wins on safety and scope when it conflicts with this file.
+- `handbook.md`: positioning, strategy and dependencies.
+- `docs/0.6-cascade-impact-plan.md` and `docs/0.6-workspace-redesign-plan.md`: historical implementation plans, both shipped.
+- The root `CHANGELOG.md`: what each release shipped.
 
-- handbook.md — current strategy, stack and product constraints.
-- AGENTS.md — current coding-agent instructions and locked implementation decisions.
-- docs/0.6-cascade-impact-plan.md — detailed technical plan for cascade, token impact and snapshot diff.
-
-The proposed roadmap changes the order and scope of product milestones. In particular, the new 0.6 milestone prioritizes the workspace foundation, while the older 0.6 cascade/impact work is already implemented and shipped in 0.5.0; it is not pending scheduling.
-
-**Before implementation begins on a milestone that conflicts with the current handbook or AGENTS instructions, reconcile those documents deliberately.** Do not leave contradictory instructions for contributors or coding agents.
+New milestone detail goes into this file, not into a separate plan document. A large item (such as source write-back) may get a design document, but its release and scope stay here. When a decision changes, update this file and the AGENTS.md decision log in the same change.
 
 ---
 
-## 14. Immediate next actions
+## 14. Current focus
 
-> CW-1 and CW-3 already shipped. Treat the items below as work on top of the existing three-pane `/ui`, not a rebuild.
-
-For the next development cycle, focus only on the 0.6.0 Workspace Foundation:
-
-- [x] Audit current /ui implementation and identify what should be retained.
-- [x] Inventory current scanner, manifest, runtime and dashboard APIs.
-- [x] Record existing UI problems and missing interactions.
-- [x] Define the new three-panel workspace information architecture.
-- [x] Define stable component definition, usage and rendered-instance navigation.
-- [x] Build the workspace shell and responsive panel behavior.
-- [x] Connect the existing component tree and source navigation.
-- [x] Connect existing runtime selection/measurement where supported.
-- [x] Add fixture-based end-to-end coverage for the main workflow.
-- [x] Reconcile handbook.md and AGENTS.md before treating this roadmap as the active implementation contract.
-- [ ] Publish a 0.6.0 release only after the release gate is met.
-
-**The immediate goal is not to make Snoop do everything. It is to make the first complete Snoop workspace genuinely useful.**
+0.6.4 (section 6, [0.6.x patch releases](#06x-patch-releases)). Work on the current release only; later releases change only through an edit to this file.

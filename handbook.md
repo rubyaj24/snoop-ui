@@ -38,143 +38,20 @@ The working reference for building Snoop, a local-first component workbench for 
 
 ### Scope by release
 
-**Current direction (2026-12-24): component workbench.** The 0.5.0 read-only
-inspector is the shipped foundation; the product is now the workbench in §1.
-Work proceeds in these slices:
+Release order, scope and the current release live in one place:
+[`docs/PRODUCT-ROADMAP.md`](docs/PRODUCT-ROADMAP.md). This handbook keeps
+positioning, strategy and dependencies; `AGENTS.md` wins on safety and scope.
 
-1. **CW-1 — Three-pane `/ui` (implemented):** repo-derived component catalog on
-   the left, isolated component canvas in the center (no hand-written stories),
-   properties panel on the right. Keep the whole-app iframe inspector mode
-   alongside it.
-2. **CW-2 — Edits & prop overrides:** declared-prop controls, class/style
-   overrides previewed live, then opt-in source write-back with preview diff,
-   byte-for-byte undo, stale-file refusal, and a dirty-git warning.
-3. **CW-3 — Per-component tests (implemented):** run Snoop diagnostics for the
-   selected component and the project's Vitest/Jest tests filtered to its file,
-   in one results panel via the same-origin `/__snoop/tests` endpoint.
-4. **CW-4 — Isolation & release hardening:** providers, fixtures, responsive and
-   theme controls, Vite/Next parity, performance and bundle gates.
+The product is the component workbench (direction change 2026-12-24), built in
+the slices CW-1 to CW-4 that AGENTS.md section 2 names. The earlier 0.1–0.8 and
+"v1 (write-back)" feature lists from the Use Cases and Features doc are
+superseded; they remain in git history, and their useful ideas (providers,
+snapshot export, `snoop check`, baseline in CI, story reader, static report) are
+placed in the roadmap.
 
-The plan below through 0.4 records what shipped as 0.5.0. **0.5–0.8 and "v1
-(write-back)" are historical and superseded** by CW-1–CW-4; their useful ideas
-(providers, snapshot export, `snoop check`, health checks, story reader) are
-folded into the workbench slices as needed rather than shipped as separate 0.x
-releases.
-
-**Roadmap relationship (2026-12-26, see the AGENTS.md decision log).**
-`docs/PRODUCT-ROADMAP.md` is the product sequencing document; this handbook
-stays the strategy and dependency reference, and `AGENTS.md` wins on safety and
-scope. Mapping: CW-1 and CW-3 are done and correspond to roadmap 0.6 Workspace
-Foundation and part of 0.7 Component Laboratory; CW-2 folds into 0.7; CW-4 folds
-into 0.7/0.8. Roadmap 0.10 (Git workflows including fetch/pull/push) and 0.11
-(contextual agent/AI) are **deferred and not authorized**: no AI and no outbound
-network calls (section 2 and 5.10) stay in force until an explicit later
-decision amends them. Playwright and Storybook integrations must be optional
-separate packages. The stack is unchanged: Preact 11 plus plain CSS, and the
-Connect middleware plus `ws` server; the roadmap's React/Tailwind/Fastify/
-SQLite/Electron rows are proposals, not adopted. Naming: the old "0.6"
-(cascade/impact/diff) shipped in 0.5.0, while roadmap "0.6.0" means Workspace
-Foundation.
-
-**0.6.0 workspace release (2026-12-26).** The redesigned `/ui` is complete:
-Explorer, Workspace, Inspector, and Drawer with collapsible panels (state saved
-under `snoop.panels.v1`). The manifest gains `usageSites` (JSX call sites), the
-session gains an optional `capabilities` report (framework, React, Tailwind,
-test runner) shown in a header popover, the Usages tab steps through rendered
-instances using the optional `nth` field of the `select` message, and the
-quickstart and Next e2e scripts exercise session, manifest, diagnostics, tests,
-and capabilities. All additions are backward compatible. The release is ready to
-publish; publishing remains a separate explicit step. CW-2 and CW-4 are still
-open and unchanged.
-
----
-
-Summarised from the Use Cases and Features doc (historical roadmap).
-
-**MVP (0.1)**
-
-- Auto-scan with no setup; component tree with search; props table.
-- Skeleton and box-model geometry, with measured sizes that match browser DevTools.
-- One style view across inline, Tailwind, global CSS and CSS Modules, with source file and line on every value.
-- First three token rules (match, near-match, undefined variable) with severity, confidence, and mute or baseline.
-- Static `components.json` manifest. Plus a read-only static viewer: the same client in read-only mode, with no live measurement or editing.
-- Dev-only, localhost-only, no AI in the core install, plain-language errors.
-
-**0.2 stabilization**
-
-- Complete docs, coverage reports, and hardening for the shipped scanner, rules, protocol, Tailwind resolver, inspector, and Next adapter.
-- Two read-only rules pulled forward from v1: `layout/proximity` (measured element proximity) and `style/redundant-rules` (duplicate CSS declarations). Neither adds write-back.
-
-**0.3 rules depth**
-
-- All remaining read-only rules pulled from v1:
-  - `token/duplicate` — same token defined twice
-  - `token/overridden` — local value shadows token
-  - `selector/leak` — global selector bleeds into component
-  - `prop/missing-required` — component rendered without required prop
-  - `render/error` — error boundary caught
-  - `console/error` — `console.error` in component subtree
-  - `image/failed` — `<img>` failed to load
-  - `layout/zero-size` — rendered element has 0×0 rect
-  - `layout/overflow` — scrollable overflow not intended
-  - `a11y/contrast` — text contrast below threshold (lazy `axe-core`)
-  - `a11y/axe` — any `axe-core` violation (lazy `axe-core`)
-- All read-only: severity, confidence, baseline, fix preview.
-
-**0.4 usage map & dead code**
-
-- Renders graph (who renders what) from existing `renders` edges
-- Imports graph (cross-module) from existing `imports` edges
-- Dead components: exported, never reached from entry points
-- Unused exports: barrel files, dead re-exports
-- Cluster view: components grouped by usage frequency
-- New `/ui/usage` panel + manifest fields `usageMap`, `deadComponents`.
-
-**0.5 states & variants panel**
-
-- Declared props table from `react-docgen` (already scanned)
-- Runtime prop values: actual props seen during session
-- Variants: group by prop combinations that produce different class/style output
-- Pseudo-state toggle: `:hover`, `:focus`, `:disabled`, `:active` — re-measure on demand
-- Media-query slider: test `@media` breakpoints in the iframe.
-
-**0.6 cascade & impact**
-
-- Cascade view: for a selected element, every matching rule in specificity order with source links
-- “Affects N places”: for a token/rule, count downstream elements that inherit it
-- Token dependency graph: which components use which tokens
-- Diff view: compare two snapshots (local vs CI baseline).
-
-**0.7 providers & preview polish**
-
-- Providers option in config: wrap iframe in `<ThemeProvider>`, `<Router>`, etc.
-- Responsive width slider: CSS `width` on iframe, instant re-measure
-- Light/dark toggle: inject `prefers-color-scheme` or data attr
-- Snapshot export: one JSON with all measurements, provenance, diagnostics
-- Static viewer (single HTML): `snoop report` opens export without dev server.
-
-**0.8 integrations & CI**
-
-- `snoop check` CLI: runs rules against manifest, exits non-zero
-- Baseline in CI: compare diagnostics to committed baseline, fail on new
-- Geometry/style baselines: store measured sizes/tokens; fail CI on drift > tolerance
-- `unplugin` package: Vite, webpack, Rspack, esbuild from one codebase
-- Next.js via `unplugin`: replaces `snoop-ui/next`, works in App + Pages Router
-- Storybook reader: parse CSF files as data, show in component tree — never execute stories
-- MCP server (opt-in): expose manifest + diagnostics to local assistant; no AI in core
-- Exportable HTML report: `snoop scan --report` → single file for tickets/design review.
-
-**v1 (write-back)**
-
-- Edit inline, global CSS, CSS Modules, Tailwind with AST edits, diff, undo stack
-- Snap-to-token on edit, extract-to-class, auto-fix on `snoop check --fix`
-- Interactive token rename across files
-
-**Later**
-
-- Figma comparison and token sync (separate opt-in package), CSS-in-JS provenance
-- Annotated screenshots and comments, new-component builder
-- Storybook-style features: controls panel, actions log, generated docs, interaction tests, local visual snapshots, module/API mocking, add-on API, hosted static component site
+**Later (unscheduled):** Figma comparison and token sync (separate opt-in
+package), CSS-in-JS provenance, annotated screenshots and comments, and a hosted
+static component site. These are outside the MVP scope in AGENTS.md section 4.
 
 ## 2. Product principles
 
