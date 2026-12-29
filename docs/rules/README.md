@@ -54,8 +54,10 @@ Configure the baseline path in `snoop.config.ts`:
 baseline: '.snoop/baseline.json';
 ```
 
-The baseline is an array of fingerprints. `snoop scan --update-baseline` (v1)
-will add new fingerprints to the file.
+The baseline is not applied yet. The `baseline` path is reserved in config and
+every diagnostic carries its `fingerprint`, but no command or view reads
+`.snoop/baseline.json` today, and `snoop scan --update-baseline` is not
+implemented. To quiet a rule now, set it to `'off'` in `rules`.
 
 ### Measured rule fingerprints
 
@@ -82,7 +84,7 @@ re-add them to the baseline.
 | `layout/proximity`            | Two measured elements sit closer than the gap limit | info     | INFERRED             |
 | `style/redundant-rules`       | Two CSS rules declare the same styles               | info     | EXTRACTED            |
 | `token/duplicate`             | Same token defined in multiple files                | warning  | EXTRACTED            |
-| `token/overridden`            | Local value shadows a design token                  | warning  | INFERRED             |
+| `token/overridden`            | Scoped selector redefines a root token              | warning  | INFERRED             |
 | `selector/leak`               | Global CSS selector may leak into components        | info     | INFERRED             |
 | `prop/missing-required`       | Component rendered without required prop            | warning  | INFERRED             |
 | `render/error`                | Error boundary caught a render error                | error    | EXTRACTED            |

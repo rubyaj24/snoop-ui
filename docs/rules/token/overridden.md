@@ -2,7 +2,7 @@
 
 ## Summary
 
-Warns when a hardcoded CSS value exactly matches a design token but doesn't use the token.
+Warns when a scoped selector redefines a design token with a different value.
 
 ## Category
 
@@ -14,55 +14,55 @@ Token hygiene
 
 ## What it detects
 
+A token is a custom property defined at `:root`, `html`, `:host` or `body`, or
+listed in the manifest's token table. The rule reports a non-root selector that
+declares the same custom property with a different value:
+
 ```css
 /* tokens.css */
 :root {
   --color-accent: #713fff;
-  --space-4: 16px;
 }
 
-/* component.css */
-.button {
-  color: #713fff; /* matches --color-accent */
-  padding: 16px; /* matches --space-4 */
-  margin: 24px; /* matches --space-6 */
+/* card.css */
+.card {
+  --color-accent: #ff3366; /* the card subtree no longer follows the token */
 }
 ```
+
+Deliberate theme overrides are not reported: selectors such as `.dark`,
+`.light`, `.theme-*`, `[data-theme]`, `[data-mode]`, `[data-color-scheme]`,
+`:root[...]`, `:root.*`, `html[...]`, `html.*`, and rules inside
+`@media (prefers-color-scheme)`. Re-declaring a token with its own value is not
+reported either.
+
+A literal value that equals a token (`color: #713fff`) is
+[`token/hardcoded-match`](../token-hardcoded-match.md), not this rule.
 
 ## Why it matters
 
-Hardcoding values that match tokens defeats the purpose of a design token system:
-
-- Theme changes won't propagate to these values
-- Dark/light mode switching breaks
-- Token usage tracking becomes inaccurate
-- Refactoring becomes error-prone
+A local redefinition silently forks the design system for one subtree. Changing
+the token at the root no longer reaches it, and the override is easy to miss in
+review because the usages still read `var(--color-accent)`.
 
 ## Fix
 
-Replace the hardcoded value with the token reference:
-
-```css
-.button {
-  color: var(--color-accent);
-  padding: var(--space-4);
-  margin: var(--space-6);
-}
-```
+- Remove the override if it is accidental.
+- Add a new token (for example `--color-card-accent`) and use it where the
+  different value is intended.
+- If it is a theme, scope it under a theme selector such as `[data-theme]`.
 
 ## Confidence
 
-`INFERRED` — the match is exact but we cannot guarantee the author intended to use the token.
+`INFERRED` — the redefinition is exact, but Snoop cannot tell whether a scoped
+override is intentional.
 
 ## Baseline support
 
-Add to `.snoop/baseline.json` to mute known overrides during migration.
-
-```json
-{
-  "token/overridden": ["component.css:color:#713fff:--color-accent"]
-}
-```
+Baselines are not applied yet: `baseline` in `snoop.config.ts` only reserves the
+path. Each finding carries a `fingerprint` that a baseline will match once it
+lands; see [Baseline](../README.md#baseline). Until then, mute the rule in
+config.
 
 ## Configuration
 
