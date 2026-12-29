@@ -293,7 +293,14 @@ export function isMeasuredElement(value: unknown): value is MeasuredElement {
     isRect(value.rect) &&
     (value.consoleErrors === undefined || isArray(value.consoleErrors, isNonEmptyString)) &&
     (value.naturalWidth === undefined || typeof value.naturalWidth === 'number') &&
-    (value.errorBoundary === undefined || typeof value.errorBoundary === 'boolean')
+    (value.errorBoundary === undefined || typeof value.errorBoundary === 'boolean') &&
+    // Present when the dashboard posts a selected element's detail for the
+    // accessibility rules.
+    (value.computedColor === undefined || typeof value.computedColor === 'string') &&
+    (value.computedBackgroundColor === undefined ||
+      typeof value.computedBackgroundColor === 'string') &&
+    (value.style === undefined || isStringRecord(value.style)) &&
+    (value.axeViolations === undefined || isArray(value.axeViolations, isAxeViolation))
   );
 }
 

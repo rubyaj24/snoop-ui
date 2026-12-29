@@ -387,13 +387,24 @@ describe('runMeasuredRules', () => {
     },
     element('src/F.tsx:6:6', 'button', rect(100, 100)),
     element('src/G.tsx:7:7', 'button', rect(144, 100)),
+    // A selected element's detail: computed colours and axe results.
+    {
+      ...element('src/H.tsx:8:8', 'p', rect(300, 300)),
+      ...({
+        computedColor: 'rgb(156, 163, 175)',
+        computedBackgroundColor: 'rgb(255, 255, 255)',
+        axeViolations: [
+          { id: 'label', message: 'Form elements must have labels', impact: 'critical' },
+        ],
+      } as object),
+    },
   ];
 
   function codes(overrides: Parameters<typeof runMeasuredRules>[1] = {}, config = {}): string[] {
     return runMeasuredRules(
       context({
         measuredElements: measured,
-        config: { layoutProximity: { px: 5 }, ...config },
+        config: { layoutProximity: { px: 5 }, rules: { 'a11y/axe': 'warning' }, ...config },
         declarations: [{ property: 'padding', value: '16px' }],
       }),
       overrides,

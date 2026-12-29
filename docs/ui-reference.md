@@ -267,7 +267,8 @@ What is measured: the measured rules only (`layout/proximity`, `render/error`,
 on the server by a single compute-only endpoint. The same finding on several
 routes appears once with all its routes. Results live in the dashboard session.
 They are not written to disk, not added to the manifest, and not part of the
-baseline. `a11y/contrast` and `a11y/axe` stay selection-only.
+baseline. `a11y/contrast` and `a11y/axe` run on the selected element only, and
+their findings appear in Quality for that selection.
 
 ---
 

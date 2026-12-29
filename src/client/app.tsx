@@ -145,6 +145,9 @@ export function App() {
   const [testResult, setTestResult] = useState<ComponentTestResult | null>(null);
   const [testsLoading, setTestsLoading] = useState(false);
   const [testsError, setTestsError] = useState<string | null>(null);
+  // Accessibility findings for the selected element, computed by the server
+  // from its detail (computed colours, axe results) with the project's rule config.
+  const [detailFindings, setDetailFindings] = useState<Diagnostic[]>([]);
   const [showBoxModel, setShowBoxModel] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(true);
   const [tokenFilter, setTokenFilter] = useState<TokenCategory | null>(null);
@@ -829,10 +832,12 @@ export function App() {
       sendRelay(socket, { kind: 'isolate', enabled: next });
   }, [isolated]);
 
-  const selectedDiagnostics = useMemo(
-    () => (selected ? allDiagnostics.filter((d) => diagnosticBelongsTo(selected, d)) : []),
-    [selected, allDiagnostics],
-  );
+  const selectedDiagnostics = useMemo(() => {
+    if (!selected) return [];
+    const own = allDiagnostics.filter((d) => diagnosticBelongsTo(selected, d));
+    const known = new Set(own.map((d) => d.fingerprint));
+    return [...own, ...detailFindings.filter((d) => !known.has(d.fingerprint))];
+  }, [selected, allDiagnostics, detailFindings]);
   const runTests = useCallback(async (id: string) => {
     const token = sessionRef.current?.token;
     if (!token) return;
@@ -858,6 +863,26 @@ export function App() {
   const activeDetail =
     detail && selected && containment?.contains(selected.id, detail.src) ? detail : null;
   const detailWaiting = selectedSources.length > 0 && !activeDetail;
+  // Run the accessibility rules on the selected element's detail. The server
+  // applies snoop.config.ts severities and 'off'; nothing is stored.
+  useEffect(() => {
+    const token = sessionRef.current?.token;
+    if (!activeDetail || !token) {
+      setDetailFindings([]);
+      return;
+    }
+    let cancelled = false;
+    postMeasured(token, readIframeRoute(iframeRef.current) ?? '/', [activeDetail])
+      .then((found) => {
+        if (!cancelled) setDetailFindings(found.filter((d) => d.code.startsWith('a11y/')));
+      })
+      .catch(() => {
+        if (!cancelled) setDetailFindings([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDetail]);
   useEffect(() => {
     setDetailMissing(null);
   }, [selectionSrcs, instanceIndex]);
