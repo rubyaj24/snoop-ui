@@ -81,6 +81,16 @@ describe('withSnoop', () => {
     expect(rules['*.jsx']?.loaders[0]?.loader).toMatch(/loader\.cjs$/);
   });
 
+  it('aliases Babel optional preset to a project-relative missing-module stub', async () => {
+    const { withSnoop } = await import('../src/index.js');
+    const result = withSnoop({ turbopack: { resolveAlias: { foo: './bar.js' } } });
+    const alias = (result.turbopack as { resolveAlias: Record<string, string> }).resolveAlias;
+
+    expect(alias.foo).toBe('./bar.js');
+    const target = alias['@babel/preset-typescript/package.json'];
+    expect(target).toMatch(/^\.{1,2}\/.*missing-module\.cjs$/);
+  });
+
   it('omits dev-only wiring in production', async () => {
     process.env.NODE_ENV = 'production';
     vi.resetModules();
@@ -89,6 +99,49 @@ describe('withSnoop', () => {
 
     expect(result.turbopack).toBeUndefined();
     expect(result.rewrites).toBeUndefined();
+    // Not external in production: that would trace Snoop into the deployment.
+    expect(result.serverExternalPackages).toBeUndefined();
+
+    // Production keeps Snoop out of the Node server bundle, without tagging.
+    const webpack = result.webpack as (
+      config: Record<string, unknown>,
+      opts: unknown,
+    ) => {
+      module?: { rules?: unknown[] };
+      externals?: unknown[];
+    };
+    const server = webpack({}, { dev: false, isServer: true, nextRuntime: 'nodejs' });
+    expect(server.module?.rules).toBeUndefined();
+    expect(server.externals).toHaveLength(1);
+    const external = server.externals![0] as (
+      data: { request?: string },
+      cb: (error?: Error | null, result?: string) => void,
+    ) => void;
+    const resolved: Array<string | undefined> = [];
+    external({ request: 'snoop-ui/next' }, (_error, result) => resolved.push(result));
+    external({ request: 'react' }, (_error, result) => resolved.push(result));
+    // An inline no-op module, so nothing is required or traced into the deployment.
+    expect(resolved[0]).toMatch(/^var \{ register: function/);
+    expect(resolved[0]).not.toContain('require');
+    expect(resolved[1]).toBeUndefined();
+
+    // Client and Edge compilations are left alone.
+    expect(webpack({}, { dev: false, isServer: false }).externals).toBeUndefined();
+    expect(
+      webpack({}, { dev: false, isServer: true, nextRuntime: 'edge' }).externals,
+    ).toBeUndefined();
+  });
+
+  it('keeps the Snoop server packages external in dev, merged with the app list', async () => {
+    const { withSnoop } = await import('../src/index.js');
+    const result = withSnoop({ serverExternalPackages: ['sharp', 'snoop-ui'] });
+    expect(result.serverExternalPackages).toEqual([
+      'sharp',
+      'snoop-ui',
+      '@snoopui/adapter-next',
+      '@snoopui/core',
+      '@snoopui/runtime',
+    ]);
   });
 
   it('shares resolved options with the instrumentation hook', async () => {

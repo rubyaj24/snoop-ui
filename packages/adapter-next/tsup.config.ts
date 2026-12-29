@@ -20,7 +20,7 @@ export default defineConfig([
   {
     // Webpack and Turbopack loaders are CommonJS modules in Next.js.
     ...shared,
-    entry: ['src/loader.ts'],
+    entry: ['src/loader.ts', 'src/missing-module.ts'],
     format: ['cjs'],
     dts: false,
     clean: false,

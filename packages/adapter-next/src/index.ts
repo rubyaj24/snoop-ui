@@ -58,7 +58,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { SNOOP_HOST } from './agent-url.js';
 import { portInUseMessage, resolveAppOrigins, resolveSnoopPort } from './port.js';
-import { dirname, resolve, join } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { existsSync } from 'node:fs';
 import type {
   IncomingMessage as _IncomingMessage,
@@ -67,6 +67,13 @@ import type {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const LOADER_PATH = resolve(__dirname, 'loader.cjs');
+// Turbopack bundles Babel (through react-docgen) when it cannot externalize
+// the Snoop packages, e.g. pnpm workspace links. Babel has a literal
+// `require('@babel/preset-typescript/package.json')` on its `.cts` config
+// error path; when that optional package is not installed, Turbopack fails
+// the whole build. Alias it to a module that throws MODULE_NOT_FOUND, which is
+// what Node would do at runtime.
+const MISSING_MODULE_PATH = resolve(__dirname, 'missing-module.cjs');
 
 // Find the dashboard client directory, built by `@snoopui/adapter-vite`.
 function findClientDir(): string {
@@ -201,45 +208,35 @@ export function withSnoop(
             },
           ],
         });
-
-        // The instrumentation entry imports the Snoop server, which pulls in
-        // react-docgen and Babel. Keep those Node-only packages out of the
-        // webpack bundle. Matching by request also covers pnpm workspace
-        // symlinks whose realpath is outside node_modules.
-        if (opts.isServer && opts.nextRuntime !== 'edge') {
-          const externalizeSnoop = (
-            { request }: { request?: string },
-            callback: (error?: Error | null, result?: string) => void,
-          ) => {
-            if (request && (request === 'snoop-ui/next' || request.startsWith('@snoopui/'))) {
-              callback(undefined, `commonjs ${request}`);
-              return;
-            }
-            callback();
-          };
-
-          const existingExternals = config.externals;
-          config.externals = [
-            ...(Array.isArray(existingExternals)
-              ? existingExternals
-              : existingExternals
-                ? [existingExternals]
-                : []),
-            externalizeSnoop,
-          ];
-        }
       }
+
+      addSnoopExternals(config, opts, 'require');
 
       return typeof typedNextConfig.webpack === 'function'
         ? typedNextConfig.webpack(config, options)
         : config;
     };
 
+    // Keep the Snoop server (react-docgen, Babel) out of the server bundle for
+    // both bundlers in dev. Turbopack ignores the webpack externals above, and
+    // bundling Babel fails on its dynamic requires.
+    const existingExternalPackages = Array.isArray(nextConfig.serverExternalPackages)
+      ? (nextConfig.serverExternalPackages as string[])
+      : [];
+    result.serverExternalPackages = [
+      ...new Set([...existingExternalPackages, ...SNOOP_SERVER_PACKAGES]),
+    ];
+
     // Turbopack configuration: tag JSX in dev under `next dev --turbo`.
     // Turbopack rules are ignored by webpack and production builds.
     // See: https://nextjs.org/docs/app/api-reference/next-config-js/turbopack
     result.turbopack = {
       ...typedNextConfig.turbopack,
+      resolveAlias: {
+        // Turbopack resolves alias targets relative to the project directory.
+        '@babel/preset-typescript/package.json': projectRelative(MISSING_MODULE_PATH),
+        ...(typedNextConfig.turbopack?.resolveAlias as Record<string, unknown> | undefined),
+      },
       rules: {
         ...(typedNextConfig.turbopack?.rules as Record<string, unknown> | undefined),
         '*.tsx': {
@@ -266,9 +263,77 @@ export function withSnoop(
         },
       ];
     };
+  } else {
+    // Production: no tagging, rewrites or Turbopack rules. Only keep the Snoop
+    // packages out of the server bundle so `next build` does not try to bundle
+    // the dev server behind the instrumentation hook's NODE_ENV guard.
+    result.webpack = (config: Record<string, unknown>, opts: Record<string, unknown>) => {
+      addSnoopExternals(config, opts, 'stub');
+      return typeof typedNextConfig.webpack === 'function'
+        ? typedNextConfig.webpack(config, opts)
+        : config;
+    };
   }
 
   return result;
+}
+
+/**
+ * The instrumentation hook imports the Snoop server, which pulls in
+ * react-docgen and Babel. Keep those Node-only packages out of the Node server
+ * bundle in dev and production: `next build` still resolves the dynamic import
+ * behind the NODE_ENV guard, and Babel's dynamic requires (for example
+ * `@babel/preset-typescript`) fail to resolve when bundled. Matching by request
+ * also covers pnpm workspace symlinks whose realpath is outside node_modules.
+ *
+ * In dev the packages are loaded with `require`. In production they are
+ * replaced by an inline no-op module: nothing is required, so Next's output
+ * file tracing does not copy Snoop, react-docgen and Babel into the deployment,
+ * and an instrumentation hook without the NODE_ENV guard still does nothing.
+ */
+/** Packages that make up the Snoop dev server; never bundled into the Next server. */
+const SNOOP_SERVER_PACKAGES = [
+  'snoop-ui',
+  '@snoopui/adapter-next',
+  '@snoopui/core',
+  '@snoopui/runtime',
+] as const;
+
+const PRODUCTION_STUB =
+  'var { register: function () {}, withSnoop: function (config) { return config; } }';
+
+function projectRelative(path: string): string {
+  const relativePath = relative(process.cwd(), path).split(sep).join('/');
+  return relativePath.startsWith('.') ? relativePath : `./${relativePath}`;
+}
+
+function addSnoopExternals(
+  config: Record<string, unknown>,
+  opts: Record<string, unknown>,
+  mode: 'require' | 'stub',
+): void {
+  if (!opts.isServer || opts.nextRuntime === 'edge') return;
+
+  const externalizeSnoop = (
+    { request }: { request?: string },
+    callback: (error?: Error | null, result?: string) => void,
+  ) => {
+    if (request && (request === 'snoop-ui/next' || request.startsWith('@snoopui/'))) {
+      callback(undefined, mode === 'require' ? `commonjs ${request}` : PRODUCTION_STUB);
+      return;
+    }
+    callback();
+  };
+
+  const existingExternals = config.externals;
+  config.externals = [
+    ...(Array.isArray(existingExternals)
+      ? existingExternals
+      : existingExternals
+        ? [existingExternals]
+        : []),
+    externalizeSnoop,
+  ];
 }
 
 export async function startSnoopServer(opts: {
