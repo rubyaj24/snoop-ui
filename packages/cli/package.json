@@ -9,6 +9,7 @@
   },
   "type": "module",
   "description": "Snoop CLI - init, scan, check commands",
+  "homepage": "https://snoopui.vercel.app",
   "bin": {
     "snoop": "./dist/cli.js"
   },

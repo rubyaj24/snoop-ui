@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "description": "INTERNAL: Next.js adapter for Snoop. Install snoop-ui and import snoop-ui/next instead.",
+  "homepage": "https://snoopui.vercel.app",
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
