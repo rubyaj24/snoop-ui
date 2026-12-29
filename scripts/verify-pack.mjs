@@ -52,7 +52,7 @@ for (const pkg of publishablePackages) {
     continue;
   }
 
-  tarballs.push({ pkg, path: destPath });
+  tarballs.push({ pkg, name: info.name, path: destPath });
   console.log(`✅ Packed: ${destPath}`);
 }
 
@@ -107,12 +107,22 @@ if (!hasError) {
     dependencies: {},
   };
 
-  for (const { pkg, path: tarballPath } of tarballs) {
-    const name = pkg.split('/').pop();
+  for (const { name, path: tarballPath } of tarballs) {
     testPkgJson.dependencies[name] = `file:${tarballPath}`;
   }
 
   writeFileSync(join(testDir, 'package.json'), JSON.stringify(testPkgJson, null, 2));
+
+  // Resolve Snoop's own packages to these tarballs everywhere, including as
+  // dependencies of each other. Otherwise pnpm fetches them from npm, which
+  // fails before a release is published and tests the old version after.
+  const overrides = tarballs
+    .map(
+      ({ name, path: tarballPath }) =>
+        `  ${JSON.stringify(name)}: ${JSON.stringify(`file:${tarballPath}`)}`,
+    )
+    .join('\n');
+  writeFileSync(join(testDir, 'pnpm-workspace.yaml'), `overrides:\n${overrides}\n`);
 
   // Install with pnpm using local packages
   const installResult = spawnSync('pnpm', ['install', '--shamefully-hoist'], {
