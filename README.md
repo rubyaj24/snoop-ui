@@ -1,7 +1,7 @@
 # Snoop
 
 <div align="center">
-  <img width="763" height="237" alt="Snoop banner" src="docs/assets/brand/snoop-banner.png" />
+  <img width="720" alt="Snoop banner" src="docs/assets/brand/snoop-logo-banner.png" />
 </div>
 
 <p align="center">
