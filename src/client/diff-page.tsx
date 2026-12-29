@@ -1,4 +1,4 @@
-import type { ComponentChildren } from 'preact';
+import { Fragment, type ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Manifest } from '@snoopui/core/schema/manifest.js';
 
@@ -636,8 +636,7 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
                           items={Object.entries(diff.usageMap.added)}
                           renderItem={([target, renderers]) => (
                             <span class="diff-usage diff-added">
-                              <code>{target}</code> ←{' '}
-                              {renderers.map((r: string) => <code key={r}>{r}</code>).join(', ')}
+                              <code>{target}</code> ← <CodeList items={renderers} />
                             </span>
                           )}
                           emptyMessage="No usage added"
@@ -647,8 +646,7 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
                           items={Object.entries(diff.usageMap.removed)}
                           renderItem={([target, renderers]) => (
                             <span class="diff-usage diff-removed">
-                              <code>{target}</code> ←{' '}
-                              {renderers.map((r: string) => <code key={r}>{r}</code>).join(', ')}
+                              <code>{target}</code> ← <CodeList items={renderers} />
                             </span>
                           )}
                           emptyMessage="No usage removed"
@@ -672,6 +670,20 @@ export function DiffPage({ manifest, onBack }: DiffPageProps) {
           </div>
         )}
       </section>
+    </>
+  );
+}
+
+/** Inline list of identifiers as `<code>` elements separated by commas. */
+function CodeList({ items }: { items: readonly string[] }) {
+  return (
+    <>
+      {items.map((item, index) => (
+        <Fragment key={item}>
+          {index > 0 && ', '}
+          <code>{item}</code>
+        </Fragment>
+      ))}
     </>
   );
 }
