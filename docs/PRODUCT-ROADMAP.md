@@ -206,19 +206,19 @@ Storybook is an optional integration and a source of component stories, not a ma
 
 ## 5. Feature domains
 
-| Domain                  | Responsibility                                                                 |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| Project intelligence    | Detect frameworks, bundlers, languages, workspaces and project structure       |
-| Static analysis         | Parse source, discover components, usages, dependencies and styles             |
-| Runtime inspection      | Observe rendered DOM, geometry, computed styles and interactions               |
-| Component laboratory    | Isolate components, edit props, create variants and scenarios                  |
-| Visual inspection       | Measure layout, inspect styles, compare screenshots and view responsive output |
-| Testing orchestration   | Integrate component, browser, visual and accessibility tests                   |
+| Domain                  | Responsibility                                                                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Project intelligence    | Detect frameworks, bundlers, languages, workspaces and project structure                                                                                                                         |
+| Static analysis         | Parse source, discover components, usages, dependencies and styles                                                                                                                               |
+| Runtime inspection      | Observe rendered DOM, geometry, computed styles and interactions                                                                                                                                 |
+| Component laboratory    | Isolate components, edit props, create variants and scenarios                                                                                                                                    |
+| Visual inspection       | Measure layout, inspect styles, compare screenshots and view responsive output                                                                                                                   |
+| Testing orchestration   | Integrate component, browser, visual and accessibility tests                                                                                                                                     |
 | Codebase intelligence   | Discover component similarities, structural and style duplication, design inconsistencies, dependency patterns and unused candidates. Connect each finding to source, usage and runtime evidence |
-| Source editing          | Propose and apply reviewed source changes                                      |
-| Agent                   | Explain, plan and propose context-aware changes using Snoop evidence           |
-| Source control          | Git status, diff, staging, commits, branches, fetch, pull and push             |
-| Development environment | Manage local dev processes, terminal output and build/test commands            |
+| Source editing          | Propose and apply reviewed source changes                                                                                                                                                        |
+| Agent                   | Explain, plan and propose context-aware changes using Snoop evidence                                                                                                                             |
+| Source control          | Git status, diff, staging, commits, branches, fetch, pull and push                                                                                                                               |
+| Development environment | Manage local dev processes, terminal output and build/test commands                                                                                                                              |
 
 ---
 
@@ -367,16 +367,16 @@ No similarity engine in this release; similarity detection belongs to 0.9.
 
 This release surfaces, connects and deepens existing capabilities. It does not reimplement their rules. The Intelligence view and the new similarity analysis read the existing finding and evidence APIs.
 
-| Capability             | Existing foundation                                                | 0.9 evolution                           |
-| ---------------------- | ------------------------------------------------------------------ | --------------------------------------- |
-| Structural duplication | `component/extract-candidate`                                      | Similarity analysis and visual grouping |
-| Unused components      | Usage map and dead-code status                                     | Connected intelligence presentation     |
-| Style redundancy       | `style/redundant-rules`, `token/duplicate`                         | Cross-component style patterns          |
-| Token inconsistencies  | `token/hardcoded-match`, `token/near-match`, `token/overridden`    | Visual deviation analysis               |
-| Dependencies           | Usage graph, impact ("affects N places"), token dependency graph   | Connected relationship exploration      |
-| Component similarity   | —                                                                  | New: structural, style and usage evidence |
-| Visual clusters        | —                                                                  | New                                     |
-| Intelligence view      | —                                                                  | New workspace route                     |
+| Capability             | Existing foundation                                              | 0.9 evolution                             |
+| ---------------------- | ---------------------------------------------------------------- | ----------------------------------------- |
+| Structural duplication | `component/extract-candidate`                                    | Similarity analysis and visual grouping   |
+| Unused components      | Usage map and dead-code status                                   | Connected intelligence presentation       |
+| Style redundancy       | `style/redundant-rules`, `token/duplicate`                       | Cross-component style patterns            |
+| Token inconsistencies  | `token/hardcoded-match`, `token/near-match`, `token/overridden`  | Visual deviation analysis                 |
+| Dependencies           | Usage graph, impact ("affects N places"), token dependency graph | Connected relationship exploration        |
+| Component similarity   | —                                                                | New: structural, style and usage evidence |
+| Visual clusters        | —                                                                | New                                       |
+| Intelligence view      | —                                                                | New workspace route                       |
 
 Scope:
 
