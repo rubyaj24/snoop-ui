@@ -9,7 +9,7 @@ export default defineConfig({
   splitting: false,
   sourcemap: true,
   clean: true,
-  external: ['vite', '@snoopui/core', '@snoopui/unplugin', '@snoopui/runtime', 'axe-core'],
+  external: ['vite', '@snoopui/core', '@snoopui/runtime', 'axe-core'],
   platform: 'node',
   target: 'node22',
   tsconfig: './tsconfig.json',

@@ -19,8 +19,7 @@
     "noEmit": true,
     "types": ["node"],
     "paths": {
-      "@snoopui/core/*": ["../core/src/*"],
-      "@snoopui/unplugin/*": ["../unplugin/src/*"]
+      "@snoopui/core/*": ["../core/src/*"]
     }
   },
   "include": ["src/**/*", "tests/**/*"],

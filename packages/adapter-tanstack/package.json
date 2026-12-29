@@ -28,7 +28,6 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@snoopui/unplugin": "workspace:*",
     "@snoopui/core": "workspace:*"
   },
   "peerDependencies": {
