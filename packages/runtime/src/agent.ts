@@ -65,6 +65,7 @@ async function run(options: AgentOptions): Promise<void> {
     isolateEnabled: false,
     axeCore: null,
     axeUnavailable: false,
+    axeQueue: Promise.resolve(),
     pseudoStates: new Map(),
   };
 
@@ -175,15 +176,24 @@ async function run(options: AgentOptions): Promise<void> {
     // finds violations.
     send({ kind: 'detail', detail });
 
-    // Run axe-core if available (for a11y/axe rule)
-    const axe = await ensureAxeCore();
-    if (axe) {
+    // Run axe-core if available (for a11y/axe rule). Runs are queued because
+    // axe rejects a second `run` while one is in progress; without the queue a
+    // quick change of selection would silently lose the newer result.
+    const isCurrent = () =>
+      state.selectedSrcs[0] === src && (nth === undefined || state.selectedNth === nth);
+    const run = state.axeQueue.then(async () => {
+      // Skip selections that were replaced while waiting for the queue.
+      if (!isCurrent()) return;
+      const axe = await ensureAxeCore();
+      if (!axe) return;
       try {
         const results = await axe.run(element, {
           runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'best-practice'] },
           resultTypes: ['violations'],
         });
-        if (results.violations.length > 0) {
+        // The selection may have moved while axe ran; a stale result would
+        // replace the detail of the newer selection.
+        if (results.violations.length > 0 && isCurrent()) {
           const withAxe: ElementDetail = { ...detail };
           withAxe.axeViolations = results.violations.map(
             (v: { id: string; description: string; impact: string }) => ({
@@ -192,16 +202,15 @@ async function run(options: AgentOptions): Promise<void> {
               impact: v.impact,
             }),
           );
-          // The selection may have moved while axe ran; a stale result would
-          // replace the detail of the newer selection.
-          if (state.selectedSrcs[0] === src && (nth === undefined || state.selectedNth === nth)) {
-            send({ kind: 'detail', detail: withAxe });
-          }
+          send({ kind: 'detail', detail: withAxe });
         }
       } catch {
-        // Ignore axe errors
+        // axe errors (for example on a detached element) leave the styles
+        // detail as the answer.
       }
-    }
+    });
+    state.axeQueue = run;
+    await run;
   }
 
   function ensureOverlay(): Overlay {
@@ -561,6 +570,11 @@ interface State {
   axeCore: AxeCore | null;
   /** Set once axe-core failed to load, so the agent stops retrying. */
   axeUnavailable: boolean;
+  /**
+   * Tail of the axe-core run queue. axe allows one `run` at a time and rejects
+   * a concurrent call, so runs for successive selections are chained.
+   */
+  axeQueue: Promise<void>;
   /** Pseudo-states currently forced on elements. Key is src, value is set of pseudo-states. */
   pseudoStates: Map<string, Set<PseudoState>>;
 }
