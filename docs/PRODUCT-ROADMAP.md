@@ -20,7 +20,11 @@
 
 **Snoop — The visual workspace for your codebase.**
 
-Snoop is a local-first, framework-aware developer platform for understanding, exploring, inspecting, testing and improving the UI of an existing or new application.
+Snoop is a local-first, deterministic visual intelligence workspace for frontend codebases. It helps developers understand how their applications are structured, discover patterns and relationships, identify duplication and inconsistencies, and inspect how source code translates into rendered interfaces.
+
+Snoop connects source code, component architecture, runtime behaviour, styles, design tokens and diagnostics through an interactive visual workspace.
+
+Much of this intelligence already exists as scanner output, rules and runtime measurements. The direction from here is to make it visible, connected, comparable and more useful, not to build a second analysis engine.
 
 It connects four things that are usually disconnected:
 
@@ -37,7 +41,8 @@ Snoop is not just a React component inspector, Storybook replacement, AI prompt-
 - **npm-first, workspace-led:** project integration is delivered through npm/CLI packages; the local web workspace is the main product interface.
 - **Local-first:** core scanning and inspection work locally. No telemetry or mandatory cloud service.
 - **Framework-aware, not React-locked:** React is the reference implementation first; the architecture permits additional framework adapters.
-- **Evidence before AI:** deterministic analysis identifies issues. AI is optional and works from real project context.
+- **No AI in core:** discovery, analysis, diagnostics and intelligence work deterministically and locally. AI, if introduced later, is optional and consumes evidence that Snoop generated.
+- **Evidence-based intelligence:** every finding shows why it was reported. Similarity is not proof of duplication, and a recommendation never silently becomes a source change.
 - **Review before write:** source modifications, package changes and Git operations are visible and explicitly approved.
 - **Integrate rather than reinvent:** use established tools for testing, stories and Git where appropriate.
 - **Capability transparency:** show what Snoop can inspect accurately, what requires setup and what is unsupported.
@@ -116,6 +121,8 @@ Provide two complementary navigation modes.
 - Unused-component candidates.
 - Components with findings.
 - Recently inspected components.
+- Similar components and component groups.
+- Dependency relationships.
 
 Do not conflate a component definition, a source usage and a runtime-rendered instance. They are separate entities and should be navigable.
 
@@ -133,6 +140,8 @@ The central canvas is the main working area:
 - Box-model and spacing visualization.
 - Geometry, alignment, typography, radius, border and shadow inspection.
 - Screenshot capture and comparison.
+- Side-by-side component and instance comparison.
+- Visual clusters and consistency overlays.
 
 ### Right — Inspector
 
@@ -148,10 +157,15 @@ Context-sensitive tabs:
 - **Accessibility:** semantic and accessibility findings.
 - **Events:** supported interactions and event information.
 - **History:** observations and changes.
+- **Intelligence:** similarity evidence, style differences, usage relationships and design-token deviations for the selection.
 
 Workspace-wide tools should include Select, Measure, Inspect, Responsive preview, Interact, Screenshot, Test, Ask agent and Source control.
 
 The interface should prioritize the explorer, canvas and inspector. Avoid turning the workspace into a crowded admin dashboard.
+
+### Workspace-level Intelligence view
+
+A route that gives a project-wide overview: duplication candidates, design-system inconsistencies, style duplication, dependency relationships, unused-component candidates and visual patterns. It is a presentation layer over the same finding model the explorer, canvas and inspector use, not a separate dashboard or subsystem. Every entry links back to the component, usage, rendered instance and source.
 
 ---
 
@@ -200,7 +214,7 @@ Storybook is an optional integration and a source of component stories, not a ma
 | Component laboratory    | Isolate components, edit props, create variants and scenarios                  |
 | Visual inspection       | Measure layout, inspect styles, compare screenshots and view responsive output |
 | Testing orchestration   | Integrate component, browser, visual and accessibility tests                   |
-| Codebase intelligence   | Detect duplication, unused candidates, style drift and dependency issues       |
+| Codebase intelligence   | Discover component similarities, structural and style duplication, design inconsistencies, dependency patterns and unused candidates. Connect each finding to source, usage and runtime evidence |
 | Source editing          | Propose and apply reviewed source changes                                      |
 | Agent                   | Explain, plan and propose context-aware changes using Snoop evidence           |
 | Source control          | Git status, diff, staging, commits, branches, fetch, pull and push             |
@@ -211,6 +225,16 @@ Storybook is an optional integration and a source of component stories, not a ma
 ## 6. Release roadmap
 
 This is the product release sequence. It intentionally changes the sequencing of the older 0.x feature roadmap so the workspace becomes useful before more analysis features are added.
+
+**Progression at a glance:**
+
+1. **0.6 Workspace Foundation:** reliable project understanding.
+2. **0.7 Component Laboratory:** component exploration, isolation and calm-by-default diagnostics (baseline).
+3. **0.8 Visual Inspection:** visual comparison, responsive inspection and consistency views.
+4. **0.9 Visual Codebase Intelligence:** similarity, clustering and one connected intelligence view.
+5. **0.10 Repository Workflow:** development and repository operations (deferred, see the status note).
+6. **0.11 Contextual Agent:** optional assistance grounded in Snoop's evidence (deferred, see the status note).
+7. **1.0 Stable Visual Developer Platform.**
 
 These are milestone targets, not deadlines. Do not advance a release because a calendar date has arrived; advance when its release gate is met.
 
@@ -305,13 +329,15 @@ Scope:
 
 **Workbench slices in this release:** CW-2 (prop overrides, class/style previews, then source write-back) and the providers/fixtures half of CW-4. Source write-back is user-triggered only and ships with every AGENTS.md rail: preview diff, byte-for-byte undo, stale-file refusal, dirty-git warning, dev-only; each rail has a test that fails without it, and write-back gets its own design document before code. Also: make axe-core (654 kB) an optional peer with a "not installed" hint, since it changes install instructions.
 
+**Baseline foundation (calm by default):** apply `.snoop/baseline.json` so known findings are hidden by default with a visible "N known" count, newly introduced findings are shown, and fingerprints stay stable across line shifts. This lands before the intelligence features add findings. CLI enforcement (`snoop check`, `--update-baseline`) stays in 0.9 unless it fits without expanding this release.
+
 Prereleases run on a `next` branch in changesets pre mode under the `next` dist-tag; 0.6.x stays stable.
 
 **Release gate:** Select a supported component and open an isolated preview; change supported props/data and see the preview update; reuse existing Storybook stories when available; clearly report components that cannot be isolated automatically.
 
 ### 0.8.0 — Visual Inspection and Responsive Testing
 
-**Outcome:** Developers can inspect actual rendered UI and understand where its visual properties come from.
+**Outcome:** Developers can inspect actual rendered UI, understand where its visual properties come from, and visually compare and understand inconsistencies across the application.
 
 Scope:
 
@@ -324,31 +350,52 @@ Scope:
 - Overflow, clipping and layout diagnostics.
 - Cascade inspection and token impact features (already implemented in 0.5.0; see `0.6-cascade-impact-plan.md`). Remaining work here is integrating them into the workspace, not building them.
 - Light/dark and provider-aware preview improvements.
+- Side-by-side component and instance comparison.
+- Visual consistency and design-token deviation views over the existing token rules.
+- Clearer visual presentation of existing cascade and style findings.
+- Navigation between affected components and their source.
+
+No similarity engine in this release; similarity detection belongs to 0.9.
 
 **Workbench slices in this release:** the rest of CW-4: responsive and theme controls on the canvas, Vite/Next canvas parity tests, and performance and bundle gates for the isolated canvas.
 
 **Release gate:** Select an element and inspect accurate measured geometry; trace styles to source where evidence supports it; distinguish exact, inferred and unavailable source mappings; compare supported viewport outputs.
 
-### 0.9.0 — Testing and Quality
+### 0.9.0 — Visual Codebase Intelligence
 
-**Outcome:** Developers can run and understand meaningful frontend checks from Snoop.
+**Outcome:** Developers can discover and understand structural and visual patterns across their frontend codebase through one connected intelligence workspace.
+
+This release surfaces, connects and deepens existing capabilities. It does not reimplement their rules. The Intelligence view and the new similarity analysis read the existing finding and evidence APIs.
+
+| Capability             | Existing foundation                                                | 0.9 evolution                           |
+| ---------------------- | ------------------------------------------------------------------ | --------------------------------------- |
+| Structural duplication | `component/extract-candidate`                                      | Similarity analysis and visual grouping |
+| Unused components      | Usage map and dead-code status                                     | Connected intelligence presentation     |
+| Style redundancy       | `style/redundant-rules`, `token/duplicate`                         | Cross-component style patterns          |
+| Token inconsistencies  | `token/hardcoded-match`, `token/near-match`, `token/overridden`    | Visual deviation analysis               |
+| Dependencies           | Usage graph, impact ("affects N places"), token dependency graph   | Connected relationship exploration      |
+| Component similarity   | —                                                                  | New: structural, style and usage evidence |
+| Visual clusters        | —                                                                  | New                                     |
+| Intelligence view      | —                                                                  | New workspace route                     |
 
 Scope:
 
-- Vitest integration for unit/component tests.
-- Storybook test integration where configured.
-- Playwright integration for browser and end-to-end tests.
-- Accessibility checks using axe-core.
-- Visual regression workflows.
-- Saved test scenarios and route-level checks.
-- Test results linked to components/routes where evidence permits.
-- Test execution and failure output in the workspace.
+- Component similarity detection using structural, style and usage evidence.
+- Visual clustering of similar components and instances, and comparison workflows.
+- The Intelligence view, bringing existing diagnostics and analysis together.
+- Connected views for duplication, unused candidates, style redundancy, token inconsistencies and dependency relationships.
+- Navigation from each finding to components, usages, rendered instances and source.
 
-**Baseline and `snoop check`:** apply `.snoop/baseline.json` (known issues hidden with a "N known" count, new issues visible, fingerprints stable across line shifts), add `snoop check` (non-zero exit on non-baselined diagnostics at the configured severity) and `snoop scan --update-baseline`. Open decision: ship here, or pull forward to 0.7 because AGENTS.md treats the baseline as a "calm by default" principle and a release gate.
+**Explainability:** findings extend the existing model rather than adding a new classification. Each intelligence finding exposes `EXTRACTED` or `INFERRED`, severity, confidence, supporting evidence, known limitations, and related components and usages. Two visually similar components may behave differently, so similarity is reported as an inference with its evidence, never as a confirmed duplicate.
 
-**Release gate:** Run supported checks from Snoop; show actionable test results and relevant source/component context; make clear which checks were not run and why.
+**Testing and quality integrations (carried over):** Vitest, Storybook test, Playwright (as an optional separate package) and axe-core integrations, visual regression workflows, saved scenarios and route-level checks, test results linked to components and routes, and CLI enforcement: `snoop check` (non-zero exit on non-baselined diagnostics at the configured severity) and `snoop scan --update-baseline`. Do not build a new general-purpose test runner; Snoop orchestrates established tools.
 
-Do not build a new general-purpose test runner. Snoop orchestrates established tools and presents their results.
+**Release gate:**
+
+- Similarity and cluster findings show their evidence, confidence and limitations, and are measured against a fixture with known similar and dissimilar components.
+- The Intelligence view reuses the workspace APIs and finding model, and is lazy-loaded with its visualisations kept out of the initial workspace bundle.
+- `pnpm bundle:size` on the production build stays within the existing 150 kB dashboard JavaScript budget. Lazy loading alone is not proof.
+- Supported checks run from Snoop with actionable results, and Snoop says which checks were not run and why.
 
 ### 0.10.0 — Repository Workflow
 
@@ -395,7 +442,7 @@ Scope:
 
 **Release gate:** Agent actions are grounded in source/runtime evidence; every source modification is reviewable; no silent write-back or remote Git operation; the developer can reject or revert proposed changes.
 
-### 1.0.0 — Stable React Developer Platform
+### 1.0.0 — Stable Visual Developer Platform
 
 **Outcome:** Snoop is dependable for daily development in its documented supported environments.
 
@@ -599,6 +646,7 @@ Recommended release practices:
 10. Do not start Electron before the local web workspace has proven its value.
 11. Do not advertise framework support beyond what is tested.
 12. Update this roadmap when a product decision changes; record why and which milestone is affected.
+13. **Intelligence must be explainable:** every automated finding exposes its supporting evidence, confidence and limitations. Similarity, duplication and inconsistency findings are candidates for developer review, not definitive conclusions or automatic modifications.
 
 ### Definition of done for a milestone
 

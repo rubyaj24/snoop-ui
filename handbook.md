@@ -4,11 +4,11 @@ The working reference for building Snoop, a local-first component workbench for 
 
 ## 1. Positioning
 
-**One line:** A Storybook that reads your repo directly — every component in a live canvas, with real props, real style sources, and its tests.
+**One line:** A deterministic visual intelligence workspace for frontend codebases. It starts as a Storybook that reads your repo directly (every component in a live canvas, with real props, real style sources and its tests) and connects that to the patterns, duplication and inconsistencies across the codebase.
 
 **Explainer:** Install `snoop-ui`, open `/ui`, pick any exported component from the left sidebar, and inspect or override it in the center canvas while the right sidebar shows its props, measured geometry, winning CSS rules with file and line, deterministic diagnostics, and per-component test results. No hand-written stories, no AI, no telemetry, dev only.
 
-**Audience:** React developers maintaining an existing app with Tailwind, CSS Modules, or design tokens — debugging "why is this 13px and where do I change it?", previewing prop/styling overrides, and cleaning up drift and dead code. Secondary: tech leads and reviewers who want baseline-gated diagnostics and per-component test results.
+**Audience:** React developers maintaining an existing app with Tailwind, CSS Modules, or design tokens — debugging "why is this 13px and where do I change it?", previewing prop/styling overrides, and finding drift, duplication and dead code. Every finding shows its evidence and confidence; similarity is a candidate for review, never proof of duplication. Secondary: tech leads and reviewers who want baseline-gated diagnostics and per-component test results.
 
 ### Competitive landscape
 
