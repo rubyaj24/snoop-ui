@@ -51,11 +51,10 @@ These often represent real bugs that don't crash but degrade functionality.
 
 ## Baseline support
 
-```json
-{
-  "console/error": ["src/ApiClient.tsx:useEffect:API request failed"]
-}
-```
+Baselines are not applied yet: `baseline` in `snoop.config.ts` only reserves the
+path. Each finding carries a `fingerprint` that a baseline will match once it
+lands; see [Baseline](../README.md#baseline). Until then, mute the rule in
+config.
 
 ## Configuration
 

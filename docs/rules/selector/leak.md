@@ -61,11 +61,10 @@ Scope selectors to a specific context:
 
 ## Baseline support
 
-```json
-{
-  "selector/leak": ["globals.css:button", "globals.css:.card", "globals.css:img"]
-}
-```
+Baselines are not applied yet: `baseline` in `snoop.config.ts` only reserves the
+path. Each finding carries a `fingerprint` that a baseline will match once it
+lands; see [Baseline](../README.md#baseline). Until then, mute the rule in
+config.
 
 ## Configuration
 

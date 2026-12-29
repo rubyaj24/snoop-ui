@@ -79,8 +79,9 @@ Exit behavior:
   scan warnings. Per-file errors are reported in the manifest.
 - `check` (v1) will exit non-zero when new diagnostics exceed the configured
   severity.
-- `--update-baseline` and `--report` are not implemented yet. The baseline is M5
-  work; the single-file report is an M6 stretch goal.
+- `--update-baseline` and `--report` are not implemented yet. Diagnostics carry
+  fingerprints, but no baseline is applied; the single-file report is a stretch
+  goal.
 
 ## Environment
 

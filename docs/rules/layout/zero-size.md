@@ -47,14 +47,10 @@ Zero-size elements are typically bugs:
 
 ## Baseline support
 
-```json
-{
-  "layout/zero-size": [
-    "src/App.tsx:10:src/Header.tsx:5:0x20",
-    "src/App.tsx:10:src/Footer.tsx:5:100x0"
-  ]
-}
-```
+Baselines are not applied yet: `baseline` in `snoop.config.ts` only reserves the
+path. Each finding carries a `fingerprint` that a baseline will match once it
+lands; see [Baseline](../README.md#baseline). Until then, mute the rule in
+config.
 
 ## Configuration
 

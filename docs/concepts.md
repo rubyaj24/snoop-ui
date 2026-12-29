@@ -65,7 +65,8 @@ more coverage.
 
 A baseline stores fingerprints of known diagnostics so a first scan is not a
 wall of warnings. The fingerprint intentionally excludes line numbers, so an
-edit elsewhere in the file does not resurface an issue.
+edit elsewhere in the file does not resurface an issue. Baselines are not applied
+yet; see [Baseline](rules/README.md#baseline).
 
 ## Dev-only model
 

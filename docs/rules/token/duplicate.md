@@ -44,13 +44,10 @@ Consolidate the token definition to a single location (typically a central `toke
 
 ## Baseline support
 
-Add to `.snoop/baseline.json` to mute known duplicates during migration.
-
-```json
-{
-  "token/duplicate": ["tokens.css:--color-accent:legacy-theme.css:--color-accent"]
-}
-```
+Baselines are not applied yet: `baseline` in `snoop.config.ts` only reserves the
+path. Each finding carries a `fingerprint` that a baseline will match once it
+lands; see [Baseline](../README.md#baseline). Until then, mute the rule in
+config.
 
 ## Configuration
 
