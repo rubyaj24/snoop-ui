@@ -52,8 +52,9 @@ except the local bridge.
   `layout/zero-size`, `layout/overflow`) over elements the dashboard posts and
   returns diagnostics. It needs the session token in `x-snoop-token`, rejects any
   request with a cross-origin `Origin`, sends no CORS headers, accepts at most 2 MB
-  and 5000 elements, and writes nothing. `a11y/contrast` and `a11y/axe` are not
-  run there because they need per-element detail that measurements do not carry.
+  and 5000 elements, and writes nothing. The dashboard also posts the selected
+  element's detail there, so `a11y/contrast` and `a11y/axe` run on the selected
+  element only.
 - `GET /__snoop/tests?component=<id>` runs the project's own tests for one
   component. It has the same guards as `/__snoop/measured` (session token,
   same-origin only, no CORS). The component must be in the manifest; Snoop then

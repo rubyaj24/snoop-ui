@@ -68,10 +68,11 @@ export const RULE_NAMES: RuleName[] = [
  * override from a caller wins. `'off'` always disables a rule.
  */
 /**
- * Rules that only need `MeasuredElement` data, so a route sweep can run them on
- * measurements posted by the dashboard. `a11y/contrast` and `a11y/axe` are
- * excluded because they need per-element `ElementDetail` (computed colours and
- * axe results), which a `MeasuredElement` does not carry.
+ * Rules that run on measurements posted by the dashboard. The layout and
+ * error rules use plain `MeasuredElement` data from a route sweep. The two
+ * accessibility rules need the computed colours and axe results of an
+ * `ElementDetail`, so they only find something when the dashboard posts the
+ * selected element's detail; on sweep measurements they stay quiet.
  */
 export const MEASURED_RULE_NAMES: readonly RuleName[] = [
   'layout/proximity',
@@ -80,6 +81,8 @@ export const MEASURED_RULE_NAMES: readonly RuleName[] = [
   'image/failed',
   'layout/zero-size',
   'layout/overflow',
+  'a11y/contrast',
+  'a11y/axe',
 ];
 
 /** Run only the measured rules. Config severity and `'off'` are honoured. */
@@ -555,7 +558,19 @@ function runTokenDuplicate(context: RuleContext): RuleResult {
   return { diagnostics };
 }
 
-/** Detect local values that shadow token definitions. */
+/** Selectors that define tokens globally. */
+const TOKEN_ROOT_SELECTOR = /^(?::root|html|:host|body)$/i;
+/** Selectors and at-rules that deliberately re-theme tokens. */
+const THEME_SELECTOR =
+  /(?:^|[\s,(])(?:\.dark|\.light|\.theme-[\w-]+|\[data-(?:theme|mode|color-scheme)[^\]]*\]|:root\[|:root\.|html\[|html\.)/i;
+
+/**
+ * Detect a design token (a custom property defined at the root or in a token
+ * file) that a scoped selector re-declares with a different value, so that
+ * subtree silently stops following the design system. Theme overrides such as
+ * `.dark`, `[data-theme]` or `@media (prefers-color-scheme)` are expected and
+ * not reported. Literal values that equal a token are `token/hardcoded-match`.
+ */
 function runTokenOverridden(context: RuleContext): RuleResult {
   const { manifest, styleIndex } = context;
   const diagnostics: Diagnostic[] = [];
@@ -565,37 +580,37 @@ function runTokenOverridden(context: RuleContext): RuleResult {
     tokens.set(token, normalizeTokenValue(value));
   }
   for (const rule of styleIndex.rules) {
+    if (!TOKEN_ROOT_SELECTOR.test(rule.selector.trim()) || rule.atRules.length > 0) continue;
     for (const declaration of rule.declarations) {
-      if (declaration.property.startsWith('--')) {
+      if (declaration.property.startsWith('--') && !tokens.has(declaration.property)) {
         tokens.set(declaration.property, normalizeTokenValue(declaration.value));
       }
     }
   }
 
   for (const rule of styleIndex.rules) {
-    for (const declaration of rule.declarations) {
-      if (declaration.property.startsWith('--')) continue;
-      if (declaration.value.includes('var(')) continue;
+    const selector = rule.selector.trim();
+    if (TOKEN_ROOT_SELECTOR.test(selector) || THEME_SELECTOR.test(selector)) continue;
+    if (rule.atRules.some((atRule) => /prefers-color-scheme/i.test(atRule))) continue;
 
-      const normalized = normalizeTokenValue(declaration.value);
-      for (const [token, tokenValue] of tokens) {
-        if (normalized === tokenValue && token !== declaration.property) {
-          diagnostics.push({
-            code: 'token/overridden',
-            severity: 'warning',
-            confidence: 'INFERRED',
-            file: rule.file,
-            range: {
-              start: { line: declaration.line, col: declaration.col },
-              end: { line: declaration.line, col: declaration.col + declaration.value.length },
-            },
-            message: `${declaration.property}: ${declaration.value} overrides token ${token}. Use var(${token}) instead.`,
-            fix: { kind: 'replace', text: `var(${token})` },
-            fingerprint: `token/overridden:${rule.file}:${declaration.property}:${token}`,
-          });
-          break;
-        }
-      }
+    for (const declaration of rule.declarations) {
+      if (!declaration.property.startsWith('--')) continue;
+      const tokenValue = tokens.get(declaration.property);
+      if (tokenValue === undefined) continue;
+      if (normalizeTokenValue(declaration.value) === tokenValue) continue;
+
+      diagnostics.push({
+        code: 'token/overridden',
+        severity: 'warning',
+        confidence: 'INFERRED',
+        file: rule.file,
+        range: {
+          start: { line: declaration.line, col: declaration.col },
+          end: { line: declaration.line, col: declaration.col + declaration.property.length },
+        },
+        message: `${selector} redefines token ${declaration.property} as ${declaration.value}, so this subtree no longer follows the design system. Remove the override or add a new token.`,
+        fingerprint: `token/overridden:${rule.file}:${selector}:${declaration.property}`,
+      });
     }
   }
 
@@ -846,7 +861,18 @@ function runOverflowElement(context: RuleContext): RuleResult {
   return { diagnostics };
 }
 
-/** Detect text contrast below WCAG AA threshold. */
+/**
+ * WCAG AA "large text": at least 24px, or at least 18.66px (14pt) and bold.
+ * Large text needs 3:1; other text needs 4.5:1.
+ */
+export function isLargeText(fontSize: string | undefined, fontWeight: string | undefined): boolean {
+  const size = Number.parseFloat(fontSize ?? '');
+  if (!Number.isFinite(size)) return false;
+  const weight = fontWeight === 'bold' ? 700 : Number.parseFloat(fontWeight ?? '400');
+  return size >= 24 || (size >= 18.66 && weight >= 700);
+}
+
+/** Detect text contrast below WCAG AA (4.5:1, or 3:1 for large text). */
 function runContrastCheck(context: RuleContext): RuleResult {
   const { measuredElements } = context;
   const diagnostics: Diagnostic[] = [];
@@ -857,41 +883,67 @@ function runContrastCheck(context: RuleContext): RuleResult {
     const style = element as MeasuredElement & {
       computedColor?: string;
       computedBackgroundColor?: string;
+      style?: Record<string, string>;
     };
-    const color = style.computedColor;
-    const bgColor = style.computedBackgroundColor;
-    if (!color || !bgColor) continue;
+    if (!style.computedColor || !style.computedBackgroundColor) continue;
 
-    const ratio = contrastRatio(parseColor(color), parseColor(bgColor));
-    if (ratio < 4.5) {
-      const location = parseSourceLocation(element.src);
-      if (!location) continue;
+    const background = parseColor(style.computedBackgroundColor);
+    const text = parseColor(style.computedColor);
+    // An unparsed colour, or a transparent or translucent background (which
+    // shows whatever is behind the element, unmeasured), means the real
+    // contrast is unknown, so the element is skipped.
+    if (!background || !text || background.a < 1) continue;
+    const foreground = blend(text, background);
 
-      diagnostics.push({
-        code: 'a11y/contrast',
-        severity: 'warning',
-        confidence: 'INFERRED',
-        file: location.file,
-        range: {
-          start: { line: location.line, col: location.col },
-          end: { line: location.line, col: location.col + 1 },
-        },
-        message: `Text contrast ${ratio.toFixed(2)}:1 fails WCAG AA (4.5:1) for ${element.tag} at ${element.src}.`,
-        fingerprint: `a11y/contrast:${element.src}:${ratio.toFixed(2)}`,
-      });
-    }
+    const large = isLargeText(style.style?.['font-size'], style.style?.['font-weight']);
+    const required = large ? 3 : 4.5;
+    const ratio = contrastRatio(foreground, background);
+    if (ratio >= required) continue;
+
+    const location = parseSourceLocation(element.src);
+    if (!location) continue;
+
+    diagnostics.push({
+      code: 'a11y/contrast',
+      severity: 'warning',
+      confidence: 'INFERRED',
+      file: location.file,
+      range: {
+        start: { line: location.line, col: location.col },
+        end: { line: location.line, col: location.col + 1 },
+      },
+      message: `Text contrast ${ratio.toFixed(2)}:1 fails WCAG AA (${required}:1${large ? ' for large text' : ''}) for ${element.tag} at ${element.src}.`,
+      fingerprint: `a11y/contrast:${stableSrc(element, context.manifest)}`,
+    });
   }
 
   return { diagnostics };
 }
 
-function parseColor(color: string): { r: number; g: number; b: number; a: number } {
-  const rgbMatch = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(color);
+/** Composite a translucent foreground colour over an opaque background. */
+function blend(
+  fg: { r: number; g: number; b: number; a: number },
+  bg: { r: number; g: number; b: number; a: number },
+): { r: number; g: number; b: number; a: number } {
+  if (fg.a >= 1) return fg;
+  const mix = (top: number, bottom: number) => top * fg.a + bottom * (1 - fg.a);
+  return { r: mix(fg.r, bg.r), g: mix(fg.g, bg.g), b: mix(fg.b, bg.b), a: 1 };
+}
+
+/**
+ * Parse an `rgb()`, `rgba()` or hex colour. Returns undefined for anything
+ * else (for example `oklch()` from Tailwind v4 or `color-mix()`), so the rule
+ * skips the element instead of guessing a colour.
+ */
+function parseColor(color: string): { r: number; g: number; b: number; a: number } | undefined {
+  if (color.trim() === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+  const rgbMatch =
+    /rgba?\((\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?)(?:,\s*([\d.]+))?\)/.exec(color);
   if (rgbMatch) {
     return {
-      r: parseInt(rgbMatch[1]!, 10),
-      g: parseInt(rgbMatch[2]!, 10),
-      b: parseInt(rgbMatch[3]!, 10),
+      r: Number.parseFloat(rgbMatch[1]!),
+      g: Number.parseFloat(rgbMatch[2]!),
+      b: Number.parseFloat(rgbMatch[3]!),
       a: rgbMatch[4] ? parseFloat(rgbMatch[4]!) : 1,
     };
   }
@@ -904,7 +956,7 @@ function parseColor(color: string): { r: number; g: number; b: number; a: number
       a: hexMatch[2] ? parseInt(hexMatch[2]!, 16) / 255 : 1,
     };
   }
-  return { r: 0, g: 0, b: 0, a: 1 };
+  return undefined;
 }
 
 function relativeLuminance({ r, g, b }: { r: number; g: number; b: number }): number {
@@ -954,7 +1006,7 @@ function runAxeCheck(context: RuleContext): RuleResult {
           end: { line: location.line, col: location.col + 1 },
         },
         message: `axe-core: ${violation.id} — ${violation.message} on ${element.tag} at ${element.src}.`,
-        fingerprint: `a11y/axe:${element.src}:${violation.id}`,
+        fingerprint: `a11y/axe:${stableSrc(element, context.manifest)}:${violation.id}`,
       });
     }
   }

@@ -126,39 +126,72 @@ describe('token/duplicate', () => {
 });
 
 describe('token/overridden', () => {
-  it('reports a literal value equal to a token and suggests the token', () => {
+  it('reports a scoped selector that redefines a root token', () => {
     const diagnostics = run('token/overridden', 'warning', {
-      tokens: { '--radius-xl': '0.75rem' },
       rules: [
+        {
+          file: 'src/tokens.css',
+          selector: ':root',
+          declarations: [{ property: '--radius-xl', value: '0.75rem' }],
+        },
         {
           file: 'src/Card.module.css',
           selector: '.card',
           module: true,
-          declarations: [{ property: 'border-radius', value: '0.75rem' }],
+          declarations: [{ property: '--radius-xl', value: '12px' }],
         },
       ],
     });
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0]).toMatchObject({
       code: 'token/overridden',
+      file: 'src/Card.module.css',
       confidence: 'INFERRED',
-      fix: { kind: 'replace', text: 'var(--radius-xl)' },
-      fingerprint: 'token/overridden:src/Card.module.css:border-radius:--radius-xl',
+      message: expect.stringContaining('.card redefines token --radius-xl as 12px'),
+      fingerprint: 'token/overridden:src/Card.module.css:.card:--radius-xl',
     });
   });
 
-  it('stays quiet for values that use a token or match no token', () => {
+  it('ignores literal values (that is token/hardcoded-match), same values and theme overrides', () => {
     const diagnostics = run('token/overridden', 'warning', {
-      tokens: { '--radius-xl': '0.75rem' },
+      tokens: { '--color-bg': '#ffffff' },
       rules: [
+        {
+          file: 'src/tokens.css',
+          selector: ':root',
+          declarations: [{ property: '--radius-xl', value: '0.75rem' }],
+        },
+        // A literal equal to a token is token/hardcoded-match, not this rule.
         {
           file: 'src/Card.module.css',
           selector: '.card',
           module: true,
-          declarations: [
-            { property: 'border-radius', value: 'var(--radius-xl)' },
-            { property: 'padding', value: '13px' },
-          ],
+          declarations: [{ property: 'border-radius', value: '0.75rem' }],
+        },
+        // Re-declaring the same value changes nothing.
+        {
+          file: 'src/Card.module.css',
+          selector: '.card',
+          module: true,
+          declarations: [{ property: '--radius-xl', value: '0.75rem' }],
+        },
+        // Theme overrides are intended.
+        {
+          file: 'src/theme.css',
+          selector: '.dark',
+          declarations: [{ property: '--color-bg', value: '#000000' }],
+        },
+        {
+          file: 'src/theme.css',
+          selector: '[data-theme="dark"]',
+          declarations: [{ property: '--color-bg', value: '#000000' }],
+        },
+        // A custom property that is not a token.
+        {
+          file: 'src/Card.module.css',
+          selector: '.card',
+          module: true,
+          declarations: [{ property: '--card-gap', value: '4px' }],
         },
       ],
     });
@@ -263,6 +296,60 @@ describe('a11y/contrast', () => {
     expect(diagnostics).toEqual([]);
   });
 
+  it('uses 3:1 for large text (24px, or 18.66px bold) and 4.5:1 otherwise', () => {
+    // #767676 on white is 4.54:1; #949494 on white is 3.03:1.
+    const at = (color: string, fontSize: string, fontWeight = '400', line = 4) =>
+      measured(`src/Notice.tsx:${line}:7`, {
+        computedColor: color,
+        computedBackgroundColor: 'rgb(255, 255, 255)',
+        style: { 'font-size': fontSize, 'font-weight': fontWeight },
+      });
+    const diagnostics = run('a11y/contrast', 'warning', {
+      measuredElements: [
+        at('rgb(148, 148, 148)', '16px', '400', 1), // 3.03:1, normal text: fails
+        at('rgb(148, 148, 148)', '24px', '400', 2), // large: passes
+        at('rgb(148, 148, 148)', '19px', '700', 3), // large bold: passes
+        at('rgb(148, 148, 148)', '19px', '400', 4), // not large: fails
+        at('rgb(118, 118, 118)', '16px', '400', 5), // 4.54:1: passes
+      ],
+    });
+    expect(diagnostics.map((d) => d.range.start.line)).toEqual([1, 4]);
+    expect(diagnostics[0]!.message).toContain('(4.5:1)');
+  });
+
+  it('skips transparent backgrounds and colours it cannot parse, instead of guessing black', () => {
+    const diagnostics = run('a11y/contrast', 'warning', {
+      measuredElements: [
+        measured('src/Notice.tsx:1:1', {
+          computedColor: 'rgb(156, 163, 175)',
+          computedBackgroundColor: 'rgba(0, 0, 0, 0)',
+        }),
+        measured('src/Notice.tsx:2:1', {
+          computedColor: 'rgb(156, 163, 175)',
+          computedBackgroundColor: 'transparent',
+        }),
+        measured('src/Notice.tsx:3:1', {
+          computedColor: 'oklch(0.7 0.02 260)',
+          computedBackgroundColor: 'rgb(255, 255, 255)',
+        }),
+      ],
+    });
+    expect(diagnostics).toEqual([]);
+  });
+
+  it('blends translucent text over the background', () => {
+    // Black at 30% over white is about #b3b3b3, which fails 4.5:1.
+    const diagnostics = run('a11y/contrast', 'warning', {
+      measuredElements: [
+        measured('src/Notice.tsx:1:1', {
+          computedColor: 'rgba(0, 0, 0, 0.3)',
+          computedBackgroundColor: 'rgb(255, 255, 255)',
+        }),
+      ],
+    });
+    expect(diagnostics).toHaveLength(1);
+  });
+
   it('never fires during a static scan, which has no measurements', () => {
     expect(run('a11y/contrast', 'warning', {})).toEqual([]);
   });
@@ -287,8 +374,8 @@ describe('a11y/axe', () => {
       ],
     });
     expect(diagnostics.map((d) => d.fingerprint)).toEqual([
-      'a11y/axe:src/Form.tsx:12:5:label',
-      'a11y/axe:src/Form.tsx:12:5:color-contrast',
+      'a11y/axe:src/Form.tsx:input@12:5:label',
+      'a11y/axe:src/Form.tsx:input@12:5:color-contrast',
     ]);
   });
 
