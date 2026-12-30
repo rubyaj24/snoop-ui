@@ -166,6 +166,32 @@ describe('createSnoopMiddleware CORS', () => {
     expect(none.headers.get('access-control-allow-origin')).toBeNull();
   });
 
+  it('serves axe-core to a listed origin when an axe file is configured', async () => {
+    clientDir = await createClientDir();
+    const axeFile = join(clientDir, 'axe.min.js');
+    await writeFile(axeFile, 'window.axe = { run: async () => ({ violations: [] }) };');
+    const url = await start({
+      service: createService(),
+      clientDir,
+      allowedOrigins: [appOrigin],
+      axeFile,
+    });
+
+    const allowed = await fetch(`${url}/__snoop/axe-core.js`, { headers: { Origin: appOrigin } });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get('content-type')).toContain('text/javascript');
+    expect(allowed.headers.get('access-control-allow-origin')).toBe(appOrigin);
+    expect(await allowed.text()).toContain('window.axe');
+
+    const rejected = await fetch(`${url}/__snoop/axe-core.js`, {
+      headers: { Origin: 'http://evil.example' },
+    });
+    expect(rejected.headers.get('access-control-allow-origin')).toBeNull();
+
+    const without = await start({ service: createService(), clientDir });
+    expect((await fetch(`${without}/__snoop/axe-core.js`)).status).toBe(404);
+  });
+
   it('answers preflight with Private Network Access for a listed origin', async () => {
     clientDir = await createClientDir();
     const url = await start({ service: createService(), clientDir, allowedOrigins: [appOrigin] });

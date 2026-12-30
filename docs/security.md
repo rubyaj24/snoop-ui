@@ -81,8 +81,9 @@ through `/__snoop/tests`. That is the same trust such code already has, since it
 can fetch your source files from the dev server directly. Pages on other sites
 cannot: they fail the `Host`, origin and token checks.
 
-The agent loads axe-core by fetching `/__snoop/axe-core.js` from your dev server
-and evaluating it. An app whose Content Security Policy forbids `unsafe-eval`
+The agent loads axe-core by fetching `/__snoop/axe-core.js` and evaluating it:
+from your Vite dev server, or with Next.js from the Snoop server on
+`127.0.0.1`, which serves it with the same origin checks as `/__snoop/agent.js`. An app whose Content Security Policy forbids `unsafe-eval`
 in development does not get `a11y/axe` results; nothing else is affected.
 
 ## What the dashboard can see

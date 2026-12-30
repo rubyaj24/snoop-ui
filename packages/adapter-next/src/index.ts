@@ -109,6 +109,28 @@ function findClientDir(): string {
   return candidates[0] ?? resolve(__dirname, 'client');
 }
 
+/**
+ * axe-core's browser build, for the `a11y/axe` rule. `@snoopui/adapter-vite`
+ * ships it as `dist/axe.min.js` next to its entry; in the workspace it can also
+ * come from the axe-core package. Without it, `a11y/axe` stays quiet.
+ */
+function findAxeFile(): string | undefined {
+  const require = createRequire(import.meta.url);
+  const candidates: string[] = [];
+  try {
+    candidates.push(resolve(dirname(require.resolve('@snoopui/adapter-vite')), 'axe.min.js'));
+  } catch {
+    // adapter-vite is not resolvable; try the package and the workspace layout.
+  }
+  try {
+    candidates.push(require.resolve('axe-core/axe.min.js'));
+  } catch {
+    // axe-core is not installed next to the adapter.
+  }
+  candidates.push(resolve(__dirname, '..', '..', 'adapter-vite', 'dist', 'axe.min.js'));
+  return candidates.find((candidate) => existsSync(candidate));
+}
+
 export { resolveSnoopPort } from './port.js';
 
 interface RunningServer {
@@ -424,6 +446,7 @@ async function launchSnoopServer(opts: {
 
   const clientDir = findClientDir();
   const agentFile = resolve(__dirname, 'agent', 'agent.js');
+  const axeFile = findAxeFile();
 
   const cwd = opts.cwd ?? process.cwd();
   const config = await loadSnoopConfig(cwd);
@@ -452,6 +475,7 @@ async function launchSnoopServer(opts: {
     ...(config.editor ? { editor: config.editor } : {}),
     agents: wsServer,
     agentFile,
+    ...(axeFile ? { axeFile } : {}),
     allowedOrigins,
     serverHost: `${SNOOP_HOST}:${port}`,
   });

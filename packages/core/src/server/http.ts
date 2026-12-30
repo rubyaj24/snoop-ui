@@ -37,6 +37,8 @@ export interface SnoopMiddlewareOptions {
   agents?: { agentCount(): number };
   /** Optional path to the built agent.js file (for Next.js adapter). */
   agentFile?: string;
+  /** Optional path to axe-core's browser build, served as `/__snoop/axe-core.js`. */
+  axeFile?: string;
   /**
    * Exact origins (for example the host app) allowed to read `/__snoop/session`
    * and `/__snoop/agent.js` cross-origin. No wildcard is ever sent.
@@ -204,6 +206,14 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
           return;
         }
         sendJson(res, req, 404, { error: 'Agent not available' });
+        return;
+      }
+      case `${API_PREFIX}/axe-core.js`: {
+        if (options.axeFile) {
+          void serveAgentFile(res, req, options.axeFile);
+          return;
+        }
+        sendJson(res, req, 404, { error: 'axe-core not available' });
         return;
       }
       default:
