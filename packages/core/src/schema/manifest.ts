@@ -137,6 +137,10 @@ export const UsageSiteSchema = z.object({
   file: PosixPathSchema,
   line: z.number().int().positive(),
   col: z.number().int().positive(),
+  /** Attribute names passed at this call site, sorted; `children` when it has children. */
+  props: z.array(z.string().min(1)).default([]),
+  /** The call spreads props, so other props may be passed too. */
+  spread: z.boolean().default(false),
 });
 export type UsageSite = z.infer<typeof UsageSiteSchema>;
 

@@ -71,7 +71,7 @@ Options:
 - `--config <path>` — load a specific config file instead of searching the
   project root.
 - `--no-cache` — disable the content-hash cache in
-  `.snoop/cache/scanner.v5.json`.
+  `.snoop/cache/scanner.v6.json`.
 
 Exit behavior:
 

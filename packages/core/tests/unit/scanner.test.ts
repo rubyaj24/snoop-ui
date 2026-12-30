@@ -134,6 +134,8 @@ export default function App() {
         file: 'src/App.tsx',
         line: 6,
         col: 7,
+        props: ['title'],
+        spread: false,
       },
       {
         target: 'cmp:src/components/Card.tsx#Card',
@@ -141,6 +143,8 @@ export default function App() {
         file: 'src/App.tsx',
         line: 7,
         col: 7,
+        props: ['title'],
+        spread: false,
       },
     ]);
   });
