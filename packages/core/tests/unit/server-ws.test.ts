@@ -381,6 +381,43 @@ describe('createSnoopWebSocket', () => {
     dashboard.socket.close();
   });
 
+  it('announces which preview frame disconnected while other agents stay', async () => {
+    const service = createFakeService();
+    const { url } = await startBridge(service);
+    const dashboard = await openSocket(url);
+    await dashboard.inbox.next();
+
+    const preview = await openSocket(`${url}&role=agent`);
+    await preview.inbox.next();
+    await dashboard.inbox.next(); // presence: connected
+    const otherTab = await openSocket(`${url}&role=agent`);
+    await otherTab.inbox.next();
+    await dashboard.inbox.next(); // presence: connected
+
+    preview.socket.send(
+      JSON.stringify({ type: 'relay', payload: { kind: 'ready', frame: 'frame-a' } }),
+    );
+    await expect(dashboard.inbox.next()).resolves.toEqual({
+      type: 'relay',
+      payload: { kind: 'ready', frame: 'frame-a' },
+    });
+
+    preview.socket.close();
+    await expect(dashboard.inbox.next()).resolves.toEqual({
+      type: 'relay',
+      payload: { kind: 'presence', connected: false, frame: 'frame-a' },
+    });
+    expect(bridge?.agentCount()).toBe(1);
+
+    otherTab.socket.close();
+    await expect(dashboard.inbox.next()).resolves.toEqual({
+      type: 'relay',
+      payload: { kind: 'presence', connected: false },
+    });
+
+    dashboard.socket.close();
+  });
+
   it('does not let an agent trigger a rescan', async () => {
     const service = createFakeService();
     let refreshes = 0;

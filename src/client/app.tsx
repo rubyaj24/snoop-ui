@@ -78,6 +78,7 @@ import {
   type CallSite,
   type PanelId,
 } from './component-usages.js';
+import { nextAgentConnected } from './status.js';
 import type {
   ConnectionState,
   RouteResult,
@@ -425,7 +426,7 @@ export function App() {
     (message: AgentMessage) => {
       switch (message.kind) {
         case 'presence':
-          setAgentConnected(message.connected);
+          setAgentConnected((current) => nextAgentConnected(current, message));
           break;
         case 'ready': {
           // An agent just connected (or reloaded). It starts with measuring and

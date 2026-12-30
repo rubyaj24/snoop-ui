@@ -31,3 +31,19 @@ export function scanSummary(
   const label = statusLabel(status);
   return stats ? `${label} · ${stats.files} files · ${stats.cachedFiles} cached` : label;
 }
+
+/**
+ * Whether this dashboard's own preview agent is connected, after an agent
+ * message. The bridge only forwards messages from this dashboard's preview
+ * frame, or with no frame. `presence: connected` is sent for any agent (another
+ * tab of the app, another dashboard), so it is not proof; the preview's
+ * `ready` is. A `presence` disconnect is this preview's frame or the last agent.
+ */
+export function nextAgentConnected(
+  current: boolean,
+  message: { kind: string; connected?: boolean },
+): boolean {
+  if (message.kind === 'ready') return true;
+  if (message.kind === 'presence' && message.connected === false) return false;
+  return current;
+}
