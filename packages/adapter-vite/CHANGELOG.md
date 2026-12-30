@@ -1,5 +1,28 @@
 # @snoopui/adapter-vite
 
+## 0.6.4
+
+### Patch Changes
+
+- 3793a40: The dashboard no longer says the app is connected because some other agent connected, such as another browser tab with the app open or another dashboard's preview. It now shows connected only once its own preview's agent is ready, and the bridge tells each dashboard when its own preview disconnects, even while other agents stay open.
+- 831efbd: `a11y/axe` results are no longer lost when you change the selection quickly. axe-core allows one run at a time, and a new selection made while a run was still going failed silently. Runs are now queued, and runs for selections that were already replaced are skipped.
+- 32fe9d9: Remove `exports` entries that pointed at files the packages never contained (`@snoopui/cli/src/cli/*`, `@snoopui/adapter-vite/src/*`). Importing them already failed, so nothing that worked changes. The CLI description no longer lists a `check` command.
+- cfdf8f4: The npm homepage link points to https://snoopui.vercel.app.
+- b35ed0a: `render/error` now reports. It never fired before: the rule looked for a tag name that measurements never carry. It now reports an error boundary fallback marked with `data-snoop-error-boundary="true"` (render it on your boundary's fallback element; React gives no DOM signal for a caught error, and Snoop does not read React internals). The agent no longer marks elements from window `error` events, which would have reported failed images as render errors.
+- f242e33: Smaller installs: `@snoopui/adapter-vite` no longer depends on `@snoopui/unplugin`, and `@snoopui/core` no longer depends on `react-docgen-typescript`, `cac` or `postcss-value-parser`. None of them was imported.
+- Updated dependencies [3793a40]
+- Updated dependencies [b912d5b]
+- Updated dependencies [831efbd]
+- Updated dependencies [ede222b]
+- Updated dependencies [cfdf8f4]
+- Updated dependencies [32d2e24]
+- Updated dependencies [4ba19e9]
+- Updated dependencies [b35ed0a]
+- Updated dependencies [30ed475]
+- Updated dependencies [f242e33]
+  - @snoopui/core@0.6.4
+  - @snoopui/runtime@0.6.4
+
 ## 0.6.3
 
 ### Patch Changes
