@@ -68,6 +68,8 @@
     "next:e2e": "node scripts/next-e2e.mjs",
     "next:e2e:turbo": "node scripts/next-e2e.mjs --turbo",
     "next:prod-check": "node scripts/check-next-production.mjs",
+    "next:prod-check:turbo": "node scripts/check-next-production.mjs --turbopack",
+    "next:prod-check:webpack": "node scripts/check-next-production.mjs --webpack",
     "vite:prod-check": "node scripts/check-vite-production.mjs",
     "verify:pack": "node scripts/verify-pack.mjs"
   },

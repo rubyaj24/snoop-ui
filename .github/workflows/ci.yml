@@ -126,6 +126,8 @@ jobs:
         run: pnpm next:e2e:turbo
       - name: Production build contains no Snoop code
         run: pnpm next:prod-check
+      - name: Turbopack production build contains no Snoop code
+        run: pnpm next:prod-check:turbo
 
   # Compatibility leg of the AGENTS.md matrix: the engines floor.
   node-22:
@@ -167,8 +169,10 @@ jobs:
         run: pnpm next:e2e
       - name: Turbopack dev fixture
         run: pnpm next:e2e:turbo
-      - name: Production build contains no Snoop code
+      - name: Production build contains no Snoop code (Turbopack, the default)
         run: pnpm next:prod-check
+      - name: Production build contains no Snoop code (webpack)
+        run: pnpm next:prod-check:webpack
       - name: Lint the fixture
         run: pnpm --filter snoop-demo-next lint
 

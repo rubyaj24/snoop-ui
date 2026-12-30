@@ -91,13 +91,46 @@ describe('withSnoop', () => {
     expect(target).toMatch(/^\.{1,2}\/.*missing-module\.cjs$/);
   });
 
+  it('keeps the app turbopack config and aliases in production', async () => {
+    process.env.NODE_ENV = 'production';
+    vi.resetModules();
+    const { withSnoop } = await import('../src/index.js');
+    const result = withSnoop({
+      turbopack: { root: '/app', resolveAlias: { foo: './bar.js' } },
+    });
+    const turbopack = result.turbopack as { root: string; resolveAlias: Record<string, string> };
+    expect(turbopack.root).toBe('/app');
+    expect(turbopack.resolveAlias.foo).toBe('./bar.js');
+    expect(turbopack.resolveAlias['snoop-ui/next']).toMatch(/production-stub\.js$/);
+  });
+
+  it('ships a production stub whose register does nothing', async () => {
+    const stub = await import('../src/production-stub.js');
+    expect(stub.register()).toBeUndefined();
+    const config = { reactStrictMode: true };
+    expect(stub.withSnoop(config)).toBe(config);
+  });
+
   it('omits dev-only wiring in production', async () => {
     process.env.NODE_ENV = 'production';
     vi.resetModules();
     const { withSnoop } = await import('../src/index.js');
     const result = withSnoop({});
 
-    expect(result.turbopack).toBeUndefined();
+    // Turbopack (the Next 16 default): no tagging rules, only aliases that
+    // replace the Snoop entry points with the no-op production stub.
+    const turbopack = result.turbopack as {
+      rules?: unknown;
+      resolveAlias: Record<string, string>;
+    };
+    expect(turbopack.rules).toBeUndefined();
+    for (const entry of [
+      'snoop-ui/next',
+      '@snoopui/adapter-next',
+      '@snoopui/adapter-next/register',
+    ]) {
+      expect(turbopack.resolveAlias[entry]).toMatch(/^\.{1,2}\/.*production-stub\.js$/);
+    }
     expect(result.rewrites).toBeUndefined();
     // Not external in production: that would trace Snoop into the deployment.
     expect(result.serverExternalPackages).toBeUndefined();

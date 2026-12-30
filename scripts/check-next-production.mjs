@@ -17,7 +17,11 @@ const forbidden = [
 
 rmSync(distDir, { recursive: true, force: true });
 
-const build = spawnSync('pnpm', ['exec', 'next', 'build'], {
+// `--turbopack` or `--webpack` picks the bundler; without either, Next's default
+// is used (webpack on Next 15, Turbopack on Next 16).
+const bundler = process.argv.slice(2).filter((arg) => arg === '--turbopack' || arg === '--webpack');
+
+const build = spawnSync('pnpm', ['exec', 'next', 'build', ...bundler], {
   cwd: appDir,
   env: { ...process.env, NODE_ENV: 'production' },
   encoding: 'utf8',
