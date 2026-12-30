@@ -80,3 +80,11 @@ jobs:
       # failed run can be retried.
       - name: Publish
         run: pnpm -r --filter "./packages/*" publish --access public --tag "${{ steps.version.outputs.tag }}" --no-git-checks
+
+      # Tells the website to revalidate so the new version shows up right away.
+      # Needs the WEBSITE_REVALIDATE_SECRET repository secret, set to the same
+      # value as the website's revalidate secret.
+      - name: Refresh the website
+        run: |
+          curl --fail -X POST https://snoopui.vercel.app/api/revalidate \
+            -H "Authorization: Bearer ${{ secrets.WEBSITE_REVALIDATE_SECRET }}"
