@@ -74,6 +74,10 @@ const LOADER_PATH = resolve(__dirname, 'loader.cjs');
 // the whole build. Alias it to a module that throws MODULE_NOT_FOUND, which is
 // what Node would do at runtime.
 const MISSING_MODULE_PATH = resolve(__dirname, 'missing-module.cjs');
+// Production builds alias the Snoop entry points to this no-op module, the
+// Turbopack counterpart of the webpack `PRODUCTION_STUB` below. Next 16 builds
+// with Turbopack by default.
+const PRODUCTION_STUB_PATH = resolve(__dirname, 'production-stub.js');
 
 // Find the dashboard client directory, built by `@snoopui/adapter-vite`.
 function findClientDir(): string {
@@ -266,7 +270,19 @@ export function withSnoop(
   } else {
     // Production: no tagging, rewrites or Turbopack rules. Only keep the Snoop
     // packages out of the server bundle so `next build` does not try to bundle
-    // the dev server behind the instrumentation hook's NODE_ENV guard.
+    // the dev server behind the instrumentation hook's NODE_ENV guard, with
+    // either bundler. Next 16 refuses a Turbopack build that has a webpack
+    // config and no turbopack config, so both are always set.
+    const stub = projectRelative(PRODUCTION_STUB_PATH);
+    result.turbopack = {
+      ...typedNextConfig.turbopack,
+      resolveAlias: {
+        ...(typedNextConfig.turbopack?.resolveAlias as Record<string, unknown> | undefined),
+        'snoop-ui/next': stub,
+        '@snoopui/adapter-next': stub,
+        '@snoopui/adapter-next/register': stub,
+      },
+    };
     result.webpack = (config: Record<string, unknown>, opts: Record<string, unknown>) => {
       addSnoopExternals(config, opts, 'stub');
       return typeof typedNextConfig.webpack === 'function'

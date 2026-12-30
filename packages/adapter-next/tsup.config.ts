@@ -14,7 +14,7 @@ const shared = {
 export default defineConfig([
   {
     ...shared,
-    entry: ['src/index.ts', 'src/register.ts'],
+    entry: ['src/index.ts', 'src/register.ts', 'src/production-stub.ts'],
     clean: true,
   },
   {
