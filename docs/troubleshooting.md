@@ -111,6 +111,15 @@ The MVP detects components that return JSX, including default/named exports and
 patterns may be marked `INFERRED` or missed. Check the manifest `errors` array
 for per-file parse warnings.
 
+## Imports through a path alias show as unused
+
+Snoop reads `paths` and `baseUrl` from `tsconfig.json` (or `jsconfig.json`),
+following `extends`. When an `extends` entry points at no file, for example a
+shared config package that is not installed, the aliases it defines are
+missing, so imports through them do not resolve and components can look unused.
+The scan reports this as a `tsconfig/extends` warning in the manifest `errors`
+array. Install the package or fix the path, then rescan.
+
 ## A warning looks wrong
 
 Diagnostics carry a confidence label. `INFERRED` findings are suggestions.

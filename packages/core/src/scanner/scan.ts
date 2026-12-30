@@ -27,9 +27,10 @@ import {
 } from '../schema/diagnostics.js';
 import { mapLimit } from '../utils/async.js';
 import { ALWAYS_IGNORED, matchesAnyGlob } from '../utils/globs.js';
-import { sanitizeMessage, toPosixPath } from '../utils/paths.js';
+import { relativePosix, sanitizeMessage, toPosixPath } from '../utils/paths.js';
 import { analyzeFile } from './analyze.js';
 import { createImportResolver } from './resolve.js';
+import { loadTsconfigPaths } from './tsconfig-paths.js';
 import {
   SCANNER_CACHE_VERSION,
   ScannerCacheSchema,
@@ -210,6 +211,16 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
   };
 
   const usageSites: UsageSite[] = [];
+
+  // An `extends` that points at no file silently drops the aliases it defines,
+  // so imports through them would look unresolved. Say so, once per entry.
+  for (const missing of loadTsconfigPaths(cwd).unresolved) {
+    errors.push({
+      code: 'tsconfig/extends',
+      file: relativePosix(cwd, missing.file),
+      message: `"extends": "${missing.extends}" does not resolve to a file, so path aliases it defines are ignored. Install the package or fix the path.`,
+    });
+  }
 
   const resolveImport = createImportResolver(cwd, fileSet, {
     ...(options.aliases ? { aliases: options.aliases } : {}),
