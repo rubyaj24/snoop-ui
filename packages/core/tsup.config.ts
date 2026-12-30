@@ -14,6 +14,8 @@ export default defineConfig({
     'src/runtime/protocol.ts',
     'src/utils/compare.ts',
     'src/utils/paths.ts',
+    'src/scanner/containment.ts',
+    'src/styles/provenance.ts',
   ],
   format: ['esm'],
   dts: true,

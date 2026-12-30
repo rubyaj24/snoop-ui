@@ -74,77 +74,17 @@
       "import": "./dist/utils/paths.js",
       "default": "./dist/utils/paths.js"
     },
-    "./schemas/*": "./schemas/*",
-    "./schema/index.js": {
-      "types": "./dist/schema/index.d.ts",
-      "import": "./dist/schema/index.js",
-      "default": "./dist/schema/index.js"
-    },
-    "./schema/common.js": {
-      "types": "./dist/schema/common.d.ts",
-      "import": "./dist/schema/common.js",
-      "default": "./dist/schema/common.js"
-    },
-    "./schema/config.js": {
-      "types": "./dist/schema/config.d.ts",
-      "import": "./dist/schema/config.js",
-      "default": "./dist/schema/config.js"
-    },
-    "./schema/diagnostics.js": {
-      "types": "./dist/schema/diagnostics.d.ts",
-      "import": "./dist/schema/diagnostics.js",
-      "default": "./dist/schema/diagnostics.js"
-    },
-    "./schema/session.js": {
-      "types": "./dist/schema/session.d.ts",
-      "import": "./dist/schema/session.js",
-      "default": "./dist/schema/session.js"
-    },
-    "./schema/manifest.js": {
-      "types": "./dist/schema/manifest.d.ts",
-      "import": "./dist/schema/manifest.js",
-      "default": "./dist/schema/manifest.js"
-    },
-    "./schema/styles.js": {
-      "types": "./dist/schema/styles.d.ts",
-      "import": "./dist/schema/styles.js",
-      "default": "./dist/schema/styles.js"
-    },
-    "./schema/version.js": {
-      "types": "./dist/schema/version.d.ts",
-      "import": "./dist/schema/version.js",
-      "default": "./dist/schema/version.js"
-    },
-    "./scan/diff.js": {
-      "types": "./dist/scan/diff.d.ts",
-      "import": "./dist/scan/diff.js",
-      "default": "./dist/scan/diff.js"
-    },
-    "./styles/selector.js": {
-      "types": "./dist/styles/selector.d.ts",
-      "import": "./dist/styles/selector.js",
-      "default": "./dist/styles/selector.js"
+    "./scanner/containment.js": {
+      "types": "./dist/scanner/containment.d.ts",
+      "import": "./dist/scanner/containment.js",
+      "default": "./dist/scanner/containment.js"
     },
     "./styles/provenance.js": {
       "types": "./dist/styles/provenance.d.ts",
       "import": "./dist/styles/provenance.js",
       "default": "./dist/styles/provenance.js"
     },
-    "./rules/cascade.js": {
-      "types": "./dist/rules/cascade.d.ts",
-      "import": "./dist/rules/cascade.js",
-      "default": "./dist/rules/cascade.js"
-    },
-    "./rules/impact.js": {
-      "types": "./dist/rules/impact.d.ts",
-      "import": "./dist/rules/impact.js",
-      "default": "./dist/rules/impact.js"
-    },
-    "./scanner/containment.js": {
-      "types": "./dist/scanner/containment.d.ts",
-      "import": "./dist/scanner/containment.js",
-      "default": "./dist/scanner/containment.js"
-    }
+    "./schemas/*": "./schemas/*"
   },
   "files": [
     "dist",
@@ -167,7 +107,8 @@
     "docs:links": "node scripts/check-docs-links.mjs",
     "deps:check": "node scripts/check-unused-deps.mjs",
     "licenses:check": "node scripts/check-licenses.mjs",
-    "prepack": "node ../../scripts/package-readme.mjs"
+    "prepack": "node ../../scripts/package-readme.mjs",
+    "publint": "publint --strict"
   },
   "dependencies": {
     "@babel/parser": "^7.28.5",
