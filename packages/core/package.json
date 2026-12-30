@@ -104,6 +104,7 @@
     "format:check": "prettier --check .",
     "schemas": "node scripts/generate-schemas.mjs",
     "bundle:size": "node scripts/check-bundle-size.mjs",
+    "perf:scan": "node scripts/check-scan-perf.mjs",
     "docs:links": "node scripts/check-docs-links.mjs",
     "deps:check": "node scripts/check-unused-deps.mjs",
     "licenses:check": "node scripts/check-licenses.mjs",
