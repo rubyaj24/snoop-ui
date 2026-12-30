@@ -24,7 +24,12 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
     return { failed: true };
   }
   render() {
-    return this.state.failed ? <p>Caught by the error boundary.</p> : this.props.children;
+    // Snoop reports render/error for the element marked as the fallback.
+    return this.state.failed ? (
+      <p data-snoop-error-boundary="true">Caught by the error boundary.</p>
+    ) : (
+      this.props.children
+    );
   }
 }
 

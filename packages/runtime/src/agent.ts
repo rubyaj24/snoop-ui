@@ -84,20 +84,10 @@ async function run(options: AgentOptions): Promise<void> {
     }
   };
 
-  // Mark error boundaries
-  if (typeof window !== 'undefined' && typeof window.ErrorEvent !== 'undefined') {
-    window.addEventListener(
-      'error',
-      (event) => {
-        const sourceEl =
-          event.target instanceof Element ? event.target.closest('[data-snoop-src]') : null;
-        if (sourceEl) {
-          sourceEl.setAttribute('data-snoop-error-boundary', 'true');
-        }
-      },
-      true,
-    );
-  }
+  // Render errors are not detected here: an `error` event that reaches the
+  // window for a render error has the window as its target, and the events
+  // that do target an element are resource load failures (a broken <img>).
+  // Error boundaries mark their fallback with `data-snoop-error-boundary`.
 
   // Inject pseudo-state CSS
   const pseudoStyle = document.createElement('style');

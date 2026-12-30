@@ -380,7 +380,7 @@ describe('runMeasuredRules', () => {
     { ...element('src/A.tsx:1:1', 'div', small) },
     { ...element('src/B.tsx:2:2', 'section', rect(500, 500)), consoleErrors: ['boom'] },
     { ...element('src/C.tsx:3:3', 'img', rect(0, 400)), naturalWidth: 0 },
-    { ...element('src/D.tsx:4:4', 'snoop-error-boundary', rect(0, 800)) },
+    { ...element('src/D.tsx:4:4', 'div', rect(0, 800)), errorBoundary: true },
     {
       ...element('src/E.tsx:5:5', 'ul', rect(900, 900)),
       ...({ overflow: 'auto' } as object),
@@ -413,6 +413,23 @@ describe('runMeasuredRules', () => {
 
   it('fires every measured rule on positive input and no static rule', () => {
     expect(new Set(codes())).toEqual(new Set(MEASURED_RULE_NAMES));
+  });
+
+  it('reports render/error only for an element marked as an error boundary fallback', () => {
+    const renderErrors = (measuredElements: MeasuredElement[]) =>
+      runMeasuredRules(context({ measuredElements })).diagnostics.filter(
+        (d) => d.code === 'render/error',
+      );
+    expect(
+      renderErrors([{ ...element('src/D.tsx:4:4', 'p', rect(0, 0)), errorBoundary: true }]),
+    ).toHaveLength(1);
+    // A failed image and an unmarked fallback are not render errors.
+    expect(
+      renderErrors([
+        { ...element('src/C.tsx:3:3', 'img', rect(0, 400)), naturalWidth: 0 },
+        { ...element('src/E.tsx:5:5', 'div', rect(0, 0)), errorBoundary: false },
+      ]),
+    ).toEqual([]);
   });
 
   it('stays quiet on clean measurements', () => {

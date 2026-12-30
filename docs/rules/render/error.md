@@ -77,4 +77,12 @@ export default defineConfig({
 
 ## Note
 
-The error boundary must render an element with `data-snoop-error-boundary="true"` (or use a component named `ErrorBoundary` / `SnoopErrorBoundary`) for Snoop to detect it.
+The error boundary must render its fallback on an element with
+`data-snoop-error-boundary="true"`, as in the example above. React gives no DOM
+signal for a caught render error, and Snoop does not read React internals, so a
+boundary without the attribute is not detected. The name of the boundary
+component does not matter. Before 0.6.4 the rule never reported, even with the
+attribute.
+
+The rule runs on measured elements: the element must be rendered when the
+dashboard measures or a route sweep visits the page.
