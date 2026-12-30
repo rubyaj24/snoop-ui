@@ -8,10 +8,22 @@ export interface PathMapping {
   targets: string[];
 }
 
+export interface UnresolvedExtends {
+  /** Absolute path of the config that has the `extends`. */
+  file: string;
+  /** The `extends` value as written. */
+  extends: string;
+}
+
 export interface TsconfigPaths {
   /** Absolute `baseUrl`, when one is configured. */
   baseUrl?: string;
   paths: PathMapping[];
+  /**
+   * `extends` entries that point at no file. Their `paths` and `baseUrl` are
+   * missing from the result, so aliases they define do not resolve.
+   */
+  unresolved: UnresolvedExtends[];
 }
 
 const MAX_EXTENDS_DEPTH = 8;
@@ -33,7 +45,8 @@ export function loadTsconfigPaths(cwd: string): TsconfigPaths {
       if (readJsonc(file) === undefined) {
         continue;
       }
-      const loaded = loadConfig(file, new Set(), 0);
+      const unresolved: UnresolvedExtends[] = [];
+      const loaded = loadConfig(file, new Set(), 0, unresolved);
       const baseUrl = loaded.baseUrl;
       const paths: PathMapping[] = [];
       if (loaded.paths) {
@@ -42,15 +55,20 @@ export function loadTsconfigPaths(cwd: string): TsconfigPaths {
           paths.push({ pattern, targets: targets.map((target) => resolve(base, target)) });
         }
       }
-      return { ...(baseUrl ? { baseUrl } : {}), paths };
+      return { ...(baseUrl ? { baseUrl } : {}), paths, unresolved };
     }
   } catch {
     // Fall through: a broken config must never fail a scan.
   }
-  return { paths: [] };
+  return { paths: [], unresolved: [] };
 }
 
-function loadConfig(file: string, seen: Set<string>, depth: number): LoadedConfig {
+function loadConfig(
+  file: string,
+  seen: Set<string>,
+  depth: number,
+  unresolved: UnresolvedExtends[],
+): LoadedConfig {
   if (seen.has(file) || depth > MAX_EXTENDS_DEPTH) {
     return {};
   }
@@ -68,10 +86,11 @@ function loadConfig(file: string, seen: Set<string>, depth: number): LoadedConfi
       continue;
     }
     const parentFile = resolveExtends(dirname(file), parent);
-    if (!parentFile) {
+    if (!parentFile || !isFile(parentFile)) {
+      unresolved.push({ file, extends: parent });
       continue;
     }
-    const inherited = loadConfig(parentFile, seen, depth + 1);
+    const inherited = loadConfig(parentFile, seen, depth + 1, unresolved);
     if (inherited.baseUrl !== undefined) {
       result.baseUrl = inherited.baseUrl;
     }

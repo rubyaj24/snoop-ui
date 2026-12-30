@@ -54,6 +54,20 @@ export default function App() {
 `;
 
 describe('scanProject', () => {
+  it('warns about a tsconfig extends that does not resolve and still scans', async () => {
+    const cwd = await createProject({
+      'tsconfig.json': '{"extends":"@company/tsconfig","compilerOptions":{"jsx":"react-jsx"}}',
+      'src/components/Card.tsx': card,
+    });
+    const { manifest } = await scanProject({ cwd, cache: false });
+    expect(manifest.nodes.map((node) => node.name)).toContain('Card');
+    expect(manifest.errors).toContainEqual({
+      code: 'tsconfig/extends',
+      file: 'tsconfig.json',
+      message: expect.stringContaining('"extends": "@company/tsconfig" does not resolve'),
+    });
+  });
+
   it('discovers exported components, props, and JSX usage edges', async () => {
     const cwd = await createProject({
       'src/App.tsx': app,

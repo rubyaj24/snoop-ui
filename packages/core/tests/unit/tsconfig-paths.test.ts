@@ -67,7 +67,28 @@ describe('loadTsconfigPaths', () => {
     const cwd = project({
       'tsconfig.json': '{"extends":"@missing/cfg","compilerOptions":{"paths":{"@/*":["s/*"]}}}',
     });
-    expect(loadTsconfigPaths(cwd).paths).toHaveLength(1);
+    const result = loadTsconfigPaths(cwd);
+    expect(result.paths).toHaveLength(1);
+    expect(result.unresolved).toEqual([
+      { file: resolve(cwd, 'tsconfig.json'), extends: '@missing/cfg' },
+    ]);
+  });
+
+  it('reports a relative extends that points at no file', () => {
+    const cwd = project({
+      'tsconfig.json': '{"extends":"./tsconfig.base.json"}',
+    });
+    expect(loadTsconfigPaths(cwd).unresolved).toEqual([
+      { file: resolve(cwd, 'tsconfig.json'), extends: './tsconfig.base.json' },
+    ]);
+  });
+
+  it('reports nothing when every extends resolves', () => {
+    const cwd = project({
+      'base.json': '{"compilerOptions":{"paths":{"@/*":["s/*"]}}}',
+      'tsconfig.json': '{"extends":"./base.json"}',
+    });
+    expect(loadTsconfigPaths(cwd).unresolved).toEqual([]);
   });
 });
 

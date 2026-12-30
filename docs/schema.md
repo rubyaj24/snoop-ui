@@ -70,6 +70,11 @@ instead of aborting the scan:
 }
 ```
 
+Codes: `parse/syntax` and `parse/components` (a file that could not be
+analysed), `scan/read` (a file that could not be read), and `tsconfig/extends`
+(a tsconfig `extends` that points at no file, so its path aliases are ignored;
+see [troubleshooting](troubleshooting.md#imports-through-a-path-alias-show-as-unused)).
+
 ## Session
 
 `GET /__snoop/session` describes the running dev server for the dashboard. Beside
