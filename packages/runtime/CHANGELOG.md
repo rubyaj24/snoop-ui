@@ -1,5 +1,14 @@
 # @snoopui/runtime
 
+## 0.6.4
+
+### Patch Changes
+
+- 831efbd: `a11y/axe` results are no longer lost when you change the selection quickly. axe-core allows one run at a time, and a new selection made while a run was still going failed silently. Runs are now queued, and runs for selections that were already replaced are skipped.
+- cfdf8f4: The npm homepage link points to https://snoopui.vercel.app.
+- 4ba19e9: Package metadata matches what ships. `@snoopui/core` builds `scanner/containment.js` and `styles/provenance.js`, which it already exported but never shipped, and drops the `exports` entries for `schema/*`, `scan/diff.js`, `styles/selector.js` and `rules/*`, whose files were never built either. `@snoopui/runtime` no longer declares type files it does not ship.
+- b35ed0a: `render/error` now reports. It never fired before: the rule looked for a tag name that measurements never carry. It now reports an error boundary fallback marked with `data-snoop-error-boundary="true"` (render it on your boundary's fallback element; React gives no DOM signal for a caught error, and Snoop does not read React internals). The agent no longer marks elements from window `error` events, which would have reported failed images as render errors.
+
 ## 0.6.3
 
 No changes in this release.

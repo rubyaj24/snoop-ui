@@ -1,5 +1,22 @@
 # @snoopui/cli
 
+## 0.6.4
+
+### Patch Changes
+
+- 32fe9d9: Remove `exports` entries that pointed at files the packages never contained (`@snoopui/cli/src/cli/*`, `@snoopui/adapter-vite/src/*`). Importing them already failed, so nothing that worked changes. The CLI description no longer lists a `check` command.
+- cfdf8f4: The npm homepage link points to https://snoopui.vercel.app.
+- Updated dependencies [3793a40]
+- Updated dependencies [b912d5b]
+- Updated dependencies [ede222b]
+- Updated dependencies [cfdf8f4]
+- Updated dependencies [32d2e24]
+- Updated dependencies [4ba19e9]
+- Updated dependencies [b35ed0a]
+- Updated dependencies [30ed475]
+- Updated dependencies [f242e33]
+  - @snoopui/core@0.6.4
+
 ## 0.6.3
 
 ### Patch Changes

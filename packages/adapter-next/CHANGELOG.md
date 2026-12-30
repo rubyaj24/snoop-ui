@@ -1,5 +1,26 @@
 # @snoopui/adapter-next
 
+## 0.6.4
+
+### Patch Changes
+
+- b912d5b: `a11y/axe` now works with Next.js. The Next Snoop server serves axe-core at `/__snoop/axe-core.js` (with the same origin checks as the agent script), and the Next agent loads it after sending the selected element's styles, as the Vite agent does. Enable the rule with `'a11y/axe': 'warning'`.
+- cfdf8f4: The npm homepage link points to https://snoopui.vercel.app.
+- 94ead41: Fix `next build` on Next.js 16. Next 16 builds with Turbopack by default and refused the config `withSnoop()` returned in production (a webpack hook and no Turbopack config). Production now also sets `turbopack.resolveAlias`, which replaces `snoop-ui/next` and `@snoopui/adapter-next` with a no-op module, so Turbopack production builds (Next 16, or `next build --turbopack` on Next 15) bundle and trace nothing from Snoop, even without the `NODE_ENV` guard in `instrumentation.ts`. Your own `turbopack` settings are kept.
+- Updated dependencies [3793a40]
+- Updated dependencies [b912d5b]
+- Updated dependencies [831efbd]
+- Updated dependencies [32fe9d9]
+- Updated dependencies [ede222b]
+- Updated dependencies [cfdf8f4]
+- Updated dependencies [32d2e24]
+- Updated dependencies [4ba19e9]
+- Updated dependencies [b35ed0a]
+- Updated dependencies [30ed475]
+- Updated dependencies [f242e33]
+  - @snoopui/core@0.6.4
+  - @snoopui/adapter-vite@0.6.4
+
 ## 0.6.3
 
 ### Patch Changes

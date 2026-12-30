@@ -1,5 +1,19 @@
 # @snoopui/core
 
+## 0.6.4
+
+### Patch Changes
+
+- 3793a40: The dashboard no longer says the app is connected because some other agent connected, such as another browser tab with the app open or another dashboard's preview. It now shows connected only once its own preview's agent is ready, and the bridge tells each dashboard when its own preview disconnects, even while other agents stay open.
+- b912d5b: `a11y/axe` now works with Next.js. The Next Snoop server serves axe-core at `/__snoop/axe-core.js` (with the same origin checks as the agent script), and the Next agent loads it after sending the selected element's styles, as the Vite agent does. Enable the rule with `'a11y/axe': 'warning'`.
+- ede222b: `component/extract-candidate`: changing its thresholds no longer changes `manifest.json` (the scanner records blocks against fixed floors of 6 elements, or 5 text nodes on a page, and the rule applies your thresholds). Fingerprints now include the owning component, so adding an identical block in another component of the same file no longer shifts existing fingerprints; fingerprints from earlier versions do not match. The rule reports at most 50 findings across the project, as well as five per file.
+- cfdf8f4: The npm homepage link points to https://snoopui.vercel.app.
+- 32d2e24: `prop/missing-required` now checks JSX call sites. It used to match CSS Module class names against component names and report every required prop of a matching component, and it never looked at how components were called. It now reports `<Card>` calls that omit a required prop (non-optional, no default; JSX children count as `children`), at the call site, and skips calls that spread props. The manifest's `usageSites` gain `props` and `spread` (defaults keep older manifests valid), and the scanner cache moves to `scanner.v6.json`.
+- 4ba19e9: Package metadata matches what ships. `@snoopui/core` builds `scanner/containment.js` and `styles/provenance.js`, which it already exported but never shipped, and drops the `exports` entries for `schema/*`, `scan/diff.js`, `styles/selector.js` and `rules/*`, whose files were never built either. `@snoopui/runtime` no longer declares type files it does not ship.
+- b35ed0a: `render/error` now reports. It never fired before: the rule looked for a tag name that measurements never carry. It now reports an error boundary fallback marked with `data-snoop-error-boundary="true"` (render it on your boundary's fallback element; React gives no DOM signal for a caught error, and Snoop does not read React internals). The agent no longer marks elements from window `error` events, which would have reported failed images as render errors.
+- 30ed475: The scan warns when a tsconfig `extends` points at no file (for example a shared config package that is not installed). Path aliases defined there were silently ignored, so imports through them did not resolve and components could look unused. The warning is a `tsconfig/extends` entry in the manifest `errors` array.
+- f242e33: Smaller installs: `@snoopui/adapter-vite` no longer depends on `@snoopui/unplugin`, and `@snoopui/core` no longer depends on `react-docgen-typescript`, `cac` or `postcss-value-parser`. None of them was imported.
+
 ## 0.6.3
 
 ### Patch Changes
