@@ -40,7 +40,7 @@ import {
   type ScannerCache,
 } from './types.js';
 
-const CACHE_PATH = '.snoop/cache/scanner.v5.json';
+const CACHE_PATH = '.snoop/cache/scanner.v6.json';
 const READ_CONCURRENCY = 8;
 
 export interface ScanProjectOptions {
@@ -417,6 +417,8 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
             file: analysis.file,
             line: usage.loc.start.line,
             col: usage.loc.start.col,
+            props: usage.props,
+            spread: usage.spread,
           });
         }
       }

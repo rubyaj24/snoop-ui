@@ -31,6 +31,10 @@ export const JsxUsageSchema = z.object({
   member: z.string().min(1).optional(),
   start: z.number().int().nonnegative(),
   loc: RangeSchema,
+  /** Attribute names passed at this call site, sorted. `children` when it has children. */
+  props: z.array(z.string().min(1)).default([]),
+  /** The call spreads props (`{...rest}`), so the passed set is not fully known. */
+  spread: z.boolean().default(false),
 });
 export type JsxUsage = z.infer<typeof JsxUsageSchema>;
 
@@ -105,7 +109,7 @@ export const FileAnalysisSchema = z.object({
 });
 export type FileAnalysis = z.infer<typeof FileAnalysisSchema>;
 
-export const SCANNER_CACHE_VERSION = 5 as const;
+export const SCANNER_CACHE_VERSION = 6 as const;
 
 export const ScannerCacheSchema = z.object({
   version: z.literal(SCANNER_CACHE_VERSION),

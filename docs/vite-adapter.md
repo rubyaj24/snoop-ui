@@ -168,7 +168,7 @@ your-app/
 └── .snoop/                  # Snoop cache (gitignored)
     ├── manifest.json
     ├── cache/
-    │   └── scanner.v5.json
+    │   └── scanner.v6.json
     └── baseline.json
 ```
 

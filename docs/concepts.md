@@ -24,7 +24,7 @@ The graph has two edge kinds:
 JSX edges are `EXTRACTED` because the source proves the relationship. A broken
 file becomes an entry in `manifest.errors`; it never aborts the scan. Parsed
 files are cached by SHA-256 content hash in
-`.snoop/cache/scanner.v5.json`, so a rescan only re-parses changed files. The
+`.snoop/cache/scanner.v6.json`, so a rescan only re-parses changed files. The
 cache is an optimization: corrupt or unreadable cache data is ignored.
 
 Imports resolve through named, aliased (`export { default as Button }`), and star

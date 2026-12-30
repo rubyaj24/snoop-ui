@@ -53,9 +53,13 @@ Three more fields describe usage (all default to empty in older manifests):
 A fourth field, `usageSites`, lists every JSX call site of a component (also
 empty by default):
 
-- `usageSites`: `{ target, from, file, line, col }`. `target` is the id of the
-  rendered component, `from` is the id of the smallest enclosing component (or
-  `null` at module level), and `file`, `line`, and `col` locate the opening tag.
+- `usageSites`: `{ target, from, file, line, col, props, spread }`. `target` is
+  the id of the rendered component, `from` is the id of the smallest enclosing
+  component (or `null` at module level), and `file`, `line`, and `col` locate
+  the opening tag. `props` lists the attribute names passed (sorted, plus
+  `children` when the call has JSX children) and `spread` is `true` when the
+  call spreads props. Both default to empty and `false`, so older manifests
+  still parse.
   The Usages tab in `/ui` reads this list. Sites are sorted for stable output.
 
 Manifest output is deterministic: arrays are sorted, paths use POSIX separators,

@@ -424,6 +424,11 @@ function isIntrinsicName(name: string): boolean {
   return first === first.toLowerCase() && first !== first.toUpperCase();
 }
 
+/** JSX children that pass a `children` prop: anything but whitespace-only text. */
+function isMeaningfulChild(child: Node): boolean {
+  return !(child.type === 'JSXText' && child.value.trim() === '');
+}
+
 function collectJsxUsages(ast: File): JsxUsage[] {
   const usages: JsxUsage[] = [];
 
@@ -439,11 +444,29 @@ function collectJsxUsages(ast: File): JsxUsage[] {
         return;
       }
 
+      const props = new Set<string>();
+      let spread = false;
+      for (const attribute of path.node.attributes) {
+        if (attribute.type === 'JSXSpreadAttribute') {
+          spread = true;
+        } else if (attribute.name.type === 'JSXIdentifier') {
+          props.add(attribute.name.name);
+        } else {
+          props.add(`${attribute.name.namespace.name}:${attribute.name.name.name}`);
+        }
+      }
+      const element = path.parentPath.node;
+      if (element.type === 'JSXElement' && element.children.some(isMeaningfulChild)) {
+        props.add('children');
+      }
+
       usages.push({
         local: name.local,
         ...(name.member ? { member: name.member } : {}),
         start: path.node.start ?? 0,
         loc,
+        props: [...props].sort(compare),
+        spread,
       });
     },
   });

@@ -668,39 +668,48 @@ function runSelectorLeak(context: RuleContext): RuleResult {
   return { diagnostics };
 }
 
-/** Detect missing required props on rendered components. */
+/**
+ * Detect JSX call sites that omit a required prop. A prop is required when the
+ * component's props type marks it non-optional and it has no default. A call
+ * that spreads props (`{...rest}`) is skipped: Snoop cannot know what the
+ * spread contains, and a guess would be noise.
+ */
 function runMissingRequiredProp(context: RuleContext): RuleResult {
-  const { manifest, styleIndex } = context;
+  const { manifest } = context;
   const diagnostics: Diagnostic[] = [];
 
-  const componentProps = new Map<string, { required: string[] }>();
+  const required = new Map<string, { name: string; props: string[] }>();
   for (const node of manifest.nodes) {
-    const required = node.props?.filter((p) => p.required).map((p) => p.name) ?? [];
-    if (required.length > 0) {
-      componentProps.set(node.name, { required });
-    }
+    const props = (node.props ?? [])
+      .filter((prop) => prop.required && prop.defaultValue === undefined)
+      .map((prop) => prop.name);
+    if (props.length > 0) required.set(node.id, { name: node.name, props });
   }
 
-  for (const rule of styleIndex.rules) {
-    if (!rule.module) continue;
-    const match = rule.selector.match(/\.([\w-]+)/);
-    if (!match || !match[1]) continue;
-    const componentName = match[1];
-    const info = componentProps.get(componentName);
-    if (!info) continue;
+  // Fingerprints count repeated misses of the same prop within the calling
+  // component, so they survive line shifts and calls elsewhere in the file.
+  const ordinals = new Map<string, number>();
+  for (const site of manifest.usageSites) {
+    const target = required.get(site.target);
+    if (!target || site.spread) continue;
 
-    for (const requiredProp of info.required) {
+    const passed = new Set(site.props);
+    for (const prop of target.props) {
+      if (passed.has(prop)) continue;
+      const scope = `${site.target}:${prop}:${site.file}:${site.from ?? ''}`;
+      const ordinal = (ordinals.get(scope) ?? 0) + 1;
+      ordinals.set(scope, ordinal);
       diagnostics.push({
         code: 'prop/missing-required',
         severity: 'warning',
-        confidence: 'INFERRED',
-        file: rule.file,
+        confidence: 'EXTRACTED',
+        file: site.file,
         range: {
-          start: { line: rule.line, col: rule.col },
-          end: { line: rule.line, col: rule.col + rule.selector.length },
+          start: { line: site.line, col: site.col },
+          end: { line: site.line, col: site.col + target.name.length + 1 },
         },
-        message: `Component ${componentName} requires prop "${requiredProp}" but none was found in this usage.`,
-        fingerprint: `prop/missing-required:${componentName}:${requiredProp}:${rule.file}`,
+        message: `<${target.name}> is missing the required prop "${prop}".`,
+        fingerprint: `prop/missing-required:${scope}:${ordinal}`,
       });
     }
   }
