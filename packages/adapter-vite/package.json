@@ -34,7 +34,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepack": "node ../../scripts/package-readme.mjs"
+    "prepack": "node ../../scripts/package-readme.mjs",
+    "publint": "publint --strict"
   },
   "dependencies": {
     "@snoopui/core": "workspace:*",

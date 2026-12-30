@@ -22,7 +22,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "publint": "publint --strict"
   },
   "dependencies": {
     "@snoopui/adapter-vite": "workspace:*",

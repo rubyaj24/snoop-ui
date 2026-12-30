@@ -82,5 +82,8 @@
   },
   "devDependencies": {
     "next": "^15.5.31"
+  },
+  "scripts": {
+    "publint": "publint --strict"
   }
 }
