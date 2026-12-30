@@ -19,8 +19,16 @@ import {
   previewFrameFromName,
   type AgentMessage,
   type DashboardMessage,
+  type ElementDetail,
   type MeasuredElement,
 } from '@snoopui/core/runtime/protocol.js';
+
+interface AxeCore {
+  run: (
+    context: Element,
+    options: Record<string, unknown>,
+  ) => Promise<{ violations: Array<{ id: string; description: string; impact: string }> }>;
+}
 
 const _MEASURE_DEBOUNCE = 120;
 const _RECONNECT_DELAY = 2000;
@@ -38,6 +46,11 @@ interface State {
   observer: MutationObserver | undefined;
   listening: boolean;
   isolateEnabled: boolean;
+  axeCore: AxeCore | null;
+  /** Set once axe-core failed to load, so the agent stops retrying. */
+  axeUnavailable: boolean;
+  /** axe allows one `run` at a time, so runs for successive selections are chained. */
+  axeQueue: Promise<void>;
 }
 
 /**
@@ -72,6 +85,9 @@ async function run(_options: Record<string, unknown>): Promise<void> {
     observer: undefined,
     listening: false,
     isolateEnabled: false,
+    axeCore: null,
+    axeUnavailable: false,
+    axeQueue: Promise.resolve(),
   };
 
   function send(message: AgentMessage): void {
@@ -89,11 +105,65 @@ async function run(_options: Record<string, unknown>): Promise<void> {
     send({ kind: 'elements', elements });
   }
 
+  // axe-core is served by the Snoop server, so it is loaded only when an element
+  // is selected and never bundled into the app.
+  async function ensureAxeCore(): Promise<AxeCore | null> {
+    if (state.axeCore) return state.axeCore;
+    if (state.axeUnavailable) return null;
+    try {
+      const response = await fetch(`${endpoints.origin}/__snoop/axe-core.js`);
+      if (!response.ok) {
+        state.axeUnavailable = true;
+        return null;
+      }
+      const code = await response.text();
+      // The served file is axe-core's browser build, which sets `window.axe`.
+      const axe = new Function(`${code}\n;return window.axe;`)() as AxeCore | undefined;
+      if (!axe) {
+        state.axeUnavailable = true;
+        return null;
+      }
+      state.axeCore = axe;
+      return axe;
+    } catch {
+      state.axeUnavailable = true;
+      return null;
+    }
+  }
+
   function sendDetail(src: string): void {
     const element = findElementBySource(src);
     if (!element) return;
     const detail = describeElement(element, window);
-    if (detail) send({ kind: 'detail', detail });
+    if (!detail) return;
+    // Styles first; a second `detail` follows only when axe finds violations.
+    send({ kind: 'detail', detail });
+
+    const isCurrent = () => state.selectedSrcs[0] === src;
+    state.axeQueue = state.axeQueue.then(async () => {
+      if (!isCurrent()) return;
+      const axe = await ensureAxeCore();
+      if (!axe) return;
+      try {
+        const results = await axe.run(element, {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'best-practice'] },
+          resultTypes: ['violations'],
+        });
+        if (results.violations.length > 0 && isCurrent()) {
+          const withAxe: ElementDetail = {
+            ...detail,
+            axeViolations: results.violations.map((v) => ({
+              id: v.id,
+              message: v.description,
+              impact: v.impact,
+            })),
+          };
+          send({ kind: 'detail', detail: withAxe });
+        }
+      } catch {
+        // axe errors leave the styles detail as the answer.
+      }
+    });
   }
 
   function ensureOverlay(): Overlay {

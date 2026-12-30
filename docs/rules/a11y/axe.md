@@ -52,7 +52,7 @@ Fix each violation per axe-core's guidance. Common fixes:
 ## Requirements
 
 - Enable in config: `'a11y/axe': 'warning'`
-- Agent lazy-loads axe-core (~1.4 MB) on first detail request
+- Works with Vite and, since 0.6.4, with Next.js
 - Runs on the selected element only (not full page)
 
 ## Baseline support
@@ -74,4 +74,8 @@ export default defineConfig({
 
 ## Performance note
 
-axe-core adds ~1.4 MB to the agent bundle (lazy-loaded). The agent only loads it when the dashboard requests element detail with this rule enabled.
+axe-core (about 650 kB) is not part of the agent bundle. The agent fetches it
+from the dev server, or the Snoop server with Next.js, the first time you select
+an element, and reuses it afterwards. It does not know your rule settings, so it
+loads axe-core even while this rule is `'off'`; the findings are then dropped by
+the server. Nothing is loaded in production.
