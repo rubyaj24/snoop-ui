@@ -32,6 +32,11 @@ interface ClientMessage {
 
 interface ClientState {
   role: BridgeRole;
+  /**
+   * The preview frame an agent reported in its relays, or null outside a
+   * dashboard preview. Unknown until the agent's first relay.
+   */
+  frame?: string | null;
 }
 
 const DEFAULT_PATH = '/__snoop/ws';
@@ -143,6 +148,10 @@ export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSo
         }
       } else if (message.type === 'relay') {
         if (state) {
+          if (state.role === 'agent') {
+            const frame = (message.payload as { frame?: unknown } | null)?.frame;
+            if (typeof frame === 'string' || frame === null) state.frame = frame;
+          }
           relay(state.role, message.payload);
         }
       } else if (message.type === 'ready') {
@@ -158,8 +167,16 @@ export function createSnoopWebSocket(options: SnoopWebSocketOptions): SnoopWebSo
       const previous = clients.get(client);
       clients.delete(client);
 
-      if (previous?.role === 'agent' && agentCount() === 0) {
-        relay('agent', { kind: 'presence', connected: false });
+      if (previous?.role === 'agent') {
+        // Tell the dashboard whose preview went away, so a dashboard does not
+        // keep showing its app as connected while some other agent (another
+        // tab, another dashboard) stays open.
+        if (typeof previous.frame === 'string') {
+          relay('agent', { kind: 'presence', connected: false, frame: previous.frame });
+        }
+        if (agentCount() === 0) {
+          relay('agent', { kind: 'presence', connected: false });
+        }
       }
     });
   });
