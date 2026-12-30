@@ -50,7 +50,8 @@ class ErrorBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
-      return <div>{this.props.fallback}</div>;
+      // Snoop reports render/error for the element marked as the fallback.
+      return <div data-snoop-error-boundary="true">{this.props.fallback}</div>;
     }
     return this.props.children;
   }

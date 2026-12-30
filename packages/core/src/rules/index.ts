@@ -708,7 +708,12 @@ function runMissingRequiredProp(context: RuleContext): RuleResult {
   return { diagnostics };
 }
 
-/** Detect render errors from error boundaries. */
+/**
+ * Detect render errors caught by an error boundary. React gives no DOM signal
+ * for a caught error and Snoop does not read fiber internals, so the boundary's
+ * fallback marks itself with `data-snoop-error-boundary="true"`; the agent
+ * reports that as `errorBoundary` on the measured element.
+ */
 function runRenderError(context: RuleContext): RuleResult {
   const { measuredElements } = context;
   const diagnostics: Diagnostic[] = [];
@@ -716,7 +721,7 @@ function runRenderError(context: RuleContext): RuleResult {
   if (!measuredElements) return { diagnostics };
 
   for (const element of measuredElements) {
-    if (element.tag === 'snoop-error-boundary' || element.tag === 'ErrorBoundary') {
+    if (element.errorBoundary === true) {
       const location = parseSourceLocation(element.src);
       if (!location) continue;
 
@@ -729,7 +734,7 @@ function runRenderError(context: RuleContext): RuleResult {
           start: { line: location.line, col: location.col },
           end: { line: location.line, col: location.col + 1 },
         },
-        message: `Render error caught by error boundary at ${element.src}.`,
+        message: `An error boundary caught a render error and is showing its fallback (${element.tag} at ${element.src}). Check the browser console for the error.`,
         fingerprint: `render/error:${stableSrc(element, context.manifest)}`,
       });
     }
