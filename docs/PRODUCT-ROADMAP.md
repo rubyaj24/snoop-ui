@@ -331,6 +331,12 @@ Scope:
 
 **Workbench slices in this release:** CW-2 (prop overrides, class/style previews, then source write-back) and the providers/fixtures half of CW-4. Source write-back is user-triggered only and ships with every AGENTS.md rail: preview diff, byte-for-byte undo, stale-file refusal, dirty-git warning, dev-only; each rail has a test that fails without it, and write-back gets its own design document before code. Also: make axe-core (654 kB) an optional peer with a "not installed" hint, since it changes install instructions.
 
+**Next.js isolated canvas:** today the canvas exists only with Vite; Next.js falls back to the whole-app view. The chosen approach is a dev-only route in the app: `snoop init` offers, as a `[snoop]` step applied only after confirmation or `--yes`, to add `app/__snoop/canvas/page.tsx` (App Router), a client page that mounts the selected component through a generated module map. Next compiles it with the app's own config, CSS, fonts and images, so the canvas renders like the app. Rejected: bundling the component in the Snoop server (renders differently from the app; AGENTS.md rules out new bundler support) and mounting into an existing page (Next splits code per route, so most components cannot load).
+
+- First step: a short design document covering the module map (generated file vs. per-file dynamic import), how client components are detected and how a server component that cannot be mounted alone is reported, how the route stays out of production builds, and how a user removes it.
+- Needs an AGENTS.md decision-log amendment before code: `snoop init` may today write only `snoop.config.ts` and the layout agent tag.
+- Release gate: the route is absent from `next build` output (extend `next:prod-check`), the canvas renders a client component from the demo with its CSS, an unsupported component shows a plain limitation message, and the same canvas protocol and agent work for both adapters.
+
 **Baseline foundation (calm by default):** apply `.snoop/baseline.json` so known findings are hidden by default with a visible "N known" count, newly introduced findings are shown, and fingerprints stay stable across line shifts. This lands before the intelligence features add findings. CLI enforcement (`snoop check`, `--update-baseline`) stays in 0.9 unless it fits without expanding this release.
 
 Prereleases run on a `next` branch in changesets pre mode under the `next` dist-tag; 0.6.x stays stable.
@@ -359,7 +365,7 @@ Scope:
 
 No similarity engine in this release; similarity detection belongs to 0.9.
 
-**Workbench slices in this release:** the rest of CW-4: responsive and theme controls on the canvas, Vite/Next canvas parity tests, and performance and bundle gates for the isolated canvas.
+**Workbench slices in this release:** the rest of CW-4: responsive and theme controls on the canvas, Vite/Next canvas parity tests (on the Next.js canvas from 0.7), and performance and bundle gates for the isolated canvas.
 
 **Release gate:** Select an element and inspect accurate measured geometry; trace styles to source where evidence supports it; distinguish exact, inferred and unavailable source mappings; compare supported viewport outputs.
 
