@@ -127,6 +127,51 @@ jobs:
       - name: Production build contains no Snoop code
         run: pnpm next:prod-check
 
+  # Compatibility leg of the AGENTS.md matrix: the engines floor.
+  node-22:
+    name: Node 22 Compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+      - name: Quickstart e2e
+        run: node scripts/quickstart-e2e.mjs
+      - run: pnpm verify:pack
+
+  # Next 16 is in the adapter's peer range. The fixture is upgraded on the
+  # runner only; the committed lockfile stays on Next 15.
+  next-16:
+    name: Next.js 16
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Upgrade the demo-next fixture to Next 16
+        run: |
+          pnpm --filter snoop-demo-next add next@^16
+          pnpm --filter snoop-demo-next exec next --version
+      - run: pnpm build
+      - name: Webpack dev fixture
+        run: pnpm next:e2e
+      - name: Turbopack dev fixture
+        run: pnpm next:e2e:turbo
+      - name: Production build contains no Snoop code
+        run: pnpm next:prod-check
+      - name: Lint the fixture
+        run: pnpm --filter snoop-demo-next lint
+
   verify-pack:
     name: Verify Package Tarballs
     runs-on: ubuntu-latest
