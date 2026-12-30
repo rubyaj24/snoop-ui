@@ -56,7 +56,7 @@ export const ConfigSchema = z.object({
   exclude: z.array(z.string()).default([...DEFAULT_EXCLUDE]),
   tokens: z.array(z.string()).default([]),
   /**
-   * Reserved for isolated previews. Not used by the zero-config MVP.
+   * Reserved for isolated-preview providers (roadmap 0.7). Not read yet.
    */
   providers: z.string().optional(),
   tolerance: z
@@ -79,6 +79,10 @@ export const ConfigSchema = z.object({
     pageGlobs: [...DEFAULT_PAGE_GLOBS],
   }),
   sweep: SweepSchema.default({ routes: [], maxRoutes: 20, settleMs: 800 }),
+  /**
+   * Reserved for the baseline (roadmap 0.7). Diagnostics carry fingerprints,
+   * but nothing reads this file yet.
+   */
   baseline: z.string().default('.snoop/baseline.json'),
   basePath: z.string().startsWith('/').default('/ui'),
   appUrl: z.string().default('/'),
