@@ -66,15 +66,22 @@ small block is never reported.
 - A block returned by a `.map()` callback, and blocks inside one, are never reported as repeated. The loop already repeats them.
 - A block nested in an already reported block is not reported.
 - A whole-component or whole-page block is reported only when nothing smaller in that scope qualifies and it has at least twice the threshold.
-- At most five findings per file, largest first.
+- At most five findings per file and 50 across the project, largest first.
 - For repeated markup, the first occurrence is not reported. Each later occurrence points to it.
 
 ## Fingerprint
 
-`component/extract-candidate:<kind>:<file>:<structuralHash>:<ordinal>`. The
-fingerprint has no line numbers, so adding lines above a block keeps a
-baseline entry valid. Editing text or props inside a block keeps it too.
+`component/extract-candidate:<kind>:<file>:<componentId>:<structuralHash>:<ordinal>`.
+`<componentId>` is the component that renders the block (empty outside a
+component). `<ordinal>` tells identical blocks in the same component apart, so
+adding a copy in another component of the file does not change existing
+fingerprints. The fingerprint has no line numbers, so adding lines above a block
+keeps a baseline entry valid. Editing text or props inside a block keeps it too.
 Changing the element structure creates a new fingerprint.
+
+Since 0.6.4 the fingerprint includes `<componentId>`, so fingerprints from
+earlier versions do not match. Baselines are not applied yet, so nothing stored
+breaks.
 
 ## Fix
 
@@ -114,3 +121,9 @@ export default defineConfig({
 | `minRepeatCount` | `2`     | Identical blocks needed to report repetition.       |
 | `minTextNodes`   | `5`     | Hardcoded text nodes needed for page copy findings. |
 | `pageGlobs`      | above   | Globs that mark a file as a page or route.          |
+
+The thresholds only change which findings the rule reports, never
+`manifest.json`. The scanner records every block with at least 6 elements, or a
+page block with at least 5 text nodes, so thresholds below those values act as
+6 and 5. `pageGlobs` is a scan input: it also marks pages as entry points for
+the usage map, so changing it does change the manifest.

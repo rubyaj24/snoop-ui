@@ -6,6 +6,8 @@ import type { RuleContext, RuleResult } from './index.js';
 
 const CODE = 'component/extract-candidate';
 const MAX_PER_FILE = 5;
+/** Project-wide cap, so a large repository does not produce hundreds of suggestions. */
+const MAX_TOTAL = 50;
 const SUB_BLOCK_SHARE = 0.4;
 
 type Kind = 'large' | 'hardcoded' | 'repeated';
@@ -184,31 +186,37 @@ function toDiagnostics(findings: Finding[]): Diagnostic[] {
   const ordinals = new Map<string, number>();
   const byFile = new Map<string, Finding[]>();
 
+  // The ordinal tells identical blocks apart. It counts within the owning
+  // component, so adding a copy in another component of the file does not
+  // shift existing fingerprints.
   for (const finding of [...findings].sort((a, b) => compareBlocks(a.block, b.block))) {
-    const key = `${finding.kind}\u0000${finding.block.file}\u0000${finding.block.hash}`;
+    const key = `${finding.kind}\u0000${finding.block.file}\u0000${finding.block.component ?? ''}\u0000${finding.block.hash}`;
     ordinals.set(key, (ordinals.get(key) ?? 0) + 1);
     finding.ordinal = ordinals.get(key) ?? 1;
     byFile.set(finding.block.file, [...(byFile.get(finding.block.file) ?? []), finding]);
   }
 
+  const bySize = (a: Finding, b: Finding) =>
+    b.block.nodes - a.block.nodes || compareBlocks(a.block, b.block);
+  const kept = [...byFile.values()]
+    .flatMap((group) => [...group].sort(bySize).slice(0, MAX_PER_FILE))
+    .sort(bySize)
+    .slice(0, MAX_TOTAL);
+
   const diagnostics: Diagnostic[] = [];
-  for (const group of byFile.values()) {
-    const kept = [...group].sort(
-      (a, b) => b.block.nodes - a.block.nodes || compareBlocks(a.block, b.block),
-    );
-    for (const finding of kept.slice(0, MAX_PER_FILE)) {
-      const { block } = finding;
-      const ordinal = finding.ordinal ?? 1;
-      diagnostics.push({
-        code: CODE,
-        severity: 'info',
-        confidence: finding.confidence,
-        file: block.file,
-        range: block.range,
-        message: finding.message,
-        fingerprint: `${CODE}:${finding.kind}:${block.file}:${block.hash}:${ordinal}`,
-      });
-    }
+  for (const finding of kept) {
+    const { block } = finding;
+    const ordinal = finding.ordinal ?? 1;
+    const owner = block.component ? `${block.component}:` : '';
+    diagnostics.push({
+      code: CODE,
+      severity: 'info',
+      confidence: finding.confidence,
+      file: block.file,
+      range: block.range,
+      message: finding.message,
+      fingerprint: `${CODE}:${finding.kind}:${block.file}:${owner}${block.hash}:${ordinal}`,
+    });
   }
 
   return diagnostics;
