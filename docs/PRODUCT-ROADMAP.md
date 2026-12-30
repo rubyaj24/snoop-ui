@@ -272,6 +272,8 @@ Patch releases stay on stable `master`. Each item has a stable ID (G = gates, C 
 
 #### 0.6.4 — gates and correctness
 
+**Status:** all items done on `master` (2026-12-30); release pending.
+
 **Outcome:** every gate in AGENTS.md section 11 runs in CI and actually exercises the published packages, the supported range is tested at its endpoints, rules that report nothing or the wrong thing are fixed, and stale dependencies, exports and packages are removed. Gates and C1–C2 land first so later fixes are covered. C1 is the most urgent: it may break `next build` on a version the peer range claims.
 
 | ID  | Item                                           | Evidence                                                                                                                                                                                                                                                    | Done when                                                                                                                                                                                                                         |
