@@ -10,6 +10,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/node_modules/**',
       '**/.snoop/**',
+      '**/.next/**',
+      '**/next-env.d.ts',
       '.tmp/**',
       'schemas/**',
       'playwright-report/**',
