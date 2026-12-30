@@ -181,7 +181,7 @@ try {
     fail('The runtime agent still imports @snoopui/* packages.');
   }
 
-  await checkAgentInBrowser(base, temp);
+  await checkAgentInBrowser(base, temp, () => viteLog);
 
   console.log('Pack smoke test passed.');
 } finally {
@@ -242,7 +242,7 @@ function writeConsumer(tarballs) {
   );
 }
 
-async function checkAgentInBrowser(base, temp) {
+async function checkAgentInBrowser(base, temp, getViteLog) {
   const binary = findChrome();
 
   if (!binary) {
@@ -264,8 +264,11 @@ async function checkAgentInBrowser(base, temp) {
       `--remote-debugging-port=${debugPort}`,
       `${base}/`,
     ],
-    { stdio: 'ignore' },
+    { stdio: ['ignore', 'pipe', 'pipe'] },
   );
+  let chromeLog = '';
+  chrome.stdout.on('data', (chunk) => (chromeLog += chunk));
+  chrome.stderr.on('data', (chunk) => (chromeLog += chunk));
 
   await waitFor(
     async () => {
@@ -273,7 +276,15 @@ async function checkAgentInBrowser(base, temp) {
       return typeof status.agents === 'number' && status.agents > 0;
     },
     20_000,
-    () => 'The runtime agent never connected from the browser.',
+    () => {
+      const tail = (log) => log.trim().split('\n').slice(-20).join('\n') || '(no output)';
+      return [
+        `The runtime agent never connected from the browser (${binary}).`,
+        `Chrome exited: ${chrome.exitCode === null ? 'no, still running' : `yes, code ${chrome.exitCode}`}.`,
+        `--- Chrome output ---\n${tail(chromeLog)}`,
+        `--- Vite output ---\n${tail(getViteLog())}`,
+      ].join('\n');
+    },
   );
 }
 
