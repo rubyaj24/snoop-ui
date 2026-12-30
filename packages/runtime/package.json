@@ -28,7 +28,7 @@
     "dev": "vite build --config vite.runtime.config.ts --watch",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "lint": "eslint .",
     "prepack": "node ../../scripts/package-readme.mjs",
     "publint": "publint --strict"

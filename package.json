@@ -49,7 +49,7 @@
     "dev": "pnpm --filter @snoopui/core run dev & pnpm --filter @snoopui/adapter-vite run dev",
     "test": "pnpm -r run test",
     "test:inspector": "vitest run",
-    "test:coverage": "pnpm --filter @snoopui/core exec vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json --coverage.reporter=html --coverage.reporter=clover && pnpm --filter @snoopui/adapter-next exec vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json --coverage.reporter=html --coverage.reporter=clover",
+    "test:coverage": "pnpm --filter @snoopui/core exec vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json --coverage.reporter=html --coverage.reporter=clover && pnpm --filter @snoopui/adapter-next exec vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json --coverage.reporter=html --coverage.reporter=clover && pnpm --filter @snoopui/adapter-vite exec vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json --coverage.reporter=html --coverage.reporter=clover && pnpm --filter @snoopui/cli exec vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json --coverage.reporter=html --coverage.reporter=clover",
     "test:watch": "pnpm -r run test:watch",
     "test:browser": "pnpm --filter @snoopui/core run test:browser",
     "typecheck": "pnpm -r run typecheck && tsc --noEmit",
