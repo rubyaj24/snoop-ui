@@ -258,6 +258,7 @@ pnpm lint
 pnpm format
 pnpm check          # the single local gate; must match CI
 pnpm bundle:size
+pnpm perf:scan      # 500-component scan budgets (cold and incremental)
 pnpm docs:links
 pnpm deps:check     # published packages list no unused dependencies
 pnpm vite:prod-check  # Vite demo production builds contain no Snoop code
