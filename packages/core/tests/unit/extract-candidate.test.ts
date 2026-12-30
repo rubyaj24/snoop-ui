@@ -113,6 +113,65 @@ describe('component/extract-candidate', () => {
     expect(findings).toEqual([]);
   });
 
+  it('leaves the manifest unchanged when thresholds change', async () => {
+    const defaults = await scan('large-page');
+    const strict = await scan('large-page', {
+      extractCandidate: { minNodes: 200, minDepth: 9, minRepeatNodes: 50, minTextNodes: 200 },
+    });
+    const loose = await scan('large-page', {
+      extractCandidate: { minNodes: 2, minDepth: 1, minRepeatNodes: 2, minTextNodes: 1 },
+    });
+    expect(JSON.stringify(strict.manifest)).toBe(JSON.stringify(defaults.manifest));
+    expect(JSON.stringify(loose.manifest)).toBe(JSON.stringify(defaults.manifest));
+    expect(strict.findings).toEqual([]);
+  });
+
+  it('keeps fingerprints when a copy is added in another component of the file', async () => {
+    const dir = await copyFixture('repeated');
+    const before = (await scanProject({ cwd: dir, cache: false })).diagnostics.diagnostics
+      .filter((diagnostic) => diagnostic.code === CODE)
+      .map((diagnostic) => diagnostic.fingerprint);
+    expect(before).toHaveLength(1);
+
+    // A new component at the top of B.tsx renders the same article markup.
+    // With a file-wide ordinal, B's existing finding would become number 2.
+    const file = resolve(dir, 'src/B.tsx');
+    const source = await readFile(file, 'utf8');
+    const article = /<article>[\s\S]*<\/article>/.exec(
+      await readFile(resolve(dir, 'src/A.tsx'), 'utf8'),
+    )?.[0];
+    expect(article).toBeDefined();
+    await writeFile(
+      file,
+      `export function Early() {\n  return (\n    ${article}\n  );\n}\n\n${source}`,
+    );
+
+    const after = (await scanProject({ cwd: dir, cache: false })).diagnostics.diagnostics
+      .filter((diagnostic) => diagnostic.code === CODE)
+      .map((diagnostic) => diagnostic.fingerprint);
+    expect(after.length).toBeGreaterThan(before.length);
+    expect(after).toEqual(expect.arrayContaining(before));
+  });
+
+  it('caps the number of suggestions across the project', async () => {
+    const dir = await mkdtemp(resolve(tmpdir(), 'snoop-extract-cap-'));
+    temporary.push(dir);
+    const block = (n: number) =>
+      `<section><h2>T${n}</h2><p>a</p><p>b</p><ul><li>c</li><li>d</li></ul></section>`;
+    await cp(resolve(fixtures, 'repeated'), dir, { recursive: true });
+    for (let file = 0; file < 30; file += 1) {
+      await writeFile(
+        resolve(dir, `src/Many${file}.tsx`),
+        `export function Many${file}() {\n  return (\n    <div>\n      ${block(1)}\n      ${block(2)}\n      ${block(3)}\n    </div>\n  );\n}\n`,
+      );
+    }
+    const findings = (await scanProject({ cwd: dir, cache: false })).diagnostics.diagnostics.filter(
+      (diagnostic) => diagnostic.code === CODE,
+    );
+    expect(findings.length).toBeGreaterThan(5);
+    expect(findings.length).toBeLessThanOrEqual(50);
+  });
+
   it('is disabled by rule setting off and overrides', async () => {
     const { manifest, styles } = await scan('large-page');
     const config = ConfigSchema.parse({ rules: { [CODE]: 'off' } });

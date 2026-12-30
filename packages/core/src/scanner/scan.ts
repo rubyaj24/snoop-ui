@@ -497,8 +497,7 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
     ...(options.extractCandidate ? { extractCandidate: options.extractCandidate } : {}),
     ...(options.rules ? { rules: options.rules } : {}),
   });
-  const limits = config.extractCandidate;
-  const pageGlobs = limits.pageGlobs;
+  const pageGlobs = config.extractCandidate.pageGlobs;
 
   const nodeComponents = new Map<string, ComponentAnalysis>();
   for (const [component, id] of componentIds) {
@@ -579,12 +578,14 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
     const isPage = matchesAnyGlob(analysis.file, pageGlobs);
     const fileComponents = componentsByFile.get(analysis.file) ?? [];
 
-    // Keep only blocks a rule threshold can use; `componentNodes` keeps the full total.
+    // Record blocks against fixed floors, not the rule's thresholds, so changing
+    // `extractCandidate` thresholds never changes the manifest. The floors are
+    // the smallest defaults; thresholds below them act as the floor.
+    // `componentNodes` keeps the full total.
     const candidates = analysis.jsxBlocks.filter(
       (block) =>
-        (block.nodes >= limits.minNodes && block.depth >= limits.minDepth) ||
-        block.nodes >= limits.minRepeatNodes ||
-        (isPage && block.textNodes >= limits.minTextNodes),
+        block.nodes >= JSX_BLOCK_MIN_NODES ||
+        (isPage && block.textNodes >= JSX_BLOCK_MIN_TEXT_NODES),
     );
 
     return candidates.map(({ start: _start, end: _end, component, ...block }) => {
@@ -662,6 +663,11 @@ function selectComponent(
     components.find((component) => component.name === imported)
   );
 }
+
+/** Smallest JSX block the manifest records, in elements (default `minRepeatNodes`). */
+export const JSX_BLOCK_MIN_NODES = 6;
+/** Smallest page block the manifest records, in text nodes (default `minTextNodes`). */
+export const JSX_BLOCK_MIN_TEXT_NODES = 5;
 
 function isEntryFile(file: string, pageGlobs: readonly string[]): boolean {
   return /(^|\/)main\.(tsx?|jsx?)$/.test(file) || matchesAnyGlob(file, pageGlobs);
