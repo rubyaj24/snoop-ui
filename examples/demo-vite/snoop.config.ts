@@ -21,7 +21,7 @@ export default defineConfig({
 
     // Accessibility rules
     'a11y/contrast': 'warning',
-    'a11y/axe': 'off', // Enable manually in UI
+    'a11y/axe': 'warning', // the post "more" button has no accessible name
 
     // Error rules
     'render/error': 'error',

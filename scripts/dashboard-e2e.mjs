@@ -4,8 +4,8 @@
 //
 //   Vite (examples/demo-vite):
 //     - the Explorer lists components and the canvas renders the selection
-//     - Inspect + a click on low-contrast text shows a11y/contrast in Quality
-//     - a caught render error shows render/error in Quality (App view)
+//     - Inspect + a click on the pale post time shows a11y/contrast in Quality
+//     - "Translate post" throws; render/error shows in Quality (App view)
 //   Next.js (examples/demo-next):
 //     - the isolated canvas (dev-only snoop-canvas route) renders the selection
 //     - Inspect + a click on a button with no name shows a11y/axe in Quality
@@ -234,7 +234,7 @@ async function viteChecks(chrome) {
     console.log('vite: the Explorer lists components');
 
     // Canvas renders the selection; contrast through Inspect.
-    await page.waitFor(selectComponent('AccessibilityDemo'), 'selecting AccessibilityDemo');
+    await page.waitFor(selectComponent('PostMeta'), 'selecting PostMeta');
     await page.waitFor(
       inFrame("return !!d.querySelector('[data-snoop-src]');"),
       'the canvas render',
@@ -250,7 +250,7 @@ async function viteChecks(chrome) {
         el.dispatchEvent(new d.defaultView.MouseEvent('click', { bubbles: true, cancelable: true }));
         return el.getAttribute('data-snoop-src');`),
     );
-    if (!picked) fail('no low-contrast element in the AccessibilityDemo canvas');
+    if (!picked) fail('no low-contrast element in the PostMeta canvas');
     await page.waitFor(clickButtonIn('.inspector', 'Quality'), 'the Quality tab');
     await page.waitFor(inspectorHas('a11y/contrast'), 'an a11y/contrast finding', 20_000);
     console.log(
@@ -259,19 +259,19 @@ async function viteChecks(chrome) {
     await page.evaluate(pressTool('Inspect'));
 
     // render/error in the App view after the demo's boundary catches an error.
-    await page.waitFor(selectComponent('ErrorDemo'), 'selecting ErrorDemo');
+    await page.waitFor(selectComponent('TranslatePost'), 'selecting TranslatePost');
     await page.waitFor(showView('App'), 'the App view');
     await page.waitFor(
       inFrame(
-        "return [...d.querySelectorAll('button')].some((b) => b.textContent.includes('Throw Render Error'));",
+        "return [...d.querySelectorAll('button')].some((b) => b.textContent.includes('Translate post'));",
       ),
-      'the app with ErrorDemo',
+      'the app with the Translate post button',
       30_000,
     );
     await sleep(2_000);
     await page.evaluate(
       inFrame(
-        "[...d.querySelectorAll('button')].find((b) => b.textContent.includes('Throw Render Error')).click(); return true;",
+        "[...d.querySelectorAll('button')].find((b) => b.textContent.includes('Translate post')).click(); return true;",
       ),
     );
     await page.waitFor(

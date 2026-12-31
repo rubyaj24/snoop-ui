@@ -2,22 +2,16 @@ import React from 'react';
 import styles from './Card.module.css';
 
 interface CardProps {
-  title: string;
-  description?: string;
   children: React.ReactNode;
-  footer?: React.ReactNode;
+  title?: string;
   className?: string;
 }
 
-export function Card({ title, description, children, footer, className = '' }: CardProps) {
+export function Card({ children, title, className = '' }: CardProps) {
   return (
-    <article className={`${styles.card} ${className}`} data-snoop-component="Card">
-      <header className={styles.header}>
-        <h3 className={styles.title}>{title}</h3>
-        {description && <p className={styles.description}>{description}</p>}
-      </header>
+    <article className={`${styles.card} ${className}`}>
+      {title && <h2 className={styles.title}>{title}</h2>}
       <div className={styles.content}>{children}</div>
-      {footer && <footer className={styles.footer}>{footer}</footer>}
     </article>
   );
 }
@@ -25,22 +19,13 @@ export function Card({ title, description, children, footer, className = '' }: C
 export interface StatProps {
   label: string;
   value: string | number;
-  trend?: { value: number; label: string };
-  trendPositive?: boolean;
 }
 
-export function Stat({ label, value, trend, trendPositive = true }: StatProps) {
+export function Stat({ label, value }: StatProps) {
   return (
-    <div className="flex items-baseline gap-2">
-      <span className="text-3xl font-bold text-gray-900 tabular-nums">{value}</span>
-      <div className="flex flex-col">
-        <span className="text-sm text-gray-500">{label}</span>
-        {trend && (
-          <span className={`text-xs font-medium ${trendPositive ? 'text-success-600' : 'text-error-600'}`}>
-            {trendPositive ? '↑' : '↓'} {trend.value}% {trend.label}
-          </span>
-        )}
-      </div>
+    <div className="flex flex-col">
+      <span className="text-lg font-bold text-gray-900 tabular-nums">{value}</span>
+      <span className="text-xs text-gray-500">{label}</span>
     </div>
   );
 }
