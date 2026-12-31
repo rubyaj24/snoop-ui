@@ -76,8 +76,8 @@
     "verify:pack": "node scripts/verify-pack.mjs"
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.5",
-    "@changesets/cli": "^3.0.3",
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@changesets/cli": "^3.2.0",
     "@eslint/js": "^10.0.1",
     "@preact/preset-vite": "^2.10.6",
     "@types/babel__traverse": "7.28.0",
@@ -85,20 +85,20 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "^10.17.0",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint-config-prettier": "^10.2.0",
     "globals": "^16.5.0",
-    "preact": "^11.2.0",
-    "prettier": "^3.10.0",
+    "preact": "^11.3.0",
+    "prettier": "^3.10.3",
     "publint": "^0.3.25",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "snoop-ui-workspace": "link:",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.79.0",
+    "typescript-eslint": "^8.77.0",
     "vite": "^8.3.8",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
