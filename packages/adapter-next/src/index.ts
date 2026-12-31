@@ -58,6 +58,13 @@ interface SnoopInternalOptions {
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { SNOOP_HOST } from './agent-url.js';
+import {
+  CANVAS_IMPORT,
+  devPageExtensions,
+  ensureCanvasFiles,
+  findCanvasRoute,
+  writeComponentMap,
+} from './canvas.js';
 import { portInUseMessage, resolveAppOrigins, resolveSnoopPort } from './port.js';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { existsSync } from 'node:fs';
@@ -221,6 +228,11 @@ export function withSnoop(
     ...nextConfig,
   };
 
+  // The canvas route exists only after `snoop init` added it; then its
+  // generated module must exist before Next resolves the alias.
+  const canvas =
+    isDev && findCanvasRoute(process.cwd()) ? ensureCanvasFiles(process.cwd()) : undefined;
+
   if (isDev) {
     // Webpack configuration
     result.webpack = (config: Record<string, unknown>, opts: Record<string, unknown>) => {
@@ -251,10 +263,22 @@ export function withSnoop(
 
       addSnoopExternals(config, opts, 'require');
 
+      if (canvas) {
+        const resolveConfig = (config.resolve ?? {}) as { alias?: Record<string, unknown> };
+        config.resolve = resolveConfig;
+        resolveConfig.alias = { ...resolveConfig.alias, [`${CANVAS_IMPORT}$`]: canvas.module };
+      }
+
+      // The app's own hook gets Next's options (dev, isServer, ...), not Snoop's.
       return typeof typedNextConfig.webpack === 'function'
-        ? typedNextConfig.webpack(config, options)
+        ? typedNextConfig.webpack(config, opts)
         : config;
     };
+
+    // Dev-only isolated canvas, when `snoop init` added its route file.
+    if (canvas) {
+      result.pageExtensions = devPageExtensions(nextConfig.pageExtensions);
+    }
 
     // Keep the Snoop server (react-docgen, Babel) out of the server bundle for
     // both bundlers in dev. Turbopack ignores the webpack externals above, and
@@ -274,6 +298,7 @@ export function withSnoop(
       resolveAlias: {
         // Turbopack resolves alias targets relative to the project directory.
         '@babel/preset-typescript/package.json': projectRelative(MISSING_MODULE_PATH),
+        ...(canvas ? { [CANVAS_IMPORT]: projectRelative(canvas.module) } : {}),
         ...(existingTurbo.resolveAlias as Record<string, unknown> | undefined),
       },
       rules: {
@@ -375,7 +400,10 @@ export function usesExperimentalTurbo(cwd: string): boolean {
 
 function projectRelative(path: string): string {
   const relativePath = relative(process.cwd(), path).split(sep).join('/');
-  return relativePath.startsWith('.') ? relativePath : `./${relativePath}`;
+  // `./` or `../` marks a relative path; `.snoop/...` alone would be read as a package name.
+  return relativePath.startsWith('./') || relativePath.startsWith('../')
+    ? relativePath
+    : `./${relativePath}`;
 }
 
 function addSnoopExternals(
@@ -497,11 +525,28 @@ async function launchSnoopServer(opts: {
 
   const wsServer = createSnoopWebSocket({ service: scanService, allowedOrigins });
 
+  // Dev-only canvas: keep the generated component map in step with each scan.
+  const canvasRoute = findCanvasRoute(cwd);
+  const stopCanvasMap = canvasRoute
+    ? scanService.subscribe((snapshot) => {
+        if (snapshot.status !== 'ready') return;
+        try {
+          writeComponentMap(cwd, snapshot.manifest.nodes);
+        } catch (error) {
+          console.warn(
+            `[snoop] Could not update the canvas component map: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      })
+    : undefined;
+  const canvasUrl = canvasRoute ? `${opts.appUrl.replace(/\/+$/, '')}/snoop-canvas` : undefined;
+
   const middleware = createSnoopMiddleware({
     service: scanService,
     clientDir,
     root: cwd,
     canvas: false,
+    ...(canvasUrl ? { canvasUrl } : {}),
     framework: 'next',
     basePath: opts.basePath,
     appUrl: opts.appUrl,
@@ -529,6 +574,7 @@ async function launchSnoopServer(opts: {
 
   const close = (): Promise<void> =>
     new Promise((done) => {
+      stopCanvasMap?.();
       wsServer.close();
       scanService.dispose();
       httpServer.close(() => done());

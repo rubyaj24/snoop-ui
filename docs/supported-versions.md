@@ -29,8 +29,10 @@ Vite 7 is in range but not tested: it sits between the two tested endpoints.
 - **Production builds:** Snoop is kept out of webpack builds on every version,
   and out of Turbopack builds (`next build --turbopack` on 15.5, the default on
   16).
-- **Isolated canvas:** not available with Next.js yet; the dashboard shows the
-  whole app. It is planned for 0.7; see the [roadmap](PRODUCT-ROADMAP.md).
+- **Isolated canvas:** a dev-only route that `snoop init` adds; see the
+  [Next.js adapter](../packages/adapter-next/docs/README.md#isolated-canvas).
+  It renders client components. Route files and server-only components open
+  in the App view.
 
 ## How versions are chosen
 

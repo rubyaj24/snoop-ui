@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { CANVAS_ROUTE_FILE } from './init.js';
 
 export type ProjectFramework =
   | 'next-app'
@@ -41,6 +42,8 @@ export interface DetectedProject {
     withSnoop: boolean;
     instrumentation: boolean;
     layoutAgent: boolean;
+    /** The dev-only Next.js canvas route file exists. */
+    canvasRoute: boolean;
   };
 }
 
@@ -212,6 +215,7 @@ export function detectProject(directory: string): DetectedProject {
         ? readText(join(cwd, instrumentation)).includes('snoop-ui/next')
         : false,
       layoutAgent: layout ? readText(join(cwd, layout)).includes('/__snoop/agent.js') : false,
+      canvasRoute: appDir ? existsSync(join(cwd, appDir, CANVAS_ROUTE_FILE)) : false,
     },
   };
 }

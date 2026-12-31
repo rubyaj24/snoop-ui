@@ -144,9 +144,12 @@ debugging and for other tools:
 | `/__snoop/canvas.html` | Isolated component canvas (Vite adapter), selected by `?component=<id>`         |
 | `/__snoop/tests`       | `?component=<id>` with session token: Snoop diagnostics and Vitest/Jest results |
 
-`/__snoop/session` reports `canvas: true` on Vite and `canvas: false` on Next.
-When canvas isolation is unavailable, `/ui` starts in live app inspector mode
-and disables the Canvas tab rather than loading a missing endpoint.
+`/__snoop/session` reports `canvas: true` on Vite. On Next.js it reports
+`canvas: false` plus `canvasUrl` (for example
+`http://localhost:3000/snoop-canvas`) once `snoop init` has added the dev-only
+canvas route; the Canvas tab then loads that page. Without either, `/ui` starts
+in live app inspector mode and disables the Canvas tab rather than loading a
+missing endpoint.
 
 The `/__snoop/tests` endpoint is same-origin and requires the `x-snoop-token`
 header from `/__snoop/session`. It selects the project's Vitest or Jest binary

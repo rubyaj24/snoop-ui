@@ -41,6 +41,11 @@
       "import": "./next.js",
       "default": "./next.js"
     },
+    "./next/canvas": {
+      "types": "./next-canvas.d.ts",
+      "import": "./next-canvas.js",
+      "default": "./next-canvas.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -50,6 +55,8 @@
     "vite.d.ts",
     "next.js",
     "next.d.ts",
+    "next-canvas.js",
+    "next-canvas.d.ts",
     "bin.js",
     "README.md"
   ],

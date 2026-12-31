@@ -13,6 +13,10 @@ const forbidden = [
   '127.0.0.1:4123',
   '@snoopui/core',
   'snoop-ui/next',
+  // The dev-only canvas route and its generated module.
+  'snoop-canvas',
+  'next-canvas',
+  'SnoopCanvas',
 ];
 
 rmSync(distDir, { recursive: true, force: true });

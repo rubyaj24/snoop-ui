@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { initConfig, injectNextLayout } from '../src/cli/init.ts';
+import { addCanvasRoute, initConfig, injectNextLayout } from '../src/cli/init.ts';
 
 const temporaryDirectories: string[] = [];
 
@@ -98,5 +98,27 @@ describe('injectNextLayout', () => {
   it('asks for manual edits when no single body element exists', async () => {
     const cwd = await nextProject('export default function L() { return null; }\n');
     expect((await injectNextLayout({ cwd })).status).toBe('manual');
+  });
+});
+
+describe('addCanvasRoute', () => {
+  it('writes the dev-only canvas route once and never overwrites it', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'snoop-canvas-route-'));
+    try {
+      const first = await addCanvasRoute({ cwd, appDir: 'src/app' });
+      expect(first).toEqual({
+        status: 'created',
+        path: join(cwd, 'src/app/snoop-canvas/page.snoop.tsx'),
+      });
+      const text = await readFile(first.path, 'utf8');
+      expect(text.startsWith("'use client';")).toBe(true);
+      expect(text).toContain("import SnoopCanvas from 'snoop-ui/next/canvas';");
+
+      await writeFile(first.path, '// edited by the user\n');
+      expect((await addCanvasRoute({ cwd, appDir: 'src/app' })).status).toBe('already-present');
+      expect(await readFile(first.path, 'utf8')).toBe('// edited by the user\n');
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
   });
 });

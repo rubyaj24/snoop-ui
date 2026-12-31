@@ -70,9 +70,39 @@ not inject the agent; the layout tag from `snoop init` does that.
 `createNextPlugin`, mainly for tests and tooling. The default export is
 `withSnoop`. The package also exposes `./register`.
 
+## Isolated canvas
+
+`snoop init` offers to add `app/snoop-canvas/page.snoop.tsx` (or
+`src/app/...`), a [snoop] step it applies only after you confirm:
+
+```tsx
+'use client';
+import SnoopCanvas from 'snoop-ui/next/canvas';
+
+export default function SnoopCanvasPage() {
+  return <SnoopCanvas />;
+}
+```
+
+The dashboard's Canvas tab then loads `/snoop-canvas?component=<id>` from your
+app, so the component is compiled by Next with your own config, CSS, fonts and
+images, and rendered inside your root layout.
+
+- **Dev only.** In `next dev`, `withSnoop()` adds `snoop.tsx` to
+  `pageExtensions`, so the file is a page only there. `next build` does not
+  treat it as a page, and `snoop-ui/next/canvas` is then a stub that imports
+  nothing. `next:prod-check` fails if the route reaches a build.
+- **Generated files.** After each scan the Snoop server writes
+  `.snoop/next-canvas/components.mjs`, one `import()` per component, and
+  `canvas.mjs`, the canvas itself. Nothing is written outside `.snoop/`.
+- **What renders.** Client components, with placeholder values for required
+  props. Next.js route files (`page`, `layout`, …) and components that import
+  `server-only`, `next/headers`, `next/server` or `next/cache` are not in the
+  map; the canvas says why and the App view shows them.
+- **Remove it** by deleting the `snoop-canvas` folder.
+
 ## Limits
 
-- No isolated component canvas yet. The workspace uses App mode.
 - The dashboard and agent connect over a fixed port, so the app origin differs
   from the Snoop origin. The WebSocket and `/__snoop/session` accept only
   allow-listed app origins and require the session token.
@@ -80,8 +110,9 @@ not inject the agent; the layout tag from `snoop init` does that.
 
 ## Production safety
 
-Snoop code, `data-snoop-src` tags and the agent URL must not appear in a
-production build. The adapter's tests include a leak check for this.
+Snoop code, `data-snoop-src` tags, the agent URL and the canvas route must not
+appear in a production build. The adapter's tests include a leak check for
+this.
 
 ## Development
 

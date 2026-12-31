@@ -5,7 +5,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { relativePosix } from '@snoopui/core/utils/paths.js';
 import { createInterface } from 'node:readline/promises';
 import { detectProject } from './detect.js';
-import { initConfig, injectNextLayout, NEXT_AGENT_PATH, DEFAULT_SNOOP_PORT } from './init.js';
+import {
+  addCanvasRoute,
+  initConfig,
+  injectNextLayout,
+  NEXT_AGENT_PATH,
+  DEFAULT_SNOOP_PORT,
+} from './init.js';
 import { automaticSteps, buildPlan, formatPlan } from './plan.js';
 import { DEFAULT_MANIFEST_PATH, runScan } from './scan.js';
 
@@ -80,6 +86,14 @@ cli
         const result = await initConfig({ cwd, force: step.overwrite });
         console.log(
           `${step.overwrite ? 'Overwrote' : 'Created'} ${displayPath(cwd, result.path)}.`,
+        );
+      } else if (step.kind === 'canvas-route') {
+        const appDir = plan.project.files.appDir ?? 'app';
+        const route = await addCanvasRoute({ cwd, appDir });
+        console.log(
+          route.status === 'created'
+            ? `Added the dev-only isolated canvas at ${displayPath(cwd, route.path)}.`
+            : `${displayPath(cwd, route.path)} already exists; left it unchanged.`,
         );
       } else if (step.kind === 'layout-agent') {
         const layout = await injectNextLayout({ cwd, ...(port ? { port } : {}) });

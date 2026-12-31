@@ -277,6 +277,19 @@ describe('createSnoopMiddleware', () => {
     expect(await response.text()).toContain('dashboard');
   });
 
+  it('advertises a canvas the app serves itself', async () => {
+    clientDir = await createClientDir();
+    const url = await start({
+      service: createService(),
+      clientDir,
+      canvasUrl: 'http://localhost:3000/snoop-canvas',
+    });
+    expect(await (await fetch(`${url}/__snoop/session`)).json()).toMatchObject({
+      canvas: false,
+      canvasUrl: 'http://localhost:3000/snoop-canvas',
+    });
+  });
+
   it('reports how many findings the baseline hides', async () => {
     clientDir = await createClientDir();
     const service = createService();

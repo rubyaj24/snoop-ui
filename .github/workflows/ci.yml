@@ -109,6 +109,8 @@ jobs:
         run: pnpm --filter @snoopui/core run test:browser
       - name: Dashboard e2e (Vite and Next.js)
         run: pnpm e2e:dashboard
+      - name: Dashboard e2e (Next.js with Turbopack)
+        run: pnpm e2e:dashboard --only next --turbo
 
   next-adapter:
     name: Next.js Adapter

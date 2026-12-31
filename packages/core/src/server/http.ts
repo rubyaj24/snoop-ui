@@ -27,6 +27,11 @@ export interface SnoopMiddlewareOptions {
   framework?: Framework;
   /** Whether the adapter serves the isolated component canvas. */
   canvas?: boolean;
+  /**
+   * URL of an isolated canvas the app itself serves (the Next.js dev-only
+   * canvas route). The dashboard loads it with `?component=<id>&props=<json>`.
+   */
+  canvasUrl?: string;
   basePath?: string;
   appUrl?: string;
   /** Optional editor link template, for example `vscode://file/{file}:{line}:{col}`. */
@@ -167,6 +172,7 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
           basePath,
           appUrl,
           canvas: options.canvas ?? false,
+          ...(options.canvasUrl ? { canvasUrl: options.canvasUrl } : {}),
           ...(options.root
             ? { capabilities: detectCapabilities(options.root, options.framework ?? 'unknown') }
             : {}),

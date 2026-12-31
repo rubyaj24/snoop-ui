@@ -32,8 +32,8 @@ has stories or needs a dedicated story-driven workflow.
 > **Current status — 0.6.1:** the repository includes the three-pane workspace,
 > component and usage exploration, an isolated component canvas on Vite, a
 > whole-app inspector for Vite and Next.js, component-level diagnostics and
-> Vitest/Jest test integration. The isolated canvas is currently Vite-only;
-> Next.js uses App mode. Snoop is React-focused and development-only. See
+> Vitest/Jest test integration. On Next.js the isolated canvas is a dev-only
+> route that `snoop init` adds. Snoop is React-focused and development-only. See
 > [current capabilities and limitations](#current-capabilities-and-limitations).
 
 **Contents:** [Screenshots](#screenshots) · [Install](#install) ·
@@ -292,7 +292,7 @@ state, not the long-term product vision.
 | Vite live app inspection                                      | Available                                                                  |
 | Vite isolated component canvas                                | Available                                                                  |
 | Next.js live app inspection                                   | Available                                                                  |
-| Next.js isolated component canvas                             | Not available yet; workspace uses App mode                                 |
+| Next.js isolated component canvas                             | Client components, after `snoop init` adds the dev-only canvas route       |
 | Runtime geometry and overlays                                 | Available for rendered, tagged elements                                    |
 | Inline, global CSS, CSS Modules and Tailwind v3/v4 provenance | Supported, with documented limitations                                     |
 | Cascade, token impact and snapshot diff                       | Available in the workbench                                                 |

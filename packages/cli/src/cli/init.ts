@@ -1,5 +1,5 @@
-import { access, readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 
 export interface InitOptions {
   cwd?: string;
@@ -55,6 +55,41 @@ async function exists(path: string): Promise<boolean> {
 
 function isAlreadyExists(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST';
+}
+
+/**
+ * The dev-only Next.js canvas route, relative to the app directory. The
+ * `.snoop.tsx` extension makes it a page only in `next dev`: withSnoop() adds
+ * that extension to `pageExtensions` in development, and `next build` ignores
+ * the file. The folder has no leading `_` (that would be a private folder).
+ */
+export const CANVAS_ROUTE_FILE = 'snoop-canvas/page.snoop.tsx';
+
+const CANVAS_ROUTE_TEMPLATE = `'use client';
+
+// Snoop isolated canvas, added by \`snoop init\`. This is a page only in
+// \`next dev\` (withSnoop adds the .snoop.tsx extension there); \`next build\`
+// ignores it. Delete the snoop-canvas folder to remove it.
+import SnoopCanvas from 'snoop-ui/next/canvas';
+
+export default function SnoopCanvasPage() {
+  return <SnoopCanvas />;
+}
+`;
+
+export type CanvasRouteResult = { status: 'created' | 'already-present'; path: string };
+
+/** Write the canvas route into the App Router directory, unless it already exists. */
+export async function addCanvasRoute(options: {
+  cwd?: string;
+  appDir: string;
+}): Promise<CanvasRouteResult> {
+  const cwd = resolve(options.cwd ?? process.cwd());
+  const path = resolve(cwd, options.appDir, CANVAS_ROUTE_FILE);
+  if (await exists(path)) return { status: 'already-present', path };
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, CANVAS_ROUTE_TEMPLATE, { encoding: 'utf8', flag: 'wx' });
+  return { status: 'created', path };
 }
 
 /** Path marker used to detect an existing agent tag, whatever its host and port. */

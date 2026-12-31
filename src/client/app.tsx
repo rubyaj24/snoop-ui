@@ -331,10 +331,10 @@ export function App() {
         const sessionInfo = await fetchSession();
         if (cancelled) return;
         setSession(sessionInfo);
-        if (sessionInfo.canvas === false) {
+        if (sessionInfo.canvas === false && !sessionInfo.canvasUrl) {
           setViewMode('inspector');
           setCanvasNotice(
-            'Isolated canvas is only available with the Vite adapter. Showing the live app inspector instead.',
+            'Isolated canvas is not set up for this app. With Next.js, run snoop init to add the dev-only canvas route. Showing the live app inspector instead.',
           );
         }
         await loadHttp();
@@ -624,7 +624,7 @@ export function App() {
     () => (selected ? planCanvasProps(selected.props, selected.name) : null),
     [selected],
   );
-  const canvasUrl = canvasUrlFor(CANVAS_PATH, selectedId, canvasProps);
+  const canvasUrl = canvasUrlFor(session?.canvasUrl ?? CANVAS_PATH, selectedId, canvasProps);
   const previewSrc = viewMode === 'canvas' ? canvasUrl : iframeUrl || (session?.appUrl ?? '');
   const propsNotice = viewMode === 'canvas' ? canvasPropsNotice(canvasProps) : null;
   const workspaceNotice = [canvasNotice, propsNotice].filter(Boolean).join(' ') || null;
@@ -996,7 +996,7 @@ export function App() {
     () =>
       buildCapabilityReport({
         capabilities: session?.capabilities,
-        canvas: session?.canvas === true,
+        canvas: session?.canvas === true || Boolean(session?.canvasUrl),
         cssModules: styles?.rules.some((rule) => rule.module) ?? false,
         tailwindInUse: styles?.tailwind ?? false,
       }),

@@ -26,7 +26,7 @@ export default defineConfig({
 | Option               | Default                                        | Purpose                                                                                                                       |
 | -------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `include`            | `src/**/*.{jsx,tsx}`                           | Files to scan for components                                                                                                  |
-| `exclude`            | build output, tests, stories, `node_modules`   | Files to skip                                                                                                                 |
+| `exclude`            | build output, tests, stories, `node_modules`, Snoop's `*.snoop.tsx` canvas route | Files to skip                                                                                                                 |
 | `tokens`             | all scanned CSS                                | Extra token files; CSS custom properties are discovered anyway                                                                |
 | `tolerance.px`       | `1`                                            | Near-match tolerance for length values                                                                                        |
 | `layoutProximity.px` | `10`                                           | Minimum gap between measured elements before `layout/proximity` fires                                                         |

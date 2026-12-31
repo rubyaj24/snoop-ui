@@ -68,6 +68,8 @@ export interface SessionInfo {
   appUrl: string;
   /** Whether the current adapter serves the isolated component canvas. */
   canvas?: boolean;
+  /** An isolated canvas the app serves itself (Next.js dev-only route); used instead of the Vite canvas. */
+  canvasUrl?: string;
   /** Detected framework, versions, and test runner of the host project. */
   capabilities?: ProjectCapabilities;
   /** Optional editor link template, for example `vscode://file/{file}:{line}:{col}`. */

@@ -115,7 +115,11 @@ shows a scanning message, and a project with no components shows an empty state.
 
 The Workspace holds a compact toolbar and the preview. The preview area contains only the canvas notice, the iframe, and the measurement overlay. Diagnostics, the selection header, and the skeleton panel are elsewhere (drawer and Inspector).
 
-The canvas mounts the selected component with no providers. So that a
+On Vite the canvas is served by the plugin and mounts the component with no
+providers. On Next.js it is the app's own dev-only `snoop-canvas` route (added
+by `snoop init`), so the component renders inside your root layout, with its
+providers and CSS; route files and server-only components are not mounted and
+the canvas says why. So that a
 component with required content does not render empty, the dashboard passes
 placeholder values for `children` and for required props whose scanned type
 has a plain JSON value: `children` gets the component name, strings and React
@@ -127,12 +131,12 @@ Placeholders come from the scanned props table, never from React internals.
 
 ### Toolbar
 
-| Control                           | Description                                                                                                                                                                                                       |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Canvas / App**                  | Canvas renders the selected component in isolation. App shows the running app in a same-origin iframe. Canvas is disabled, with a fallback to App, when the session reports `canvas: false` (the Next.js adapter) |
-| **Inspect**                       | Toggle click-to-inspect (requires an app connection). In App mode a notice says that clicks select elements instead of reaching the app. It shows **Inspect (paused)** while a route sweep runs                   |
-| **Isolate**                       | App mode only. Dims everything except the selected component. Switching to Canvas turns it off                                                                                                                    |
-| **Back / Forward / Reload / URL** | App mode only. Navigate the iframe                                                                                                                                                                                |
+| Control                           | Description                                                                                                                                                                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Canvas / App**                  | Canvas renders the selected component in isolation. App shows the running app in a same-origin iframe. Canvas is disabled, with a fallback to App, when the session reports `canvas: false` and no `canvasUrl` (Next.js before `snoop init` adds the canvas route) |
+| **Inspect**                       | Toggle click-to-inspect (requires an app connection). In App mode a notice says that clicks select elements instead of reaching the app. It shows **Inspect (paused)** while a route sweep runs                                                                    |
+| **Isolate**                       | App mode only. Dims everything except the selected component. Switching to Canvas turns it off                                                                                                                                                                     |
+| **Back / Forward / Reload / URL** | App mode only. Navigate the iframe                                                                                                                                                                                                                                 |
 
 **Box model** and **Skeleton** are toggles inside the Inspector, next to the
 blocks they control: Box model in Appearance → Styles, Skeleton in Code.

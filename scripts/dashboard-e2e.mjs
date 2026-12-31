@@ -7,10 +7,11 @@
 //     - Inspect + a click on low-contrast text shows a11y/contrast in Quality
 //     - a caught render error shows render/error in Quality (App view)
 //   Next.js (examples/demo-next):
+//     - the isolated canvas (dev-only snoop-canvas route) renders the selection
 //     - Inspect + a click on a button with no name shows a11y/axe in Quality
 //
 // Run after `pnpm build`. Without Chrome it skips locally and fails in CI.
-// `--only vite` or `--only next` runs one part.
+// `--only vite` or `--only next` runs one part; `--turbo` runs Next with Turbopack.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -293,7 +294,8 @@ async function nextChecks(chrome) {
   const appPort = await freePort();
   // The demo's layout loads the agent from the default Snoop port.
   const snoopPort = Number(process.env.SNOOP_PORT ?? 4123);
-  const next = await start('pnpm', ['exec', 'next', 'dev', '--port', String(appPort)], {
+  const turbo = process.argv.includes('--turbo') ? ['--turbo'] : [];
+  const next = await start('pnpm', ['exec', 'next', 'dev', '--port', String(appPort), ...turbo], {
     cwd: join(root, 'examples/demo-next'),
     env: {
       PORT: String(appPort),
@@ -312,6 +314,32 @@ async function nextChecks(chrome) {
       'the component tree',
       60_000,
     );
+
+    // The Canvas view loads the app's own dev-only canvas route for the selection.
+    await page.waitFor(selectComponent('Card'), 'selecting Card');
+    const canvas = await chrome.frame('/snoop-canvas');
+    await canvas.waitFor(
+      '!!document.querySelector(\'[data-snoop-canvas-root] [data-snoop-src*="Card.tsx"]\')',
+      'Card rendered in the isolated canvas',
+      90_000,
+    );
+    const canvasText = await canvas.evaluate(
+      "document.querySelector('[data-snoop-canvas-root]').innerText",
+    );
+    if (!canvasText.includes('Card')) fail(`the canvas rendered unexpected content: ${canvasText}`);
+    console.log(`next${turbo.length ? ' (turbopack)' : ''}: the isolated canvas renders Card`);
+    canvas.close();
+
+    if (turbo.length) {
+      // Known issue: under Turbopack in this pnpm workspace the Snoop server is
+      // bundled (workspace links cannot be external) and cannot load
+      // snoop.config.ts, so a11y/axe stays at its default 'off'. Tracked in
+      // docs/PRODUCT-ROADMAP.md; the webpack run checks axe.
+      console.log('next (turbopack): skipping the a11y/axe check (snoop.config.ts is not loaded)');
+      page.close();
+      return;
+    }
+
     await page.waitFor(showView('App'), 'the App view');
     await page.waitFor("!!document.querySelector('iframe')", 'the app iframe');
     await page.evaluate(

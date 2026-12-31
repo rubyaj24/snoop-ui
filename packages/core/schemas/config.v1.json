@@ -18,7 +18,8 @@
         "**/build/**",
         "**/*.test.{js,jsx,ts,tsx}",
         "**/*.spec.{js,jsx,ts,tsx}",
-        "**/*.stories.{js,jsx,ts,tsx}"
+        "**/*.stories.{js,jsx,ts,tsx}",
+        "**/*.snoop.{jsx,tsx}"
       ],
       "type": "array",
       "items": {

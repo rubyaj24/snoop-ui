@@ -1,14 +1,16 @@
 import { FRAMEWORK_LABELS, type DetectedProject, type PackageManager } from './detect.js';
-import { DEFAULT_SNOOP_PORT, NEXT_AGENT_PATH } from './init.js';
+import { CANVAS_ROUTE_FILE, DEFAULT_SNOOP_PORT, NEXT_AGENT_PATH } from './init.js';
 
 /**
- * One setup step. `create-config` and `layout-agent` are the only changes
- * `snoop init` may make (AGENTS.md, safe writes); everything that touches the
- * project's own build config is shown as a manual step with the exact code.
+ * One setup step. `create-config`, `layout-agent` and `canvas-route` are the
+ * only changes `snoop init` may make (AGENTS.md, safe writes); everything that
+ * touches the project's own build config is shown as a manual step with the
+ * exact code.
  */
 export type PlanStep =
   | { kind: 'create-config'; file: string; summary: string; overwrite: boolean }
   | { kind: 'layout-agent'; file: string; summary: string }
+  | { kind: 'canvas-route'; file: string; summary: string }
   | { kind: 'manual'; file: string; summary: string; snippet: string }
   | { kind: 'done'; summary: string };
 
@@ -98,6 +100,17 @@ function nextPlan(project: DetectedProject, options: PlanOptions): SetupPlan {
     });
   }
 
+  const canvasFile = `${appDir}/${CANVAS_ROUTE_FILE}`;
+  steps.push(
+    project.wired.canvasRoute
+      ? { kind: 'done', summary: `${canvasFile} already adds the isolated canvas` }
+      : {
+          kind: 'canvas-route',
+          file: canvasFile,
+          summary: `Add ${canvasFile}, the dev-only isolated canvas (a page only in next dev; delete the folder to remove it)`,
+        },
+  );
+
   const instrumentation =
     project.files.instrumentation ??
     `${appDir.startsWith('src/') ? 'src/' : ''}instrumentation.${project.typescript ? 'ts' : 'js'}`;
@@ -141,7 +154,7 @@ function nextPlan(project: DetectedProject, options: PlanOptions): SetupPlan {
   );
 
   notes.push(
-    'The isolated component canvas is not available with Next.js; the dashboard uses the live app view.',
+    'The isolated canvas renders client components only. Next.js route files and server-only components open in the live App view.',
   );
   return {
     project,
@@ -202,7 +215,10 @@ export function buildPlan(project: DetectedProject, options: PlanOptions = {}): 
 
 /** The steps `snoop init` would apply itself. */
 export function automaticSteps(plan: SetupPlan): PlanStep[] {
-  return plan.steps.filter((step) => step.kind === 'create-config' || step.kind === 'layout-agent');
+  return plan.steps.filter(
+    (step) =>
+      step.kind === 'create-config' || step.kind === 'layout-agent' || step.kind === 'canvas-route',
+  );
 }
 
 function indent(text: string, by = '      '): string {

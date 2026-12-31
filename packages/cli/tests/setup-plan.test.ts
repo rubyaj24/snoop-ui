@@ -111,6 +111,7 @@ describe('detectProject', () => {
       'next.config.ts': "import { withSnoop } from 'snoop-ui/next';\nexport default withSnoop({});",
       'instrumentation.ts': "await import('snoop-ui/next')",
       'app/layout.tsx': '<body><script src="http://127.0.0.1:4123/__snoop/agent.js" /></body>',
+      'app/snoop-canvas/page.snoop.tsx': '',
       'snoop.config.ts': 'export default {}',
     });
     const plan = buildPlan(detectProject(cwd));
@@ -165,11 +166,18 @@ describe('buildPlan', () => {
     expect(plan.steps.map((step) => step.kind)).toEqual([
       'create-config',
       'layout-agent',
+      'canvas-route',
       'manual',
       'manual',
     ]);
-    expect(plan.steps[2]).toMatchObject({ file: 'instrumentation.ts' });
-    expect(plan.steps[3]).toMatchObject({ file: 'next.config.ts' });
+    expect(plan.steps[2]).toMatchObject({ file: 'app/snoop-canvas/page.snoop.tsx' });
+    expect(plan.steps[3]).toMatchObject({ file: 'instrumentation.ts' });
+    expect(plan.steps[4]).toMatchObject({ file: 'next.config.ts' });
+    expect(automaticSteps(plan).map((step) => step.kind)).toEqual([
+      'create-config',
+      'layout-agent',
+      'canvas-route',
+    ]);
     expect(plan.start.join('\n')).toContain('http://127.0.0.1:4200/ui');
   });
 

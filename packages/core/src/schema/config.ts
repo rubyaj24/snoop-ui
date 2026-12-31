@@ -11,6 +11,8 @@ export const DEFAULT_EXCLUDE = [
   '**/*.test.{js,jsx,ts,tsx}',
   '**/*.spec.{js,jsx,ts,tsx}',
   '**/*.stories.{js,jsx,ts,tsx}',
+  // Snoop's own dev-only Next.js canvas route (snoop-canvas/page.snoop.tsx).
+  '**/*.snoop.{jsx,tsx}',
 ] as const;
 
 /** Route and page files. Matched against POSIX paths relative to the project root. */
