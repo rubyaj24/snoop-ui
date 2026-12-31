@@ -78,7 +78,7 @@ try {
   const manifest = await (await fetch(`${snoopBase}/__snoop/manifest`)).json();
   const names = new Set(manifest.nodes.map((node) => node.name));
 
-  for (const expected of ['Home', 'RootLayout', 'Layout', 'Card', 'Button', 'Badge', 'Stat']) {
+  for (const expected of ['Home', 'RootLayout', 'Layout', 'Card', 'Button', 'Badge', 'Stat', 'PostCard']) {
     assert.ok(names.has(expected), `The manifest is missing ${expected}`);
   }
 
