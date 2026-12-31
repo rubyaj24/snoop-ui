@@ -216,6 +216,143 @@ const inspectorLines = (pattern) =>
 const inFrame = (body) =>
   `(() => { const d = document.querySelector('iframe')?.contentDocument; if (!d) return false; ${body} })()`;
 
+// States menu: every forced pseudo-state must change computed style on the
+// selected element while on, and revert when off. `ev(body)` evaluates a body
+// (using `d`, the preview document) inside the preview frame.
+const report = process.argv.includes('--report');
+const STATE_TARGETS = [
+  ['hover', 'LikeButton'],
+  ['focus', 'LikeButton'],
+  ['active', 'LikeButton'],
+  ['focus-visible', 'LikeButton'],
+  ['focus-within', 'Composer'],
+];
+const STYLE_PROBE = `const el = window.__snoopProbe ?? d.querySelector('[data-snoop-pseudo]');
+  if (!el) return null;
+  window.__snoopProbe = el;
+  const s = d.defaultView.getComputedStyle(el);
+  return ['color','backgroundColor','borderTopColor','boxShadow','outlineStyle','outlineWidth','transform','opacity','borderTopWidth']
+    .map((k) => s[k]).join('|');`;
+const pseudoCheckbox = (pseudo) => `(() => {
+  const label = [...document.querySelectorAll('.pseudo-toggle')].find((l) => l.textContent.trim() === ':${pseudo}');
+  return label ? label.querySelector('input').checked : null;
+})()`;
+const clickPseudo = (pseudo) => `(() => {
+  const label = [...document.querySelectorAll('.pseudo-toggle')].find((l) => l.textContent.trim() === ':${pseudo}');
+  if (!label) return false;
+  label.querySelector('input').click();
+  return true;
+})()`;
+const statesText = (title, list) => `(() => {
+  const h = [...document.querySelectorAll('.states-panel h3')].find((e) => e.textContent.trim() === ${JSON.stringify(title)});
+  return h ? [...h.parentElement.querySelectorAll('${list} code')].map((c) => c.textContent).join(' ') : '(section hidden)';
+})()`;
+
+async function statesChecks(label, page, ev, mode, results) {
+  for (const [pseudo, component] of STATE_TARGETS) {
+    const row = { label, mode, pseudo, component };
+    results.push(row);
+    await page.waitFor(selectComponent(component), `selecting ${component}`);
+    for (let i = 0; i < 60; i += 1) {
+      if (await ev(`return !!d.querySelector('[data-snoop-src*="${component}.tsx"]');`).catch(() => false)) break;
+      await sleep(500);
+    }
+    await page.waitFor(toolReady('Inspect'), 'the agent to connect', 60_000);
+    await sleep(1_500);
+    await page.evaluate(clickButtonIn('.inspector', 'Properties'));
+    await sleep(200);
+    await page.evaluate(`(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`);
+    await page.waitFor(`!!document.querySelector('.pseudo-toggle')`, 'the States panel', 15_000).catch(() => undefined);
+    await ev(`window.__snoopProbe = undefined; for (const e of d.querySelectorAll('[data-snoop-pseudo]')) e.removeAttribute('data-snoop-pseudo'); return true;`).catch(() => undefined);
+    if (!(await page.evaluate(clickPseudo(pseudo)))) {
+      row.result = 'no checkbox';
+      if (report) console.log('DEBUG', await page.evaluate(`document.querySelector('.inspector')?.innerText.slice(0, 300)`));
+      continue;
+    }
+    await sleep(1_200);
+    row.checked = await page.evaluate(pseudoCheckbox(pseudo));
+    row.tagged = await ev(`return d.querySelectorAll('[data-snoop-src]').length + ' ' + (d.querySelector('[data-snoop-src*="'+${JSON.stringify(component)}+'"]')?.getAttribute('data-snoop-src') ?? 'none') + ' ' + location.pathname;`);
+    row.attr = await ev(`const e = d.querySelector('[data-snoop-pseudo]'); return e ? e.getAttribute('data-snoop-pseudo') : null;`);
+    const on = await ev(STYLE_PROBE);
+    await page.evaluate(clickPseudo(pseudo));
+    await sleep(1_200);
+    const off = await ev(STYLE_PROBE);
+    row.attrOff = await ev(`return !d.querySelector('[data-snoop-pseudo]');`);
+    row.changed = on !== null && on !== off;
+    row.on = on;
+    row.off = off;
+    row.variants = await page.evaluate(statesText('Detected Variants', '.variant-list'));
+    row.classes = await page.evaluate(statesText('Element Classes', '.class-list'));
+  }
+}
+
+async function variantChecks(label, page, mode, results) {
+  await page.waitFor(selectComponent('Button'), 'selecting Button');
+  await sleep(2_500);
+  await page.evaluate(clickButtonIn('.inspector', 'Properties'));
+  await sleep(200);
+  await page.evaluate(`(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`);
+  await sleep(500);
+  results.push({
+    label,
+    mode,
+    variantsOf: 'Button',
+    variants: await page.evaluate(statesText('Detected Variants', '.variant-list')),
+    classes: await page.evaluate(statesText('Element Classes', '.class-list')),
+  });
+}
+
+async function viewportChecks(label, page, mode, results) {
+  const row = { label, mode, viewports: {} };
+  results.push(row);
+  await page.evaluate(clickButtonIn('.inspector', 'Properties'));
+  await sleep(200);
+  await page.evaluate(`(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`);
+  await sleep(300);
+  for (const width of [375, 768, 1024, 1440]) {
+    await page.evaluate(`(() => { const b = [...document.querySelectorAll('.viewport-btn')].find((b) => b.textContent.includes('${width}px')); if (b) b.click(); return !!b; })()`);
+    await sleep(400);
+    row.viewports[width] = await page.evaluate(
+      `Math.round(document.querySelector('iframe').getBoundingClientRect().width)`,
+    );
+  }
+  await page.evaluate(`(() => { const i = document.getElementById('custom-width'); if (!i) return false; i.value = '600'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(400);
+  row.viewports.custom600 = await page.evaluate(
+    `Math.round(document.querySelector('iframe').getBoundingClientRect().width)`,
+  );
+}
+
+function finishStates(results) {
+  const problems = [];
+  for (const r of results) {
+    if (r.variantsOf) {
+      console.log(`${r.label} ${r.mode} Button variants=[${r.variants}] classes=[${r.classes}]`);
+      if (!/variant-primary/.test(r.variants)) {
+        problems.push(`${r.label} ${r.mode}: Button variants not detected (${r.variants})`);
+      }
+      continue;
+    }
+    if (r.viewports) {
+      console.log(`${r.label} ${r.mode} viewports: ${JSON.stringify(r.viewports)}`);
+      for (const [w, got] of Object.entries(r.viewports)) {
+        const want = w === 'custom600' || w === 'kept' ? 600 : Number(w);
+        if (got !== want) problems.push(`${r.label} ${r.mode}: viewport ${w} gave ${got}px`);
+      }
+      continue;
+    }
+    console.log(
+      `${r.label} ${r.mode} :${r.pseudo} on ${r.component}: checked=${r.checked} attr=${r.attr} changed=${r.changed} tagged=${r.tagged} reverted=${r.attrOff} variants=[${r.variants}] classes=[${r.classes}]`,
+    );
+    if (!r.checked) problems.push(`${r.label} ${r.mode} :${r.pseudo}: checkbox did not stay checked`);
+    if (!r.attr) problems.push(`${r.label} ${r.mode} :${r.pseudo}: no data-snoop-pseudo on the element`);
+    if (!r.changed) problems.push(`${r.label} ${r.mode} :${r.pseudo}: computed style did not change`);
+    if (!r.attrOff) problems.push(`${r.label} ${r.mode} :${r.pseudo}: attribute not cleared`);
+  }
+  if (problems.length > 0 && !report) fail(`States menu:\n  ${problems.join('\n  ')}`);
+  if (problems.length > 0) console.log(`(report mode) ${problems.length} states problems`);
+}
+
 async function viteChecks(chrome) {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
@@ -281,6 +418,26 @@ async function viteChecks(chrome) {
     await page.waitFor(clickButtonIn('.inspector', 'Quality'), 'the Quality tab');
     await page.waitFor(inspectorHas('render/error'), 'a render/error finding', 30_000);
     console.log('vite: render/error in Quality');
+
+    const results = [];
+    const viteEv = (body) => page.evaluate(inFrame(body));
+    await page.waitFor(showView('Canvas'), 'the Canvas view');
+    await statesChecks('vite', page, viteEv, 'canvas', results);
+    await variantChecks('vite', page, 'canvas', results);
+    await viewportChecks('vite', page, 'canvas', results);
+    await page.waitFor(showView('App'), 'the App view');
+    await sleep(2_000);
+    await statesChecks('vite', page, viteEv, 'app', results);
+    await viewportChecks('vite', page, 'app', results);
+    // The width belongs to the dashboard, so it survives a view switch.
+    await page.waitFor(showView('Canvas'), 'the Canvas view');
+    await sleep(500);
+    results.push({
+      label: 'vite',
+      mode: 'switch',
+      viewports: { kept: await page.evaluate(`Math.round(document.querySelector('iframe').getBoundingClientRect().width)`) },
+    });
+    finishStates(results);
     page.close();
   } catch (error) {
     console.error(`--- Vite output ---\n${vite.log().split('\n').slice(-30).join('\n')}`);
@@ -377,6 +534,31 @@ async function nextChecks(chrome) {
     );
     console.log('next: back from App to Canvas');
     back.close();
+
+    const results = [];
+    // The canvas iframe navigates per component, so attach on every call.
+    const nextEv = (fragment) => async (body) => {
+      const target = await chrome.frame(fragment, 30_000);
+      try {
+        return await target.evaluate(`(() => { const d = document; ${body} })()`);
+      } finally {
+        target.close();
+      }
+    };
+    await statesChecks('next', page, nextEv('/snoop-canvas'), 'canvas', results);
+    await variantChecks('next', page, 'canvas', results);
+    await viewportChecks('next', page, 'canvas', results);
+    await page.waitFor(showView('App'), 'the App view');
+    await page.evaluate(
+      `document.querySelector('iframe').src = 'http://localhost:${appPort}/?e2e=app2'`,
+    );
+    const appFrame = await chrome.frame('?e2e=app2');
+    await appFrame.waitFor("!!document.querySelector('[data-snoop-src]')", 'the app', 90_000);
+    await sleep(2_000);
+    await statesChecks('next', page, nextEv('?e2e=app2'), 'app', results);
+    await viewportChecks('next', page, 'app', results);
+    appFrame.close();
+    finishStates(results);
     page.close();
   } catch (error) {
     console.error(`--- next dev output ---\n${next.log().split('\n').slice(-30).join('\n')}`);
