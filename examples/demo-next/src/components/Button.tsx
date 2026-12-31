@@ -10,5 +10,5 @@ export function Button({
   type = 'button',
   ...props
 }: ButtonProps) {
-  return <button type={type} className={`btn btn-${variant} ${className}`.trim()} {...props} />;
+  return <button type={type} className={`btn btn-${variant} variant-${variant} ${className}`.trim()} {...props} />;
 }

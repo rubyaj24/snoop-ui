@@ -168,6 +168,11 @@ textarea {
   border-radius: var(--radius-2xl);
 }
 
+.panel:focus-within {
+  border-color: var(--color-primary-500);
+  box-shadow: var(--shadow-card);
+}
+
 /* Text */
 .heading {
   margin: 0;
@@ -240,6 +245,17 @@ textarea {
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.btn:focus {
+  box-shadow: 0 0 0 4px var(--color-primary-100);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
 }
 
 .btn-primary {

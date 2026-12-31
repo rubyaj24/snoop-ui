@@ -11,7 +11,7 @@ export interface ComposerProps {
 export function Composer({ name, onPost }: ComposerProps) {
   const [text, setText] = useState('');
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-4">
+    <section className="rounded-2xl border border-gray-200 bg-white p-4 transition-shadow focus-within:border-primary-500 focus-within:shadow-elevated">
       <div className="flex gap-3">
         <Avatar name={name} />
         <div className="flex-1">
