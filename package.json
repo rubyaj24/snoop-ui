@@ -85,7 +85,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "5.1.0",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^16.5.0",
     "preact": "^11.2.0",
@@ -96,7 +96,7 @@
     "snoop-ui-workspace": "link:",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.2",
+    "typescript-eslint": "^8.79.0",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"
   }

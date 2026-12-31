@@ -98,6 +98,19 @@ own `transformRequest`, so the class map comes from the same build the app runs;
 Snoop does not execute project CSS itself. The resulting style index stays on
 the local dev server and is served only at `/__snoop/styles`.
 
+## Dependency advisories
+
+CI runs `pnpm audit --prod --audit-level high` on every push, so a known
+high-severity advisory in anything the published packages install fails the
+build. Dev tooling is kept on patched versions through `overrides` in
+`pnpm-workspace.yaml`.
+
+One documented exception: `examples/demo-legacy` stays on Vite 6.3.1, the
+oldest Vite the peer range supports, so CI keeps testing it. Its Vite advisories
+are listed under `auditConfig.ignoreGhsas` with the reason. The fixture is never
+published and its dev server only runs locally and in CI. Your own app uses
+whatever Vite you install; Snoop does not install Vite for you.
+
 ## Reporting
 
 A security policy and private reporting channel will be published before the

@@ -305,7 +305,7 @@ Patch releases stay on stable `master`. Each item has a stable ID (G = gates, C 
 
 #### 0.6.5 — support policy
 
-**Status:** C3 and C4 done. C3 decision: keep `^15.0.0 || ^16.0.0` for backward compatibility, make Turbopack dev work on 15.0–15.2 through `experimental.turbo`, and test 15.0, 15.5 and 16 in CI. H1 is pending.
+**Status:** C3 and C4 done. C3 decision: keep `^15.0.0 || ^16.0.0` for backward compatibility, make Turbopack dev work on 15.0–15.2 through `experimental.turbo`, and test 15.0, 15.5 and 16 in CI. H1 done: dev-tooling advisories fixed with overrides; the 14 `demo-legacy` Vite 6.3.1 advisories are listed in `auditConfig.ignoreGhsas` with the reason.
 
 | ID  | Item                      | Done when                                                                                                                                                                                                                   |
 | --- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
