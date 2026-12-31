@@ -253,6 +253,7 @@ pnpm build
 pnpm test
 pnpm test:watch
 pnpm test:browser   # runtime parity against a real Chrome; skips without one
+pnpm e2e:dashboard  # drives /ui in Chrome on the Vite and Next demos (CI)
 pnpm typecheck
 pnpm lint
 pnpm format
