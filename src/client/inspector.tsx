@@ -527,7 +527,7 @@ export function Inspector({
       {inspectorTab === 'states' && (
         <StatesPanel
           selectedSources={selectionSrcs}
-          elements={elements}
+          detail={activeDetail}
           socket={socket}
           onViewportChange={handleViewportChange}
           currentViewport={viewportWidth}

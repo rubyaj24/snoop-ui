@@ -604,10 +604,6 @@ export function App() {
 
   const handleViewportChange = useCallback((width: number) => {
     setViewportWidth(width);
-    const iframe = iframeRef.current;
-    if (iframe && width > 0) {
-      iframe.style.width = `${width}px`;
-    }
   }, []);
 
   const selected = selectedId ? (index?.byId.get(selectedId) ?? null) : null;
@@ -1138,6 +1134,7 @@ export function App() {
               viewMode={viewMode}
               setViewMode={setViewMode}
               iframeRef={iframeRef}
+              viewportWidth={viewportWidth}
               iframeUrl={iframeUrl}
               setIframeUrl={setIframeUrl}
               iframeHistory={iframeHistory}

@@ -1,25 +1,17 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { sendRelay } from './api.js';
 import type {
-  MeasuredElement as ProtocolElement,
   DashboardMessage,
+  ElementDetail,
   PseudoState,
 } from '@snoopui/core/runtime/protocol.js';
-
-// The measured payload does not carry these fields today. They are read when a
-// future agent adds them, and treated as absent otherwise.
-type MeasuredElement = ProtocolElement & {
-  dataset?: { snoopPseudo?: string };
-  classes?: readonly string[];
-};
-
-const PSEUDO_STATES: readonly PseudoState[] = [
-  'hover',
-  'focus',
-  'active',
-  'focus-visible',
-  'focus-within',
-];
+import {
+  keepOnly,
+  PSEUDO_STATES,
+  variantClasses,
+  withPseudo,
+  type ForcedStates,
+} from './states-model.js';
 
 const PSEUDO_LABELS: Record<PseudoState, string> = {
   hover: ':hover',
@@ -29,17 +21,19 @@ const PSEUDO_LABELS: Record<PseudoState, string> = {
   'focus-within': ':focus-within',
 };
 
+/** Width 0 fills the available space. */
 const VIEWPORT_PRESETS = [
+  { label: 'Fit', width: 0 },
   { label: 'Mobile', width: 375 },
   { label: 'Tablet', width: 768 },
   { label: 'Desktop', width: 1024 },
   { label: 'Wide', width: 1440 },
-  { label: 'Custom', width: 0 },
 ] as const;
 
 interface StatesPanelProps {
   selectedSources: readonly string[];
-  elements: readonly MeasuredElement[];
+  /** Detail of the selected element; supplies its class names. */
+  detail: ElementDetail | null;
   socket: WebSocket | null;
   onViewportChange: (width: number) => void;
   currentViewport: number;
@@ -47,82 +41,29 @@ interface StatesPanelProps {
 
 export function StatesPanel({
   selectedSources,
-  elements,
+  detail,
   socket,
   onViewportChange,
   currentViewport,
 }: StatesPanelProps) {
-  const [pseudoStates, setPseudoStates] = useState<Record<string, Set<PseudoState>>>({});
+  const [forced, setForced] = useState<ForcedStates>({});
   const [customWidth, setCustomWidth] = useState<string>('');
-  const [variants, setVariants] = useState<Record<string, string[]>>({});
+  const firstSrc = selectedSources[0];
 
-  // Initialize pseudo-states from elements
+  // The agent drops forced states when the selection moves to another element.
   useEffect(() => {
-    const initial: Record<string, Set<PseudoState>> = {};
-    for (const src of selectedSources) {
-      const element = elements.find((el) => el.src === src);
-      if (element?.dataset?.snoopPseudo) {
-        initial[src] = new Set(
-          element.dataset.snoopPseudo.split(' ').filter(Boolean) as PseudoState[],
-        );
-      }
-    }
-    setPseudoStates(initial);
-  }, [selectedSources, elements]);
-
-  // Detect variants based on class names (common patterns)
-  useEffect(() => {
-    const detected: Record<string, string[]> = {};
-    for (const src of selectedSources) {
-      const element = elements.find((el) => el.src === src);
-      if (element) {
-        const variantClasses = (element.classes ?? []).filter((cls: string) =>
-          /^(variant|state|mode|theme|size|color)-/i.test(cls),
-        );
-        if (variantClasses.length > 0) {
-          detected[src] = variantClasses;
-        }
-      }
-    }
-    setVariants(detected);
-  }, [selectedSources, elements]);
+    setForced((current) => keepOnly(current, firstSrc));
+  }, [firstSrc]);
 
   const togglePseudo = useCallback(
     (src: string, pseudo: PseudoState, enabled: boolean) => {
-      setPseudoStates((current) => {
-        const next = new Map(Object.entries(current).map(([k, v]) => [k, new Set(v)]));
-        const set = next.get(src) ?? new Set<PseudoState>();
-        if (enabled) {
-          set.add(pseudo);
-        } else {
-          set.delete(pseudo);
-        }
-        next.set(src, set);
-        return Object.fromEntries(next);
-      });
+      setForced((current) => withPseudo(current, src, pseudo, enabled));
 
       if (socket?.readyState === WebSocket.OPEN) {
-        sendRelay(socket, {
-          kind: 'pseudo',
-          src,
-          pseudo,
-          enabled,
-        } as DashboardMessage);
+        sendRelay(socket, { kind: 'pseudo', src, pseudo, enabled } as DashboardMessage);
       }
     },
     [socket],
-  );
-
-  const handleViewportPreset = useCallback(
-    (width: number) => {
-      if (width === 0) {
-        // Custom - will use the input value
-        return;
-      }
-      setCustomWidth('');
-      onViewportChange(width);
-    },
-    [onViewportChange],
   );
 
   const handleCustomWidth = useCallback(
@@ -130,14 +71,14 @@ export function StatesPanel({
       const value = (e.target as HTMLInputElement).value;
       setCustomWidth(value);
       const width = parseInt(value, 10);
-      if (!isNaN(width) && width > 0) {
+      if (!isNaN(width) && width >= 200 && width <= 3840) {
         onViewportChange(width);
       }
     },
     [onViewportChange],
   );
 
-  if (selectedSources.length === 0) {
+  if (!firstSrc) {
     return (
       <section class="states-panel">
         <p class="muted-note">Select a component to inspect its states and variants.</p>
@@ -145,9 +86,11 @@ export function StatesPanel({
     );
   }
 
-  const firstSrc = selectedSources[0] as string;
-  const firstElement = elements.find((el) => el.src === firstSrc);
-  const activePseudos = pseudoStates[firstSrc] ?? new Set<PseudoState>();
+  const active = forced[firstSrc] ?? [];
+  // The detail can lag behind a new selection; its classes belong to `detail.src`.
+  const classes = detail && detail.src === firstSrc ? detail.classes : [];
+  const variants = variantClasses(classes);
+  const isPreset = VIEWPORT_PRESETS.some((preset) => preset.width === currentViewport);
 
   return (
     <section class="states-panel">
@@ -155,14 +98,14 @@ export function StatesPanel({
         <h3>Pseudo-states</h3>
         <p class="states-description">
           Force CSS pseudo-states on the selected element to inspect hover, focus, and active
-          styles.
+          styles. Cleared when you select another element.
         </p>
         <div class="pseudo-grid">
           {PSEUDO_STATES.map((pseudo) => (
             <label key={pseudo} class="pseudo-toggle">
               <input
                 type="checkbox"
-                checked={activePseudos.has(pseudo)}
+                checked={active.includes(pseudo)}
                 onChange={(e) =>
                   togglePseudo(firstSrc, pseudo, (e.currentTarget as HTMLInputElement).checked)
                 }
@@ -173,15 +116,15 @@ export function StatesPanel({
         </div>
       </div>
 
-      {(variants[firstSrc]?.length ?? 0) > 0 && (
+      {variants.length > 0 && (
         <div class="states-section">
           <h3>Detected Variants</h3>
           <p class="states-description">
-            Classes that look like variant modifiers (e.g., <code>variant-primary</code>,{' '}
-            <code>size-lg</code>, <code>theme-dark</code>).
+            Read-only. Classes on the selected element that look like variant modifiers (for example{' '}
+            <code>variant-primary</code>, <code>size-lg</code>, <code>theme-dark</code>).
           </p>
           <ul class="variant-list">
-            {(variants[firstSrc] ?? []).map((variant: string) => (
+            {variants.map((variant) => (
               <li key={variant} class="variant-item">
                 <code>{variant}</code>
               </li>
@@ -192,26 +135,24 @@ export function StatesPanel({
 
       <div class="states-section">
         <h3>Responsive Preview</h3>
-        <p class="states-description">Resize the preview iframe to test responsive breakpoints.</p>
+        <p class="states-description">Resize the preview to test responsive breakpoints.</p>
         <div class="viewport-controls">
           {VIEWPORT_PRESETS.map((preset) => (
             <button
               key={preset.label}
               type="button"
               class={`viewport-btn ${currentViewport === preset.width ? 'is-active' : ''}`}
-              onClick={() => handleViewportPreset(preset.width)}
-              disabled={preset.width === 0 && !customWidth}
+              onClick={() => {
+                setCustomWidth('');
+                onViewportChange(preset.width);
+              }}
             >
               {preset.label}
               {preset.width > 0 && <span class="viewport-width">{preset.width}px</span>}
             </button>
           ))}
-          {currentViewport > 0 && !VIEWPORT_PRESETS.some((p) => p.width === currentViewport) && (
-            <button
-              type="button"
-              class="viewport-btn is-active"
-              onClick={() => handleViewportPreset(currentViewport)}
-            >
+          {!isPreset && (
+            <button type="button" class="viewport-btn is-active" disabled>
               Custom <span class="viewport-width">{currentViewport}px</span>
             </button>
           )}
@@ -224,8 +165,8 @@ export function StatesPanel({
             min="200"
             max="3840"
             value={customWidth}
-            placeholder="Enter width in px"
-            onChange={handleCustomWidth}
+            placeholder="200 to 3840"
+            onInput={handleCustomWidth}
           />
           <span class="unit">px</span>
         </div>
@@ -234,9 +175,9 @@ export function StatesPanel({
       <div class="states-section">
         <h3>Element Classes</h3>
         <p class="states-description">All class names currently applied to the selected element.</p>
-        {firstElement?.classes?.length ? (
+        {classes.length > 0 ? (
           <ul class="class-list">
-            {firstElement.classes.map((cls: string) => (
+            {classes.map((cls) => (
               <li key={cls} class="class-item">
                 <code>{cls}</code>
               </li>

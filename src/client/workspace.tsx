@@ -9,6 +9,8 @@ export interface WorkspaceProps {
   viewMode: ViewMode;
   setViewMode(mode: ViewMode): void;
   iframeRef: RefObject<HTMLIFrameElement | null>;
+  /** Preview width in px; 0 fills the available space. */
+  viewportWidth: number;
   iframeUrl: string;
   setIframeUrl(url: string): void;
   iframeHistory: string[];
@@ -33,6 +35,7 @@ export function Workspace({
   viewMode,
   setViewMode,
   iframeRef,
+  viewportWidth,
   iframeUrl,
   setIframeUrl,
   iframeHistory,
@@ -185,6 +188,7 @@ export function Workspace({
             ref={iframeRef}
             name={PREVIEW_FRAME_NAME}
             class="preview-frame"
+            style={viewportWidth > 0 ? { width: `${viewportWidth}px` } : undefined}
             title={viewMode === 'canvas' ? 'Isolated component canvas' : 'Live app preview'}
             src={previewSrc}
             onLoad={handleIframeLoad}

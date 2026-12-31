@@ -817,12 +817,15 @@ button.chip:disabled {
     32px 32px,
     32px 32px,
     auto;
-  overflow: hidden;
+  /* A preview wider than the pane scrolls instead of being cut to fit. */
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .preview-frame {
   display: block;
   width: 100%;
+  margin: 0 auto;
   height: 100%;
   border: 0;
   background: #fff;
