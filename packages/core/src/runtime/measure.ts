@@ -5,7 +5,12 @@ import type {
   MeasuredElement,
   Rect,
 } from './protocol.js';
-import { splitSelectorList } from '../styles/selector.js';
+import {
+  PSEUDO_ATTRIBUTE,
+  PSEUDO_STYLE_ATTRIBUTE,
+  rewritePseudoSelector,
+  splitSelectorList,
+} from '../styles/selector.js';
 
 /**
  * Computed style properties captured for the selected element. The list is
@@ -205,7 +210,7 @@ export function collectMatchedRules(element: Element, doc: Document | undefined)
   };
 
   for (const sheet of Array.from(doc.styleSheets)) {
-    if (sheet.disabled) {
+    if (sheet.disabled || isAgentSheet(sheet)) {
       continue;
     }
 
@@ -264,7 +269,19 @@ function collectInlineStyle(element: Element): Record<string, string> {
   return declarations;
 }
 
+function isAgentSheet(sheet: CSSStyleSheet): boolean {
+  const owner = sheet.ownerNode as Element | null;
+  return (
+    !!owner &&
+    typeof owner.hasAttribute === 'function' &&
+    owner.hasAttribute(PSEUDO_STYLE_ATTRIBUTE)
+  );
+}
+
 function matchesAny(element: Element, selector: string): boolean {
+  // A forced element also matches the rules its forced pseudo-classes select.
+  const forced = element.hasAttribute?.(PSEUDO_ATTRIBUTE) ?? false;
+
   for (const part of splitSelectorList(selector)) {
     const candidate = part.trim();
 
@@ -276,6 +293,12 @@ function matchesAny(element: Element, selector: string): boolean {
       if (element.matches(candidate)) {
         return true;
       }
+
+      const rewritten = forced ? rewritePseudoSelector(candidate) : undefined;
+
+      if (rewritten && element.matches(rewritten)) {
+        return true;
+      }
     } catch {
       // A selector the browser cannot match (for example a pseudo-element) is
       // not a reason to drop the rest of the stylesheet.
@@ -285,7 +308,7 @@ function matchesAny(element: Element, selector: string): boolean {
   return false;
 }
 
-function groupingLabel(rule: CSSRule): string | undefined {
+export function groupingLabel(rule: CSSRule): string | undefined {
   const media = (rule as CSSMediaRule).media;
 
   if (media && typeof media.mediaText === 'string') {

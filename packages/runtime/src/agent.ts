@@ -4,6 +4,7 @@ import {
   findSourceElement,
   isVisible,
 } from '@snoopui/core/runtime/measure.js';
+import { createPseudoController } from '@snoopui/core/runtime/pseudo.js';
 import { createOverlay, type Overlay, type OverlayItem } from '@snoopui/core/runtime/overlay.js';
 import {
   agentAcceptsCommand,
@@ -14,7 +15,6 @@ import {
   type DashboardMessage,
   type ElementDetail,
   type MeasuredElement,
-  type PseudoState,
 } from '@snoopui/core/runtime/protocol.js';
 
 const SESSION_ENDPOINT = '/__snoop/session';
@@ -66,7 +66,6 @@ async function run(options: AgentOptions): Promise<void> {
     axeCore: null,
     axeUnavailable: false,
     axeQueue: Promise.resolve(),
-    pseudoStates: new Map(),
   };
 
   // Intercept console.error to attach to nearest snoop-tagged element
@@ -89,18 +88,8 @@ async function run(options: AgentOptions): Promise<void> {
   // that do target an element are resource load failures (a broken <img>).
   // Error boundaries mark their fallback with `data-snoop-error-boundary`.
 
-  // Inject pseudo-state CSS
-  const pseudoStyle = document.createElement('style');
-  pseudoStyle.textContent = `
-    [data-snoop-pseudo~="hover"]:hover,
-    [data-snoop-pseudo~="focus"]:focus,
-    [data-snoop-pseudo~="active"]:active,
-    [data-snoop-pseudo~="focus-visible"]:focus-visible,
-    [data-snoop-pseudo~="focus-within"]:focus-within {
-      /* These selectors will match when the pseudo-state is forced via the attribute */
-    }
-  `;
-  document.head.appendChild(pseudoStyle);
+  // Forced pseudo-states: one agent-owned stylesheet, rebuilt on each toggle.
+  const pseudo = createPseudoController(document, findElementBySource);
 
   // Lazy-load axe-core on demand from known URL
   async function ensureAxeCore(): Promise<AxeCore | null> {
@@ -139,6 +128,9 @@ async function run(options: AgentOptions): Promise<void> {
   }
 
   function sendElements(): void {
+    // The app may have re-rendered the forced element since the last pass.
+    pseudo.apply();
+
     if (!state.measureEnabled) {
       return;
     }
@@ -391,6 +383,11 @@ async function run(options: AgentOptions): Promise<void> {
       }
 
       case 'select': {
+        // A forced state belongs to the element it was set on.
+        if (message.srcs[0] !== state.selectedSrcs[0]) {
+          pseudo.clear();
+        }
+
         state.selectedSrcs = message.srcs;
         state.selectedNth = message.nth;
 
@@ -437,36 +434,15 @@ async function run(options: AgentOptions): Promise<void> {
       }
 
       case 'pseudo': {
-        const { src, pseudo, enabled } = message;
-        const element = findElementBySource(src);
-        if (!element) {
+        if (!findElementBySource(message.src)) {
           break;
         }
 
-        const pseudoSet = state.pseudoStates.get(src) ?? new Set<PseudoState>();
-        if (enabled) {
-          pseudoSet.add(pseudo);
-        } else {
-          pseudoSet.delete(pseudo);
-        }
-
-        if (pseudoSet.size === 0) {
-          state.pseudoStates.delete(src);
-        } else {
-          state.pseudoStates.set(src, pseudoSet);
-        }
-
-        // Apply pseudo-states by adding a data attribute that CSS can target
-        const allPseudos = [...pseudoSet];
-        if (allPseudos.length > 0) {
-          (element as HTMLElement).dataset.snoopPseudo = allPseudos.join(' ');
-        } else {
-          delete (element as HTMLElement).dataset.snoopPseudo;
-        }
+        pseudo.toggle(message.src, message.pseudo, message.enabled);
 
         // Re-measure and re-describe to pick up style changes
         sendElements();
-        await sendDetail(src);
+        await sendDetail(message.src, state.selectedNth);
         break;
       }
 
@@ -565,8 +541,6 @@ interface State {
    * a concurrent call, so runs for successive selections are chained.
    */
   axeQueue: Promise<void>;
-  /** Pseudo-states currently forced on elements. Key is src, value is set of pseudo-states. */
-  pseudoStates: Map<string, Set<PseudoState>>;
 }
 
 interface AxeCore {

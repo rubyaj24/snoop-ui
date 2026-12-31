@@ -12,6 +12,7 @@ import {
   describeElement,
   findSourceElement,
 } from '@snoopui/core/runtime/measure.js';
+import { createPseudoController } from '@snoopui/core/runtime/pseudo.js';
 import { createOverlay, type Overlay, type OverlayItem } from '@snoopui/core/runtime/overlay.js';
 import {
   agentAcceptsCommand,
@@ -98,7 +99,12 @@ async function run(_options: Record<string, unknown>): Promise<void> {
     socket.send(JSON.stringify({ type: 'relay', payload: { ...message, frame: ownFrame } }));
   }
 
+  // Forced pseudo-states: one agent-owned stylesheet, rebuilt on each toggle.
+  const pseudo = createPseudoController(document, findElementBySource);
+
   function sendElements(): void {
+    // The app may have re-rendered the forced element since the last pass.
+    pseudo.apply();
     if (!state.measureEnabled) return;
     const elements = collectMeasuredElements(document, window);
     state.elements = elements;
@@ -306,6 +312,8 @@ async function run(_options: Record<string, unknown>): Promise<void> {
         break;
       }
       case 'select': {
+        // A forced state belongs to the element it was set on.
+        if (message.srcs[0] !== state.selectedSrcs[0]) pseudo.clear();
         state.selectedSrcs = message.srcs;
         const first = message.srcs[0];
         if (first) {
@@ -323,6 +331,13 @@ async function run(_options: Record<string, unknown>): Promise<void> {
         showSelected(state.selectedSrcs);
         const first = state.selectedSrcs[0];
         if (message.enabled && first) reveal(first);
+        break;
+      }
+      case 'pseudo': {
+        if (!findElementBySource(message.src)) break;
+        pseudo.toggle(message.src, message.pseudo, message.enabled);
+        sendElements();
+        sendDetail(message.src);
         break;
       }
       case 'sync': {

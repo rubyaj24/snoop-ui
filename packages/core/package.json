@@ -59,6 +59,11 @@
       "import": "./dist/runtime/overlay.js",
       "default": "./dist/runtime/overlay.js"
     },
+    "./runtime/pseudo.js": {
+      "types": "./dist/runtime/pseudo.d.ts",
+      "import": "./dist/runtime/pseudo.js",
+      "default": "./dist/runtime/pseudo.js"
+    },
     "./runtime/protocol.js": {
       "types": "./dist/runtime/protocol.d.ts",
       "import": "./dist/runtime/protocol.js",

@@ -455,3 +455,28 @@ function isIdentifierStart(character: string): boolean {
 function isIdentifierCharacter(character: string): boolean {
   return /[a-zA-Z0-9_\u0080-\uffff-]/.test(character);
 }
+
+/** Attribute the agent sets on an element to force pseudo-states on it. */
+export const PSEUDO_ATTRIBUTE = 'data-snoop-pseudo';
+
+/** Marks the one <style> element the agent owns for forced pseudo-states. */
+export const PSEUDO_STYLE_ATTRIBUTE = 'data-snoop-pseudo-style';
+
+const FORCEABLE_PSEUDO = /(?<!\\):(focus-visible|focus-within|hover|focus|active)(?![\w-])/g;
+
+/**
+ * Rewrite the forceable pseudo-classes (`:hover`, `:focus`, `:active`,
+ * `:focus-visible`, `:focus-within`) in one complex selector to the attribute
+ * selector the agent sets on a forced element. Returns undefined when the
+ * selector has none of them. The attribute selector has the same specificity
+ * as the pseudo-class it replaces.
+ */
+export function rewritePseudoSelector(selector: string): string | undefined {
+  FORCEABLE_PSEUDO.lastIndex = 0;
+
+  if (!FORCEABLE_PSEUDO.test(selector)) {
+    return undefined;
+  }
+
+  return selector.replace(FORCEABLE_PSEUDO, `[${PSEUDO_ATTRIBUTE}~="$1"]`);
+}

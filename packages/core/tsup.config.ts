@@ -11,6 +11,7 @@ export default defineConfig({
     'src/runtime/tagging.ts',
     'src/runtime/measure.ts',
     'src/runtime/overlay.ts',
+    'src/runtime/pseudo.ts',
     'src/runtime/protocol.ts',
     'src/utils/compare.ts',
     'src/utils/paths.ts',
