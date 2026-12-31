@@ -15,6 +15,7 @@ Start with the [quickstart](quickstart.md).
 - [Concepts](concepts.md)
 - [CLI reference](cli.md)
 - [Configuration](config.md)
+- [Supported versions](supported-versions.md)
 - [Schema reference](schema.md)
 - [Troubleshooting](troubleshooting.md)
 - [Security and privacy](security.md)

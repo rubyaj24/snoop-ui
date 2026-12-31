@@ -8,6 +8,7 @@
 - Tailwind CSS `^3.4.0` or `^4.0.0` (optional)
 
 On Vite 6 or 7, use `@vitejs/plugin-react` 5; version 6 needs Vite 8.
+Which versions CI tests is listed in [Supported versions](supported-versions.md).
 
 If install or startup fails, see [Troubleshooting](troubleshooting.md).
 
@@ -131,16 +132,16 @@ The manifest is written to `.snoop/manifest.json`. Do not create a root
 The plugin adds a small read-only API next to your app. It is useful for
 debugging and for other tools:
 
-| Endpoint            | Purpose                                                         |
-| ------------------- | --------------------------------------------------------------- |
-| `/ui`                  | The dashboard shell                                                        |
-| `/__snoop/session`     | Session token, dashboard path, preview URL, and editor template            |
-| `/__snoop/manifest`    | The current manifest, same shape as the CLI output                         |
-| `/__snoop/styles`      | Static style index: tokens, CSS rules, inline styles, warnings             |
-| `/__snoop/status`      | Scan status, counts, connected agents, and the last scan time              |
-| `/__snoop/health`      | Liveness probe                                                             |
-| `/__snoop/ws`          | WebSocket bridge: manifest snapshots plus dashboard/agent relay            |
-| `/__snoop/canvas.html` | Isolated component canvas (Vite adapter), selected by `?component=<id>`    |
+| Endpoint               | Purpose                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `/ui`                  | The dashboard shell                                                             |
+| `/__snoop/session`     | Session token, dashboard path, preview URL, and editor template                 |
+| `/__snoop/manifest`    | The current manifest, same shape as the CLI output                              |
+| `/__snoop/styles`      | Static style index: tokens, CSS rules, inline styles, warnings                  |
+| `/__snoop/status`      | Scan status, counts, connected agents, and the last scan time                   |
+| `/__snoop/health`      | Liveness probe                                                                  |
+| `/__snoop/ws`          | WebSocket bridge: manifest snapshots plus dashboard/agent relay                 |
+| `/__snoop/canvas.html` | Isolated component canvas (Vite adapter), selected by `?component=<id>`         |
 | `/__snoop/tests`       | `?component=<id>` with session token: Snoop diagnostics and Vitest/Jest results |
 
 `/__snoop/session` reports `canvas: true` on Vite and `canvas: false` on Next.

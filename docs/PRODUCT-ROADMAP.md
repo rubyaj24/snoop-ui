@@ -305,6 +305,8 @@ Patch releases stay on stable `master`. Each item has a stable ID (G = gates, C 
 
 #### 0.6.5 — support policy
 
+**Status:** C3 and C4 done. C3 decision: keep `^15.0.0 || ^16.0.0` for backward compatibility, make Turbopack dev work on 15.0–15.2 through `experimental.turbo`, and test 15.0, 15.5 and 16 in CI. H1 is pending.
+
 | ID  | Item                      | Done when                                                                                                                                                                                                                   |
 | --- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | C3  | Next.js peer range        | Decided from C1. Next 15.0–15.2 lack the top-level `turbopack` key, so `next dev --turbo` gets no tags there. Open decision: `^15.3.0 \|\| ^16.0.0` (if C1 is green) or `^15.3.0`. Narrowing is called out in the changelog |
