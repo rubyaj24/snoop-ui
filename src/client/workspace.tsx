@@ -1,6 +1,7 @@
 import type { RefObject } from 'preact';
 import { PREVIEW_FRAME_NAME, type SessionInfo } from './api.js';
 import { Icons } from './icons.js';
+import { canvasAvailable } from './workspace-layout.js';
 import type { SweepProgress, ViewMode } from './types.js';
 
 export interface WorkspaceProps {
@@ -59,12 +60,12 @@ export function Workspace({
             role="tab"
             aria-selected={viewMode === 'canvas'}
             class={viewMode === 'canvas' ? 'toolbar-tab is-active' : 'toolbar-tab'}
-            disabled={session?.canvas === false}
+            disabled={!canvasAvailable(session)}
             onClick={() => setViewMode('canvas')}
             title={
-              session?.canvas === false
-                ? 'Isolated canvas requires the Vite adapter'
-                : 'Render the selected component in isolation'
+              canvasAvailable(session)
+                ? 'Render the selected component in isolation'
+                : 'Isolated canvas is not set up: on Next.js, run snoop init to add the canvas route'
             }
           >
             Canvas

@@ -51,3 +51,15 @@ export function headerSummary(
   // Calm by default: findings in the baseline are hidden, but never silently.
   return knownCount > 0 ? `${issues} · ${knownCount} known` : issues;
 }
+
+/**
+ * Whether the isolated canvas can be shown: the Vite plugin serves one
+ * (`canvas: true`), or the app serves its own (`canvasUrl`, the Next.js
+ * dev-only route). Before the session loads, the canvas is assumed available.
+ */
+export function canvasAvailable(
+  session: { canvas?: boolean; canvasUrl?: string } | null | undefined,
+): boolean {
+  if (!session) return true;
+  return session.canvas !== false || Boolean(session.canvasUrl);
+}

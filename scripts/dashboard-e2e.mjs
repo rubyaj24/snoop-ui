@@ -200,7 +200,7 @@ const clickButtonIn = (scope, text) => `(() => {
 })()`;
 const showView = (label) => `(() => {
   const el = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(label)});
-  if (!el) return false;
+  if (!el || el.disabled) return false;
   el.click();
   return true;
 })()`;
@@ -365,6 +365,18 @@ async function nextChecks(chrome) {
       `next: a11y/axe in Quality (${await page.evaluate(inspectorLines('/axe-core/i'))})`,
     );
     frame.close();
+
+    // Switching back from App to Canvas must work on Next too.
+    await page.waitFor(showView('Canvas'), 'the Canvas tab to be enabled again');
+    await page.waitFor(selectComponent('Card'), 'selecting Card again');
+    const back = await chrome.frame('/snoop-canvas');
+    await back.waitFor(
+      '!!document.querySelector(\'[data-snoop-canvas-root] [data-snoop-src*="Card.tsx"]\')',
+      'Card in the canvas after returning from App',
+      60_000,
+    );
+    console.log('next: back from App to Canvas');
+    back.close();
     page.close();
   } catch (error) {
     console.error(`--- next dev output ---\n${next.log().split('\n').slice(-30).join('\n')}`);

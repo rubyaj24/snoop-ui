@@ -64,7 +64,7 @@ import { Explorer } from './explorer.js';
 import { Workspace } from './workspace.js';
 import { Inspector } from './inspector.js';
 import { Drawer } from './drawer.js';
-import { selectDrawerTab, type DrawerTab } from './workspace-layout.js';
+import { canvasAvailable, selectDrawerTab, type DrawerTab } from './workspace-layout.js';
 import { canvasPropsNotice, canvasUrlFor, planCanvasProps } from './canvas-props.js';
 import { editorLink } from './editor-link.js';
 import {
@@ -331,7 +331,7 @@ export function App() {
         const sessionInfo = await fetchSession();
         if (cancelled) return;
         setSession(sessionInfo);
-        if (sessionInfo.canvas === false && !sessionInfo.canvasUrl) {
+        if (!canvasAvailable(sessionInfo)) {
           setViewMode('inspector');
           setCanvasNotice(
             'Isolated canvas is not set up for this app. With Next.js, run snoop init to add the dev-only canvas route. Showing the live app inspector instead.',
@@ -996,7 +996,7 @@ export function App() {
     () =>
       buildCapabilityReport({
         capabilities: session?.capabilities,
-        canvas: session?.canvas === true || Boolean(session?.canvasUrl),
+        canvas: session ? canvasAvailable(session) : false,
         cssModules: styles?.rules.some((rule) => rule.module) ?? false,
         tailwindInUse: styles?.tailwind ?? false,
       }),

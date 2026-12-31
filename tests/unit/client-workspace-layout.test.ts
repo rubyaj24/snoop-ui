@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { scanSummary } from '../../src/client/status.js';
 import {
   INSPECTOR_SECTIONS,
+  canvasAvailable,
   headerSummary,
   sectionForTab,
   selectDrawerTab,
@@ -57,5 +58,16 @@ describe('scan summary', () => {
       'Up to date · 40 files · 38 cached',
     );
     expect(scanSummary('scanning', undefined)).toBe('Scanning');
+  });
+});
+
+describe('canvasAvailable', () => {
+  it('allows the Vite canvas and an app-served canvas, and nothing else', () => {
+    expect(canvasAvailable({ canvas: true })).toBe(true);
+    expect(
+      canvasAvailable({ canvas: false, canvasUrl: 'http://localhost:3000/snoop-canvas' }),
+    ).toBe(true);
+    expect(canvasAvailable({ canvas: false })).toBe(false);
+    expect(canvasAvailable(null)).toBe(true);
   });
 });
