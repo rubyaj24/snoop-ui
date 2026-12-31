@@ -42,6 +42,7 @@ export interface SnoopNextConfig {
 interface NextConfigHooks {
   webpack?: (config: unknown, options: unknown) => unknown;
   turbopack?: Record<string, unknown>;
+  experimental?: Record<string, unknown> & { turbo?: Record<string, unknown> };
   rewrites?: () => Promise<Array<{ source: string; destination: string }>>;
 }
 
@@ -203,6 +204,18 @@ export function withSnoop(
   };
 
   const typedNextConfig = nextConfig as NextConfigHooks;
+  // Next 15.0–15.2 read Turbopack settings from `experimental.turbo`; 15.3
+  // added the top-level `turbopack` key, and 16 removed the old one.
+  const legacyTurbo = usesExperimentalTurbo(process.cwd());
+  const existingTurbo =
+    (legacyTurbo ? typedNextConfig.experimental?.turbo : typedNextConfig.turbopack) ?? {};
+  const setTurbo = (value: Record<string, unknown>) => {
+    if (legacyTurbo) {
+      result.experimental = { ...typedNextConfig.experimental, turbo: value };
+    } else {
+      result.turbopack = value;
+    }
+  };
 
   const result: Record<string, unknown> = {
     ...nextConfig,
@@ -256,15 +269,15 @@ export function withSnoop(
     // Turbopack configuration: tag JSX in dev under `next dev --turbo`.
     // Turbopack rules are ignored by webpack and production builds.
     // See: https://nextjs.org/docs/app/api-reference/next-config-js/turbopack
-    result.turbopack = {
-      ...typedNextConfig.turbopack,
+    setTurbo({
+      ...existingTurbo,
       resolveAlias: {
         // Turbopack resolves alias targets relative to the project directory.
         '@babel/preset-typescript/package.json': projectRelative(MISSING_MODULE_PATH),
-        ...(typedNextConfig.turbopack?.resolveAlias as Record<string, unknown> | undefined),
+        ...(existingTurbo.resolveAlias as Record<string, unknown> | undefined),
       },
       rules: {
-        ...(typedNextConfig.turbopack?.rules as Record<string, unknown> | undefined),
+        ...(existingTurbo.rules as Record<string, unknown> | undefined),
         '*.tsx': {
           loaders: [{ loader: LOADER_PATH, options: { rootDir: process.cwd() } }],
         },
@@ -272,7 +285,7 @@ export function withSnoop(
           loaders: [{ loader: LOADER_PATH, options: { rootDir: process.cwd() } }],
         },
       },
-    };
+    });
 
     // Add rewrites for Snoop dashboard and API (dev only)
     result.rewrites = async () => {
@@ -295,16 +308,20 @@ export function withSnoop(
     // the dev server behind the instrumentation hook's NODE_ENV guard, with
     // either bundler. Next 16 refuses a Turbopack build that has a webpack
     // config and no turbopack config, so both are always set.
+    // Next before 15.3 has no Turbopack production build, so only newer
+    // versions need the aliases.
     const stub = projectRelative(PRODUCTION_STUB_PATH);
-    result.turbopack = {
-      ...typedNextConfig.turbopack,
-      resolveAlias: {
-        ...(typedNextConfig.turbopack?.resolveAlias as Record<string, unknown> | undefined),
-        'snoop-ui/next': stub,
-        '@snoopui/adapter-next': stub,
-        '@snoopui/adapter-next/register': stub,
-      },
-    };
+    if (!legacyTurbo) {
+      setTurbo({
+        ...existingTurbo,
+        resolveAlias: {
+          ...(existingTurbo.resolveAlias as Record<string, unknown> | undefined),
+          'snoop-ui/next': stub,
+          '@snoopui/adapter-next': stub,
+          '@snoopui/adapter-next/register': stub,
+        },
+      });
+    }
     result.webpack = (config: Record<string, unknown>, opts: Record<string, unknown>) => {
       addSnoopExternals(config, opts, 'stub');
       return typeof typedNextConfig.webpack === 'function'
@@ -339,6 +356,22 @@ const SNOOP_SERVER_PACKAGES = [
 
 const PRODUCTION_STUB =
   'var { register: function () {}, withSnoop: function (config) { return config; } }';
+
+/**
+ * True when the app's Next.js is older than 15.3 and reads Turbopack settings
+ * from `experimental.turbo`. When Next cannot be resolved, the current
+ * top-level `turbopack` key is used.
+ */
+export function usesExperimentalTurbo(cwd: string): boolean {
+  try {
+    const require = createRequire(join(cwd, 'package.json'));
+    const { version } = require('next/package.json') as { version?: string };
+    const [major = 0, minor = 0] = String(version).split('.').map(Number);
+    return major < 15 || (major === 15 && minor < 3);
+  } catch {
+    return false;
+  }
+}
 
 function projectRelative(path: string): string {
   const relativePath = relative(process.cwd(), path).split(sep).join('/');
