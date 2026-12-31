@@ -107,6 +107,8 @@ jobs:
         run: pnpm run build
       - name: Run browser parity tests
         run: pnpm --filter @snoopui/core run test:browser
+      - name: Dashboard e2e (Vite and Next.js)
+        run: pnpm e2e:dashboard
 
   next-adapter:
     name: Next.js Adapter
