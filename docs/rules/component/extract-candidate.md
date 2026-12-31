@@ -80,8 +80,8 @@ keeps a baseline entry valid. Editing text or props inside a block keeps it too.
 Changing the element structure creates a new fingerprint.
 
 Since 0.6.4 the fingerprint includes `<componentId>`, so fingerprints from
-earlier versions do not match. Baselines are not applied yet, so nothing stored
-breaks.
+earlier versions do not match. Baselines only arrived in 0.7, so no stored
+baseline holds the old form.
 
 ## Fix
 

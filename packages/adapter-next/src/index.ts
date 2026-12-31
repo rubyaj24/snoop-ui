@@ -492,6 +492,7 @@ async function launchSnoopServer(opts: {
     extractCandidate: config.extractCandidate,
     config,
     cache: opts.cache,
+    onWarning: (message) => console.warn(`[snoop] ${message}`),
   });
 
   const wsServer = createSnoopWebSocket({ service: scanService, allowedOrigins });

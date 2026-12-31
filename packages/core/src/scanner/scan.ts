@@ -794,27 +794,3 @@ function hashSource(source: string): string {
 function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
-
-/**
- * Write a baseline file containing the fingerprints of all current diagnostics.
- * This is used by `snoop scan --update-baseline` to record known issues.
- */
-export async function writeBaseline(
-  cwd: string,
-  diagnostics: DiagnosticsFile,
-  baselinePath: string = '.snoop/baseline.json',
-): Promise<string> {
-  const absolutePath = resolve(cwd, baselinePath);
-  await mkdir(dirname(absolutePath), { recursive: true });
-
-  const { BaselineSchema } = await import('../schema/diagnostics.js');
-  const baseline = {
-    version: 1,
-    fingerprints: diagnostics.diagnostics.map((d) => d.fingerprint),
-    updatedAt: new Date().toISOString(),
-  };
-  BaselineSchema.parse(baseline);
-
-  await writeFile(absolutePath, `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
-  return absolutePath;
-}

@@ -168,6 +168,13 @@ optional fix, and a baseline fingerprint.
 Fingerprints exclude line numbers so a known issue survives edits elsewhere in
 the file.
 
+`GET /__snoop/diagnostics` returns the diagnostics with the
+[baseline](rules/README.md#baseline) applied: known findings are left out, and
+`baselinedCount` (present only when it is above zero) says how many. The scan
+snapshot on the WebSocket and `GET /__snoop/status` carry the same
+`baselinedCount`. The baseline file itself is `{ "version": 1, "fingerprints":
+[...] }`, with fingerprints sorted and unique.
+
 ## Versioning
 
 Manifest, diagnostics, and style-index files carry an explicit version. A

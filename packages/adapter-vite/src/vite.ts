@@ -198,6 +198,9 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
               `[snoop] scan failed: ${error instanceof Error ? error.message : String(error)}`,
             );
           },
+          onWarning(message) {
+            server.config.logger.warn(`[snoop] ${message}`);
+          },
         });
         service = scanService;
 

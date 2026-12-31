@@ -50,9 +50,7 @@ export interface ScanSnapshot {
   stats?: ScanStats;
   error?: string;
   updatedAt: number;
-  /** Diagnostics after baseline filtering (visible issues only). */
-  visibleDiagnostics?: Diagnostic[];
-  /** Count of diagnostics hidden by the baseline. */
+  /** Findings hidden by the baseline. `diagnostics` excludes them. */
   baselinedCount?: number;
 }
 

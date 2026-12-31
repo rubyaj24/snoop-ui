@@ -80,10 +80,18 @@ export const ConfigSchema = z.object({
   }),
   sweep: SweepSchema.default({ routes: [], maxRoutes: 20, settleMs: 800 }),
   /**
-   * Reserved for the baseline (roadmap 0.7). Diagnostics carry fingerprints,
-   * but nothing reads this file yet.
+   * Baseline file of known diagnostic fingerprints. Must be a `.json` file
+   * under `.snoop/`, the only directory Snoop writes to.
    */
-  baseline: z.string().default('.snoop/baseline.json'),
+  baseline: z
+    .string()
+    .refine(
+      (value) => /^(?:\.\/)?\.snoop\/(?:[^/]+\/)*[^/]+\.json$/.test(value) && !value.includes('..'),
+      {
+        message: 'baseline must be a .json file under .snoop/, for example .snoop/baseline.json',
+      },
+    )
+    .default('.snoop/baseline.json'),
   basePath: z.string().startsWith('/').default('/ui'),
   appUrl: z.string().default('/'),
   rules: z.record(z.string(), RuleSettingSchema).default({

@@ -79,9 +79,11 @@ Exit behavior:
   scan warnings. Per-file errors are reported in the manifest.
 - `check` (v1) will exit non-zero when new diagnostics exceed the configured
   severity.
-- `--update-baseline` and `--report` are not implemented yet. Diagnostics carry
-  fingerprints, but no baseline is applied; the single-file report is a stretch
-  goal.
+- `--update-baseline` writes the current findings to the baseline file
+  (`.snoop/baseline.json` by default) as known issues. Without it, `scan` prints
+  how many findings are new and how many the baseline hides. It refuses a
+  baseline path outside `.snoop/`.
+- `--report` is not implemented yet; the single-file report is a stretch goal.
 
 ## Environment
 

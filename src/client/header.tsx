@@ -93,9 +93,17 @@ export function Header({
           aria-expanded={drawerOpen}
           aria-controls="diagnostics-drawer"
           onClick={openDiagnostics}
-          title="Open diagnostics"
+          title={
+            snapshot?.baselinedCount
+              ? `Open diagnostics. ${snapshot.baselinedCount} known finding(s) are hidden by .snoop/baseline.json; run snoop scan --update-baseline after fixing them.`
+              : 'Open diagnostics'
+          }
         >
-          {headerSummary(snapshot ? snapshot.manifest.nodes.length : null, issueTotal)}
+          {headerSummary(
+            snapshot ? snapshot.manifest.nodes.length : null,
+            issueTotal,
+            snapshot?.baselinedCount ?? 0,
+          )}
         </button>
         <div class="capabilities">
           <button

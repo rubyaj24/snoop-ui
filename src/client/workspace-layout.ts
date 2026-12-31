@@ -41,7 +41,13 @@ export function selectDrawerTab(input: DrawerTabInput): DrawerTab {
 }
 
 /** Summary text for the header: component and issue counts, or a waiting message. */
-export function headerSummary(componentCount: number | null, issueCount: number): string {
+export function headerSummary(
+  componentCount: number | null,
+  issueCount: number,
+  knownCount = 0,
+): string {
   if (componentCount === null) return 'Waiting for the first scan';
-  return `${componentCount} components · ${issueCount} ${issueCount === 1 ? 'issue' : 'issues'}`;
+  const issues = `${componentCount} components · ${issueCount} ${issueCount === 1 ? 'issue' : 'issues'}`;
+  // Calm by default: findings in the baseline are hidden, but never silently.
+  return knownCount > 0 ? `${issues} · ${knownCount} known` : issues;
 }

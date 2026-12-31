@@ -304,6 +304,7 @@ export function App() {
       diagnostics: diagnosticsResult,
       ...(status.stats ? { stats: status.stats } : {}),
       ...(status.error ? { error: status.error } : {}),
+      ...(status.baselinedCount ? { baselinedCount: status.baselinedCount } : {}),
       updatedAt: status.updatedAt,
     });
   }, [applySnapshot]);

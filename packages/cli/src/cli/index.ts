@@ -106,13 +106,14 @@ cli
   .option('--update-baseline', 'Write or update .snoop/baseline.json with current diagnostics')
   .action(async (options: ScanCliOptions) => {
     const cwd = resolve(options.cwd ?? process.cwd());
-    const { result, outPath, baselinePath } = await runScan({
-      cwd,
-      out: options.out,
-      ...(options.config ? { configFile: options.config } : {}),
-      cache: options.cache,
-      updateBaseline: options.updateBaseline,
-    });
+    const { result, outPath, baselinePath, newFindings, knownFindings, baselineProblem } =
+      await runScan({
+        cwd,
+        out: options.out,
+        ...(options.config ? { configFile: options.config } : {}),
+        cache: options.cache,
+        updateBaseline: options.updateBaseline,
+      });
     const { stats } = result;
     const output = displayPath(cwd, outPath);
 
@@ -133,7 +134,16 @@ cli
     console.log(`Wrote ${output}.`);
 
     if (baselinePath) {
-      console.log(`Updated baseline at ${displayPath(cwd, baselinePath)}.`);
+      console.log(
+        `Updated baseline at ${displayPath(cwd, baselinePath)} with ${knownFindings} known finding(s).`,
+      );
+    } else {
+      if (baselineProblem) console.warn(`Warning: ${baselineProblem}`);
+      console.log(
+        knownFindings > 0
+          ? `${newFindings} new finding(s); ${knownFindings} known finding(s) hidden by the baseline.`
+          : `${newFindings} finding(s).`,
+      );
     }
   });
 

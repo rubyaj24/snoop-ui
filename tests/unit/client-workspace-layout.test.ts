@@ -45,6 +45,8 @@ describe('workspace layout helpers', () => {
   it('summarises header counts', () => {
     expect(headerSummary(null, 0)).toBe('Waiting for the first scan');
     expect(headerSummary(12, 1)).toBe('12 components · 1 issue');
+    expect(headerSummary(12, 3, 22)).toBe('12 components · 3 issues · 22 known');
+    expect(headerSummary(12, 3, 0)).toBe('12 components · 3 issues');
     expect(headerSummary(12, 0)).toBe('12 components · 0 issues');
   });
 });

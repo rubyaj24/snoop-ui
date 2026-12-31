@@ -54,10 +54,29 @@ Configure the baseline path in `snoop.config.ts`:
 baseline: '.snoop/baseline.json';
 ```
 
-The baseline is not applied yet. The `baseline` path is reserved in config and
-every diagnostic carries its `fingerprint`, but no command or view reads
-`.snoop/baseline.json` today, and `snoop scan --update-baseline` is not
-implemented. To quiet a rule now, set it to `'off'` in `rules`.
+The path must be a `.json` file under `.snoop/`, the only directory Snoop writes
+to. Any other path is rejected when the config loads.
+
+Record the current findings as known:
+
+```bash
+snoop scan --update-baseline
+```
+
+The file lists the fingerprints, sorted and without a timestamp, so it only
+changes when the set of known issues changes and can be committed:
+
+```json
+{ "version": 1, "fingerprints": ["token/undefined-var:src/a.css:..."] }
+```
+
+From then on, findings in the baseline are hidden in the dashboard and the API,
+and `snoop scan` prints `N new finding(s); M known finding(s) hidden by the
+baseline`. The header shows the hidden count (`· 22 known`), so nothing
+disappears silently. A new finding, or one whose fingerprint changed, is shown.
+When you fix known issues, run `snoop scan --update-baseline` again to drop
+them from the file. An unreadable or invalid baseline file hides nothing and
+logs a warning. To turn a rule off entirely, set it to `'off'` in `rules`.
 
 ### Measured rule fingerprints
 

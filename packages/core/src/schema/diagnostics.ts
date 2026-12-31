@@ -40,12 +40,22 @@ export type DiagnosticsFile = z.infer<typeof DiagnosticsFileSchema>;
  */
 export const BaselineSchema = z.object({
   version: z.literal(1),
-  /** Set of diagnostic fingerprints that are baselined (known issues). */
-  fingerprints: z.array(z.string()).default([]),
-  /** ISO timestamp when the baseline was last updated. */
-  updatedAt: z.string().optional(),
+  /**
+   * Fingerprints of known diagnostics, sorted and unique. No timestamp, so the
+   * committed file only changes when the set of known issues changes.
+   */
+  fingerprints: z.array(z.string().min(1)).default([]),
 });
 export type Baseline = z.infer<typeof BaselineSchema>;
+
+/** The default baseline file, relative to the project root. */
+export const DEFAULT_BASELINE_PATH = '.snoop/baseline.json';
+
+/** Build a baseline from diagnostics: unique, sorted fingerprints. */
+export function createBaseline(diagnosticsFile: DiagnosticsFile): Baseline {
+  const fingerprints = [...new Set(diagnosticsFile.diagnostics.map((d) => d.fingerprint))];
+  return { version: 1, fingerprints: fingerprints.sort(compareStrings) };
+}
 
 /**
  * Result of applying a baseline to a diagnostics file.

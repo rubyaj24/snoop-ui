@@ -7,7 +7,6 @@ export {
 export {
   scanProject,
   writeManifest,
-  writeBaseline,
   type ScanProjectOptions,
   type ScanResult,
   type ScanStats,
@@ -18,4 +17,10 @@ export {
   formatDiffMarkdown,
   type DiffResult,
 } from '../scan/diff.js';
+export {
+  loadBaseline,
+  resolveBaselinePath,
+  writeBaseline,
+  type LoadedBaseline,
+} from './baseline.js';
 export * from './types.js';

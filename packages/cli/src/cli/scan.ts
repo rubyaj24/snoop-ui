@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { loadConfig } from '@snoopui/core/config.js';
 import {
+  loadBaseline,
   scanProject,
   writeManifest,
   writeBaseline,
@@ -19,10 +20,15 @@ export interface ScanCommandResult {
   result: ScanResult;
   outPath: string;
   baselinePath?: string;
+  /** Findings not in the baseline. */
+  newFindings: number;
+  /** Findings hidden because the baseline lists them. */
+  knownFindings: number;
+  /** Why the baseline file was not used, when it could not be. */
+  baselineProblem?: string;
 }
 
 export const DEFAULT_MANIFEST_PATH = '.snoop/manifest.json';
-export const DEFAULT_BASELINE_PATH = '.snoop/baseline.json';
 
 export async function runScan(options: ScanOptions = {}): Promise<ScanCommandResult> {
   const cwd = resolve(options.cwd ?? process.cwd());
@@ -44,14 +50,20 @@ export async function runScan(options: ScanOptions = {}): Promise<ScanCommandRes
   const outPath = resolve(cwd, options.out ?? DEFAULT_MANIFEST_PATH);
   await writeManifest(outPath, result.manifest);
 
-  let baselinePath: string | undefined;
+  const all = result.diagnostics.diagnostics;
   if (options.updateBaseline) {
-    baselinePath = await writeBaseline(
-      cwd,
-      result.diagnostics,
-      config.baseline ?? DEFAULT_BASELINE_PATH,
-    );
+    const baselinePath = await writeBaseline(cwd, result.diagnostics, config.baseline);
+    return { result, outPath, baselinePath, newFindings: 0, knownFindings: all.length };
   }
 
-  return { result, outPath, baselinePath };
+  const { baseline, problem } = await loadBaseline(cwd, config.baseline);
+  const known = new Set(baseline.fingerprints);
+  const knownFindings = all.filter((d) => known.has(d.fingerprint)).length;
+  return {
+    result,
+    outPath,
+    newFindings: all.length - knownFindings,
+    knownFindings,
+    ...(problem ? { baselineProblem: problem } : {}),
+  };
 }
