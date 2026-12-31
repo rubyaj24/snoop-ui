@@ -95,6 +95,9 @@ Requirements:
 - Next.js `^15.0.0 || ^16.0.0` for the Next.js adapter
 - Tailwind CSS `^3.4.0 || ^4.0.0` is optional
 
+Which of these versions CI tests is listed in
+[Supported versions](docs/supported-versions.md).
+
 Install the package:
 
 ```bash
@@ -145,6 +148,7 @@ As an application grows, its UI knowledge gets scattered across source files,
 imports, CSS, routes, runtime state and test suites.
 
 A developer trying to understand an unfamiliar codebase often has to:
+
 - Search for a component definition and then find all its usages.
 - Start the application and navigate to a route where the component appears.
 - Inspect the browser to understand its actual dimensions and computed styles.
@@ -254,13 +258,13 @@ runner.
 Snoop overlaps with several tools, but they solve different parts of the
 frontend workflow. They can complement one another.
 
-| Tool | Primarily designed for | Where it differs from Snoop |
-|---|---|---|
-| [**Storybook**](https://storybook.js.org/) | Building, documenting and testing components and pages in isolation through stories, controls and its testing/documentation ecosystem. | Snoop derives its initial component catalog from the repository and adds runtime geometry, style provenance, usage analysis and diagnostics. Storybook remains stronger when teams need carefully authored stories, documentation and story-based workflows. |
-| [**Onlook**](https://onlook.ai/) | A local-first desktop visual editor for existing React codebases, with direct code synchronization, visual styling, responsive tools and AI-assisted design workflows. | Snoop currently emphasizes repository discovery, inspection, measurements, style provenance and diagnostics inside the project's development workflow. It is not yet a full visual source editor. |
-| [**React Developer Tools**](https://react.dev/learn/react-developer-tools) | Inspecting the live React component tree, editing props/state and profiling performance in a running application. | Snoop adds repository-derived component inventory, source usage relationships, CSS/style provenance and codebase diagnostics. React DevTools remains the dedicated tool for React runtime internals and profiling. |
-| [**Browser DevTools**](https://developer.chrome.com/docs/devtools/) | Inspecting the live DOM, computed CSS, network, performance and browser execution. | Snoop connects rendered measurements and style information back to its scanned component/source model, and adds repository-level component and usage views. Browser DevTools remains essential for deep browser debugging. |
-| **Snoop** | Connecting repository-derived component discovery, rendered UI inspection, style/source understanding and component-related checks in one local workspace. | It is not a replacement for the tools above; it brings complementary project-aware context into one place. |
+| Tool                                                                       | Primarily designed for                                                                                                                                                 | Where it differs from Snoop                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [**Storybook**](https://storybook.js.org/)                                 | Building, documenting and testing components and pages in isolation through stories, controls and its testing/documentation ecosystem.                                 | Snoop derives its initial component catalog from the repository and adds runtime geometry, style provenance, usage analysis and diagnostics. Storybook remains stronger when teams need carefully authored stories, documentation and story-based workflows. |
+| [**Onlook**](https://onlook.ai/)                                           | A local-first desktop visual editor for existing React codebases, with direct code synchronization, visual styling, responsive tools and AI-assisted design workflows. | Snoop currently emphasizes repository discovery, inspection, measurements, style provenance and diagnostics inside the project's development workflow. It is not yet a full visual source editor.                                                            |
+| [**React Developer Tools**](https://react.dev/learn/react-developer-tools) | Inspecting the live React component tree, editing props/state and profiling performance in a running application.                                                      | Snoop adds repository-derived component inventory, source usage relationships, CSS/style provenance and codebase diagnostics. React DevTools remains the dedicated tool for React runtime internals and profiling.                                           |
+| [**Browser DevTools**](https://developer.chrome.com/docs/devtools/)        | Inspecting the live DOM, computed CSS, network, performance and browser execution.                                                                                     | Snoop connects rendered measurements and style information back to its scanned component/source model, and adds repository-level component and usage views. Browser DevTools remains essential for deep browser debugging.                                   |
+| **Snoop**                                                                  | Connecting repository-derived component discovery, rendered UI inspection, style/source understanding and component-related checks in one local workspace.             | It is not a replacement for the tools above; it brings complementary project-aware context into one place.                                                                                                                                                   |
 
 The distinction is not that one tool is universally better. Storybook is strongest
 when a team wants authored stories, component documentation and a mature
@@ -278,26 +282,26 @@ being treated as mutually exclusive.
 Snoop is actively evolving. The following describes the current 0.6.1 repository
 state, not the long-term product vision.
 
-| Capability | Current status |
-|---|---|
-| React component discovery | Available |
-| Component tree, search and usage map | Available |
-| JSX usage-site information | Available |
-| TypeScript/JavaScript path-alias resolution | Available for supported tsconfig/jsconfig paths and baseUrl configurations |
-| Next.js snoop.config.ts support | Available for scan, rules, sweep and editor settings |
-| Vite live app inspection | Available |
-| Vite isolated component canvas | Available |
-| Next.js live app inspection | Available |
-| Next.js isolated component canvas | Not available yet; workspace uses App mode |
-| Runtime geometry and overlays | Available for rendered, tagged elements |
-| Inline, global CSS, CSS Modules and Tailwind v3/v4 provenance | Supported, with documented limitations |
-| Cascade, token impact and snapshot diff | Available in the workbench |
-| Snoop diagnostics | Available |
-| Project Vitest/Jest test integration | Available where a supported runner is detected |
-| Source write-back / visual editing | Not part of the current 0.6.1 release |
-| AI agent | Not included |
-| Vue, Svelte, Solid or Angular adapters | Not currently supported |
-| Electron desktop application | Not included |
+| Capability                                                    | Current status                                                             |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| React component discovery                                     | Available                                                                  |
+| Component tree, search and usage map                          | Available                                                                  |
+| JSX usage-site information                                    | Available                                                                  |
+| TypeScript/JavaScript path-alias resolution                   | Available for supported tsconfig/jsconfig paths and baseUrl configurations |
+| Next.js snoop.config.ts support                               | Available for scan, rules, sweep and editor settings                       |
+| Vite live app inspection                                      | Available                                                                  |
+| Vite isolated component canvas                                | Available                                                                  |
+| Next.js live app inspection                                   | Available                                                                  |
+| Next.js isolated component canvas                             | Not available yet; workspace uses App mode                                 |
+| Runtime geometry and overlays                                 | Available for rendered, tagged elements                                    |
+| Inline, global CSS, CSS Modules and Tailwind v3/v4 provenance | Supported, with documented limitations                                     |
+| Cascade, token impact and snapshot diff                       | Available in the workbench                                                 |
+| Snoop diagnostics                                             | Available                                                                  |
+| Project Vitest/Jest test integration                          | Available where a supported runner is detected                             |
+| Source write-back / visual editing                            | Not part of the current 0.6.1 release                                      |
+| AI agent                                                      | Not included                                                               |
+| Vue, Svelte, Solid or Angular adapters                        | Not currently supported                                                    |
+| Electron desktop application                                  | Not included                                                               |
 
 Recent 0.6.1 work also improves alias-aware usage/dead-code analysis, Next.js
 configuration handling, route-sweep redirect reporting, token usage detection,
