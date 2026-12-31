@@ -33,6 +33,59 @@ export const DiagnosticsFileSchema = z.object({
 });
 export type DiagnosticsFile = z.infer<typeof DiagnosticsFileSchema>;
 
+/**
+ * Baseline file format. Contains fingerprints of diagnostics that are considered
+ * "known" and should be hidden by default. Fingerprints are stable across line
+ * shifts because rules compute them without line numbers.
+ */
+export const BaselineSchema = z.object({
+  version: z.literal(1),
+  /** Set of diagnostic fingerprints that are baselined (known issues). */
+  fingerprints: z.array(z.string()).default([]),
+  /** ISO timestamp when the baseline was last updated. */
+  updatedAt: z.string().optional(),
+});
+export type Baseline = z.infer<typeof BaselineSchema>;
+
+/**
+ * Result of applying a baseline to a diagnostics file.
+ */
+export interface BaselineResult {
+  /** Diagnostics not in the baseline (new or changed issues). */
+  visible: Diagnostic[];
+  /** Diagnostics that match the baseline (known issues). */
+  baselined: Diagnostic[];
+  /** Total count of baselined diagnostics. */
+  baselinedCount: number;
+}
+
+/**
+ * Apply a baseline to a diagnostics file. Returns visible (non-baselined)
+ * diagnostics and the count of baselined ones.
+ */
+export function applyBaseline(
+  diagnosticsFile: DiagnosticsFile,
+  baseline: Baseline,
+): BaselineResult {
+  const baselineSet = new Set(baseline.fingerprints);
+  const visible: Diagnostic[] = [];
+  const baselined: Diagnostic[] = [];
+
+  for (const diagnostic of diagnosticsFile.diagnostics) {
+    if (baselineSet.has(diagnostic.fingerprint)) {
+      baselined.push(diagnostic);
+    } else {
+      visible.push(diagnostic);
+    }
+  }
+
+  return {
+    visible,
+    baselined,
+    baselinedCount: baselined.length,
+  };
+}
+
 export function sortDiagnostics(file: DiagnosticsFile): DiagnosticsFile {
   return {
     ...file,

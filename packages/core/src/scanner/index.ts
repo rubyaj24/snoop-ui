@@ -7,6 +7,7 @@ export {
 export {
   scanProject,
   writeManifest,
+  writeBaseline,
   type ScanProjectOptions,
   type ScanResult,
   type ScanStats,

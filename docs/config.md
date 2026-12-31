@@ -30,7 +30,7 @@ export default defineConfig({
 | `tokens`             | all scanned CSS                                | Extra token files; CSS custom properties are discovered anyway                                                       |
 | `tolerance.px`       | `1`                                            | Near-match tolerance for length values                                                                               |
 | `layoutProximity.px` | `10`                                           | Minimum gap between measured elements before `layout/proximity` fires                                                |
-| `baseline`           | `.snoop/baseline.json`                         | Reserved: known-issue fingerprints; baselines are not applied yet (roadmap 0.7)                                      |
+| `baseline`           | `.snoop/baseline.json`                         | Path to the baseline file; stores known-issue fingerprints so they are hidden by default                             |
 | `basePath`           | `/ui`                                          | Dashboard path; change it if your app owns `/ui`                                                                     |
 | `appUrl`             | `/`                                            | App URL loaded in the dashboard iframe                                                                               |
 | `rules`              | rule defaults                                  | Per-rule `off`, `info`, `warning`, or `error`                                                                        |

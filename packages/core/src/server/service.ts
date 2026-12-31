@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { readFile, access, constants } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import {
   ConfigSchema,
   type ExtractCandidateConfig,
@@ -8,7 +10,8 @@ import type { Manifest } from '../schema/manifest.js';
 import { MANIFEST_VERSION, STYLE_INDEX_VERSION } from '../schema/version.js';
 import type { StyleIndex } from '../schema/styles.js';
 import type { DiagnosticsFile } from '../schema/diagnostics.js';
-import type { Diagnostic } from '../schema/diagnostics.js';
+import type { Diagnostic, Baseline } from '../schema/diagnostics.js';
+import { applyBaseline } from '../schema/diagnostics.js';
 import type { MeasuredElement } from '../runtime/protocol.js';
 import { runMeasuredRules } from '../rules/index.js';
 import { scanProject, type ScanStats } from '../scanner/index.js';
@@ -24,6 +27,10 @@ export interface ScanSnapshot {
   status: ScanStatus;
   manifest: Manifest;
   diagnostics: DiagnosticsFile;
+  /** Diagnostics after baseline filtering (visible issues only). */
+  visibleDiagnostics: Diagnostic[];
+  /** Count of diagnostics hidden by the baseline. */
+  baselinedCount: number;
   stats?: ScanStats;
   error?: string;
   updatedAt: number;
@@ -50,6 +57,10 @@ export interface ScanService {
   getSnapshot(): ScanSnapshot;
   getStyles(): StyleIndex;
   getDiagnostics(): DiagnosticsFile;
+  /** Get diagnostics with baseline applied (visible issues only). */
+  getVisibleDiagnostics(): Diagnostic[];
+  /** Count of diagnostics hidden by the baseline. */
+  getBaselinedCount(): number;
   /**
    * Run only the measured rules over elements measured on one route. Pure
    * compute: nothing is written to disk or merged into the manifest.
@@ -101,14 +112,34 @@ export function emptyDiagnostics(): DiagnosticsFile {
   };
 }
 
+async function loadBaseline(cwd: string, baselinePath: string): Promise<Baseline> {
+  const absolutePath = resolve(cwd, baselinePath);
+  try {
+    await access(absolutePath, constants.F_OK);
+    const content = await readFile(absolutePath, 'utf8');
+    const parsed = JSON.parse(content);
+    // Validate with schema
+    const { BaselineSchema } = await import('../schema/diagnostics.js');
+    return BaselineSchema.parse(parsed);
+  } catch {
+    // Baseline file doesn't exist or is invalid; return empty baseline
+    return { version: 1, fingerprints: [], updatedAt: undefined };
+  }
+}
+
 export function createScanService(options: ScanServiceOptions): ScanService {
   const token = randomBytes(24).toString('hex');
   const listeners = new Set<(snapshot: ScanSnapshot) => void>();
+
+  const config = options.config ?? ConfigSchema.parse({});
+  const baselinePath = config.baseline ?? '.snoop/baseline.json';
 
   let snapshot: ScanSnapshot = {
     status: 'idle',
     manifest: emptyManifest(),
     diagnostics: emptyDiagnostics(),
+    visibleDiagnostics: [],
+    baselinedCount: 0,
     updatedAt: Date.now(),
   };
   let styles = emptyStyleIndex();
@@ -146,6 +177,8 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       status: 'scanning',
       manifest: snapshot.manifest,
       diagnostics: snapshot.diagnostics,
+      visibleDiagnostics: snapshot.visibleDiagnostics,
+      baselinedCount: snapshot.baselinedCount,
       ...(snapshot.stats ? { stats: snapshot.stats } : {}),
       updatedAt: Date.now(),
     });
@@ -172,10 +205,16 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         styles = nextStyles;
         diagnostics = nextDiagnostics;
 
+        // Load and apply baseline
+        const baseline = await loadBaseline(options.cwd, baselinePath);
+        const { visible, baselinedCount } = applyBaseline(diagnostics, baseline);
+
         update({
           status: 'ready',
           manifest,
           diagnostics,
+          visibleDiagnostics: visible,
+          baselinedCount,
           stats,
           updatedAt: Date.now(),
         });
@@ -189,6 +228,8 @@ export function createScanService(options: ScanServiceOptions): ScanService {
           status: 'error',
           manifest: snapshot.manifest,
           diagnostics: snapshot.diagnostics,
+          visibleDiagnostics: snapshot.visibleDiagnostics,
+          baselinedCount: snapshot.baselinedCount,
           ...(snapshot.stats ? { stats: snapshot.stats } : {}),
           error: message,
           updatedAt: Date.now(),
@@ -214,6 +255,8 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     getSnapshot: () => snapshot,
     getStyles: () => styles,
     getDiagnostics: () => diagnostics,
+    getVisibleDiagnostics: () => snapshot.visibleDiagnostics,
+    getBaselinedCount: () => snapshot.baselinedCount,
     getMeasuredDiagnostics: (elements) =>
       runMeasuredRules({
         manifest: snapshot.manifest,

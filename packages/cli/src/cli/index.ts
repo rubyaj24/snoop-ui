@@ -9,8 +9,6 @@ import { initConfig, injectNextLayout, NEXT_AGENT_PATH, DEFAULT_SNOOP_PORT } fro
 import { automaticSteps, buildPlan, formatPlan } from './plan.js';
 import { DEFAULT_MANIFEST_PATH, runScan } from './scan.js';
 
-// Built to dist/cli.js, so the package manifest is one level up; from the
-// source (src/cli/index.ts, used by tests) it is two levels up.
 const manifestPath = [
   resolve(import.meta.dirname, '..', 'package.json'),
   resolve(import.meta.dirname, '..', '..', 'package.json'),
@@ -30,6 +28,7 @@ interface ScanCliOptions {
   out?: string;
   config?: string;
   cache?: boolean;
+  updateBaseline?: boolean;
 }
 
 const cli = cac('snoop');
@@ -98,42 +97,21 @@ cli
     printNext(plan);
   });
 
-function printNext(plan: ReturnType<typeof buildPlan>): void {
-  const manual = plan.steps.filter((step) => step.kind === 'manual');
-  console.log('');
-  if (manual.length > 0) {
-    console.log(
-      `Next: finish the ${manual.length} [you] ${manual.length === 1 ? 'step' : 'steps'} above, then:`,
-    );
-  } else {
-    console.log('Next:');
-  }
-  for (const line of plan.start) console.log(`  ${line}`);
-}
-
-async function confirm(question: string): Promise<boolean> {
-  const readline = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    const answer = (await readline.question(question)).trim().toLowerCase();
-    return answer === 'y' || answer === 'yes';
-  } finally {
-    readline.close();
-  }
-}
-
 cli
   .command('scan', 'Scan the project and write .snoop/manifest.json')
   .option('--out <path>', 'Output path', { default: DEFAULT_MANIFEST_PATH })
   .option('--cwd <path>', 'Project directory')
   .option('--config <path>', 'Config file to load')
   .option('--no-cache', 'Disable the content-hash scan cache')
+  .option('--update-baseline', 'Write or update .snoop/baseline.json with current diagnostics')
   .action(async (options: ScanCliOptions) => {
     const cwd = resolve(options.cwd ?? process.cwd());
-    const { result, outPath } = await runScan({
+    const { result, outPath, baselinePath } = await runScan({
       cwd,
       out: options.out,
       ...(options.config ? { configFile: options.config } : {}),
       cache: options.cache,
+      updateBaseline: options.updateBaseline,
     });
     const { stats } = result;
     const output = displayPath(cwd, outPath);
@@ -153,6 +131,10 @@ cli
     }
 
     console.log(`Wrote ${output}.`);
+
+    if (baselinePath) {
+      console.log(`Updated baseline at ${displayPath(cwd, baselinePath)}.`);
+    }
   });
 
 cli.help();
@@ -188,6 +170,29 @@ async function main(): Promise<void> {
 
 function displayPath(cwd: string, path: string): string {
   return relativePosix(cwd, path) || '.';
+}
+
+async function confirm(question: string): Promise<boolean> {
+  const readline = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = (await readline.question(question)).trim().toLowerCase();
+    return answer === 'y' || answer === 'yes';
+  } finally {
+    readline.close();
+  }
+}
+
+function printNext(plan: ReturnType<typeof buildPlan>): void {
+  const manual = plan.steps.filter((step) => step.kind === 'manual');
+  console.log('');
+  if (manual.length > 0) {
+    console.log(
+      `Next: finish the ${manual.length} [you] ${manual.length === 1 ? 'step' : 'steps'} above, then:`,
+    );
+  } else {
+    console.log('Next:');
+  }
+  for (const line of plan.start) console.log(`  ${line}`);
 }
 
 await main();

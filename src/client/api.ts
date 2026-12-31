@@ -50,6 +50,10 @@ export interface ScanSnapshot {
   stats?: ScanStats;
   error?: string;
   updatedAt: number;
+  /** Diagnostics after baseline filtering (visible issues only). */
+  visibleDiagnostics?: Diagnostic[];
+  /** Count of diagnostics hidden by the baseline. */
+  baselinedCount?: number;
 }
 
 export interface ScanStatusInfo {
@@ -57,6 +61,7 @@ export interface ScanStatusInfo {
   stats?: ScanStats;
   error?: string;
   updatedAt: number;
+  baselinedCount?: number;
 }
 
 export interface SessionInfo {
@@ -171,8 +176,12 @@ export function fetchStyles(): Promise<StyleIndex> {
   return fetchJson<StyleIndex>(`${API_PREFIX}/styles`);
 }
 
-export function fetchDiagnostics(): Promise<DiagnosticsFile> {
-  return fetchJson<DiagnosticsFile>(`${API_PREFIX}/diagnostics`);
+export interface DiagnosticsResponse extends DiagnosticsFile {
+  baselinedCount?: number;
+}
+
+export function fetchDiagnostics(): Promise<DiagnosticsResponse> {
+  return fetchJson<DiagnosticsResponse>(`${API_PREFIX}/diagnostics`);
 }
 
 export function fetchStatus(): Promise<ScanStatusInfo> {
