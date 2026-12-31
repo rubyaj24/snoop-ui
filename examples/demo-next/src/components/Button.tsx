@@ -1,28 +1,14 @@
-'use client';
+import type { ButtonHTMLAttributes } from 'react';
 
-import { memo, type ReactNode } from 'react';
-import './Button.css';
-
-export interface ButtonProps {
-  children: ReactNode;
-  variant?: 'primary' | 'ghost';
-  disabled?: boolean;
-  onClick?: () => void;
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary' | 'ghost';
 }
 
-export const Button = memo(function Button({
-  children,
+export function Button({
   variant = 'primary',
-  disabled = false,
-  onClick,
+  className = '',
+  type = 'button',
+  ...props
 }: ButtonProps) {
-  return (
-    <button
-      className={variant === 'primary' ? 'btn-primary' : 'btn-ghost'}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-});
+  return <button type={type} className={`btn btn-${variant} ${className}`.trim()} {...props} />;
+}

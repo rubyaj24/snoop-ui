@@ -307,7 +307,7 @@ async function nextChecks(chrome) {
   });
   try {
     // Compile the route first so the iframe load does not time out.
-    await fetch(`http://localhost:${appPort}/rules/a11y`).catch(() => undefined);
+    await fetch(`http://localhost:${appPort}/`).catch(() => undefined);
     const page = await chrome.open(`http://127.0.0.1:${snoopPort}/ui/`);
     await page.waitFor(
       "document.querySelectorAll('.tree-item-select').length > 3",
@@ -343,13 +343,13 @@ async function nextChecks(chrome) {
     await page.waitFor(showView('App'), 'the App view');
     await page.waitFor("!!document.querySelector('iframe')", 'the app iframe');
     await page.evaluate(
-      `document.querySelector('iframe').src = 'http://localhost:${appPort}/rules/a11y'`,
+      `document.querySelector('iframe').src = 'http://localhost:${appPort}/?e2e=app'`,
     );
 
     // The app iframe is cross-origin, so it is driven through its own target.
-    const frame = await chrome.frame('/rules/a11y');
+    const frame = await chrome.frame('?e2e=app');
     await frame.waitFor(
-      '!!document.querySelector(\'button[data-demo="unnamed-button"][data-snoop-src]\')',
+      '!!document.querySelector(\'button[data-demo="post-more"][data-snoop-src]\')',
       'the a11y page',
       90_000,
     );
@@ -357,7 +357,7 @@ async function nextChecks(chrome) {
     await page.evaluate(pressTool('Inspect'));
     await sleep(1_000);
     await frame.evaluate(
-      "document.querySelector('button[data-demo=\"unnamed-button\"]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))",
+      "document.querySelector('button[data-demo=\"post-more\"]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))",
     );
     await page.waitFor(clickButtonIn('.inspector', 'Quality'), 'the Quality tab');
     await page.waitFor(inspectorHas('a11y/axe'), 'an a11y/axe finding', 45_000);

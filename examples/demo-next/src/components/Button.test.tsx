@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { Button } from './Button';
 
 describe('Button', () => {
-  it('uses the primary class by default', () => {
-    expect(renderToStaticMarkup(<Button>Go</Button>)).toContain('class="btn-primary"');
+  it('uses the primary variant by default', () => {
+    expect(renderToStaticMarkup(<Button>Go</Button>)).toContain('btn btn-primary');
   });
 
-  it('uses the ghost class and honors disabled', () => {
+  it('uses the ghost variant and honors disabled', () => {
     const html = renderToStaticMarkup(
       <Button variant="ghost" disabled>
         Go

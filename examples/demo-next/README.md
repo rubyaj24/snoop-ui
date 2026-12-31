@@ -26,13 +26,8 @@ pnpm exec vitest run --root examples/demo-next
 
 ## Not available on Next
 
-- **Isolated Canvas.** `snoop-ui/next` reports `canvas: false`, so the dashboard
-  disables Canvas mode and uses the whole-app (App) inspector. The canvas needs
-  the Vite adapter; see `examples/demo-vite`.
-- **axe findings (`a11y/axe`).** Served only by the Vite adapter. `a11y/contrast`
-  still works.
-- **Tailwind provenance.** This demo has no Tailwind, so Tailwind class names in
-  the JSX are inert. Use `examples/demo-vite` for Tailwind v4.
+- **Tailwind provenance.** This demo uses plain CSS, not Tailwind. Use `examples/demo-vite` for
+  Tailwind v4.
 
 ## Config and aliases
 
@@ -44,39 +39,34 @@ usage counts match relative imports.
 
 ## Walkthrough
 
-Routes: `/`, `/components`, `/dashboard`, `/tokens`, `/extract`, `/rules`,
-`/rules/layout`, `/rules/errors`, `/rules/a11y`, `/old-dashboard` (redirects to
-`/dashboard`).
+Snoop Social is a small social app with the same components as `demo-vite`.
+Routes: `/` (feed), `/u/[handle]` (profile, for example `/u/maya`) and
+`/post/[id]` (post with replies, for example `/post/p1`).
 
-| Open                                 | Expect                                                                                                                      |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Sidebar catalog                      | 27 components. Search, select, and see usage counts.                                                                        |
-| Sidebar, Unused filter, `/ui/usage`  | `LegacyBanner` and `OrphanChip` are dead and unused (never rendered).                                                       |
-| `/`                                  | Hierarchy `Layout > FeatureGrid > FeatureTile > Card > Badge`. Home links to every route.                                   |
-| Route sweep                          | Visits linked routes, including the nested `/rules/*` pages and the `/old-dashboard` redirect.                              |
-| `/tokens`                            | Style provenance for inline, global CSS and CSS Modules (`Card`). Findings below.                                           |
-| `/dashboard`, `/components`          | Props, States (hover, focus, disabled on `Button`), Cascade and Impact views. `layout/proximity` between the close buttons. |
-| `/rules/layout`                      | `layout/proximity` (chips 2px apart), `layout/zero-size`, `layout/overflow`.                                                |
-| `/rules/errors`                      | `console/error`, `image/failed`, `prop/missing-required`. Click the button for `render/error`.                              |
-| `/rules/a11y`                        | `a11y/contrast`.                                                                                                            |
-| `/extract`                           | `component/extract-candidate`: a large hardcoded block and three repeated plan blocks.                                      |
-| Inspector, Quality and Code sections | Select any element for quality notes and source location.                                                                   |
-| Drawer, Tests tab                    | 6 Vitest tests across `Badge`, `Button`, `Stat`. Other components show no tests.                                            |
+| Open                                | Expect                                                                                               |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Sidebar catalog                     | Components such as `PostCard`, `Composer`, `Avatar`. Search, select, and see usage counts.           |
+| Sidebar, Unused filter, `/ui/usage` | `OldShareButton` is exported but never rendered.                                                     |
+| Canvas                              | Select `Card` or any component to render it in the dev-only `/snoop-canvas` route.                   |
+| Route sweep                         | Visits `/`, `/u/maya` and `/post/p1`.                                                                |
+| `/`                                 | `a11y/axe` (the post "more" button has no name), `a11y/contrast` (post time), `layout/proximity`.    |
+| `/`, Translate post                 | Click it for `render/error`; the error boundary shows a fallback. `console/error` comes from Trends. |
+| `/`, third post                     | `image/failed`: the image link is broken on purpose.                                                 |
+| `/u/maya`                           | `prop/missing-required`: `Avatar` is rendered without `name`.                                        |
+| Drawer, Tests tab                   | Vitest tests for `Button` and `Avatar`.                                                              |
 
 ### Rules that need no browser (found by the scan)
 
-| Rule                                        | Where                                                              |
-| ------------------------------------------- | ------------------------------------------------------------------ |
-| `token/hardcoded-match`, `token/overridden` | `src/styles/tokens-demo.css` (`#0066cc`, `0.5rem`)                 |
-| `token/near-match`                          | `src/styles/tokens-demo.css` (`margin: 15px` vs `--space-4: 16px`) |
-| `token/undefined-var`                       | `src/styles/tokens-demo.css` (`var(--accent-colour)`)              |
-| `token/duplicate`                           | `--accent` and `--space-4` redefined in `tokens-demo.css`          |
-| `style/redundant-rules`                     | `.token-demo__twin-a` and `.token-demo__twin-b`                    |
-| `selector/leak`                             | `*`, `a` and `button` rules in `src/app/globals.css`               |
-| `component/extract-candidate`               | `src/app/extract/page.tsx`                                         |
+| Rule                          | Where                                                             |
+| ----------------------------- | ----------------------------------------------------------------- |
+| `token/hardcoded-match`       | `PostCard.module.css` (`.liked` uses `#3b82f6`)                   |
+| `token/near-match`            | `PostCard.module.css` (`margin-top: 15.5px` vs `--space-4: 16px`) |
+| `token/undefined-var`         | `PostCard.module.css` (`var(--color-brand-accent)`)               |
+| `selector/leak`               | `*` and `a` rules in `src/app/globals.css`                        |
+| `component/extract-candidate` | `TrendsPanel.tsx` (the same markup three times)                   |
+| `prop/missing-required`       | `ProfileHeader.tsx`                                               |
 
 ### Rules that need live measurement
 
 These appear after the page renders in the App inspector: `layout/proximity`,
-`layout/zero-size`, `layout/overflow`, `a11y/contrast`, `image/failed`,
-`console/error`, `render/error`, `prop/missing-required`.
+`a11y/contrast`, `a11y/axe`, `image/failed`, `console/error`, `render/error`.

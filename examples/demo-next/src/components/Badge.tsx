@@ -1,10 +1,10 @@
-import { memo } from 'react';
-import './Badge.css';
+import type { ReactNode } from 'react';
 
 export interface BadgeProps {
-  label: string;
+  children: ReactNode;
+  variant?: 'default' | 'primary';
 }
 
-export const Badge = memo(function Badge({ label }: BadgeProps) {
-  return <span className="badge">{label}</span>;
-});
+export function Badge({ children, variant = 'default' }: BadgeProps) {
+  return <span className={`badge badge-${variant}`}>{children}</span>;
+}

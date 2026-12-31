@@ -1,21 +1,14 @@
-'use client';
+import type { TextareaHTMLAttributes } from 'react';
 
-import { memo } from 'react';
-
-export interface InputProps {
-  placeholder: string;
-  value?: string;
-  onChange?: (value: string) => void;
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  label: string;
 }
 
-export const Input = memo(function Input({ placeholder, value, onChange }: InputProps) {
+export function Textarea({ label, className = '', ...props }: TextareaProps) {
   return (
-    <input
-      className="input"
-      placeholder={placeholder}
-      value={value ?? ''}
-      onChange={(e) => onChange?.(e.target.value)}
-      disabled={false}
-    />
+    <label className="block">
+      <span className="sr-only">{label}</span>
+      <textarea className={`input ${className}`.trim()} rows={3} {...props} />
+    </label>
   );
-});
+}
