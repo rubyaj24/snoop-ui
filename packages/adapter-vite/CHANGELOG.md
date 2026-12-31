@@ -1,5 +1,12 @@
 # @snoopui/adapter-vite
 
+## 0.6.5
+
+### Patch Changes
+
+- @snoopui/core@0.6.5
+  - @snoopui/runtime@0.6.5
+
 ## 0.6.4
 
 ### Patch Changes

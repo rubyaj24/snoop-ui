@@ -2,7 +2,7 @@
 
 > **Status:** The single source for Snoop's product roadmap and release sequence. AGENTS.md, handbook.md and the plan documents point here instead of keeping their own release lists.  
 > **Last updated:** 2026-12-29  
-> **Current release line:** 0.6.x (0.6.3 published). Next: [0.6.4](#064--gates-and-correctness).  
+> **Current release line:** 0.6.x (0.6.5 published). Next: 0.7.0, Component Laboratory, on the `next` branch.  
 > **Repository:** rubyaj24/snoop-ui  
 > **Reconciliation (2026-12-26):** This roadmap is adopted as the product sequencing document, with the constraints in the AGENTS.md decision log (2026-12-26). AGENTS.md wins where they conflict.
 >

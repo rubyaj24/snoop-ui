@@ -35,12 +35,12 @@ conflict, stop and raise the conflict instead of silently choosing one.
 
 ## 2. Current status
 
-Published on npm: 0.6.3 (`latest`). 0.5.0 delivered the read-only inspector
+Published on npm: 0.6.5 (`latest`). 0.5.0 delivered the read-only inspector
 foundation (scanner, CLI, Vite plugin, `/ui` shell, manifest API, WebSocket
 bridge, tagging, runtime measurement, overlay, click-to-source, style
 provenance, rules and diagnostics with baseline fingerprints, usage map, states
 and variants, cascade/impact/diff). 0.6.0 added the redesigned workspace, and
-0.6.1–0.6.3 were fix releases. The baseline itself is not applied yet.
+0.6.1–0.6.5 were fix releases. The baseline itself is not applied yet.
 
 **Roadmap:** `docs/PRODUCT-ROADMAP.md` is the single source for release order,
 scope and the current release. Do not keep release lists in this file or in
