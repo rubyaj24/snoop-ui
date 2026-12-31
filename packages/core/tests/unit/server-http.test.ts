@@ -17,13 +17,7 @@ import { ConfigSchema } from '../../src/schema/config.js';
 
 type MiddlewareService = Pick<
   ScanService,
-  | 'getSnapshot'
-  | 'getStyles'
-  | 'getDiagnostics'
-  | 'token'
-  | 'getMeasuredDiagnostics'
-  | 'getVisibleDiagnostics'
-  | 'getBaselinedCount'
+  'getSnapshot' | 'getStyles' | 'getDiagnostics' | 'token' | 'getMeasuredDiagnostics'
 >;
 
 let server: Server | undefined;
@@ -57,8 +51,6 @@ function createService(): MiddlewareService {
       ],
     },
     diagnostics: emptyDiagnostics(),
-    visibleDiagnostics: [],
-    baselinedCount: 0,
     stats: {
       files: 1,
       parsedFiles: 1,
@@ -90,93 +82,237 @@ function createService(): MiddlewareService {
       ],
     }),
     getDiagnostics: () => emptyDiagnostics(),
-    getVisibleDiagnostics: () => [],
-    getBaselinedCount: () => 0,
-    getMeasuredDiagnostics: (elements: readonly unknown[]) =>
+    getMeasuredDiagnostics: (elements) =>
       runMeasuredRules({
         manifest: snapshot.manifest,
-        styleIndex: {
-          ...emptyStyleIndex(),
-          tokens: { '--space-1': '4px' },
-          rules: [],
-        },
+        styleIndex: emptyStyleIndex(),
         config: ConfigSchema.parse({}),
-        measuredElements: elements as readonly unknown[],
+        measuredElements: elements,
       }).diagnostics,
   };
 }
 
 async function start(
-  clientDir: string,
-  service: MiddlewareService,
-  canvas?: boolean,
-): Promise<{ url: string; serverHost: string }> {
-  const middleware: ReturnType<typeof createSnoopMiddleware>;
-  await new Promise<void>((resolve, reject) => {
-    server = createServer((req, res) => {
-      if (!middleware) {
-        res.statusCode = 500;
-        res.end('Middleware not ready');
-        return;
-      }
-      middleware(req, res, () => {
-        res.statusCode = 404;
-        res.end('Not found');
-      });
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve());
+  options: Parameters<typeof createSnoopMiddleware>[0] = {
+    service: createService(),
+    clientDir: clientDir ?? '',
+  },
+): Promise<string> {
+  // First bind to port 0 to get a port, then create middleware with that port,
+  // then re-bind to the same port.
+  const tempServer = createServer();
+  await new Promise<void>((resolve) => tempServer.listen(0, '127.0.0.1', resolve));
+  const port = (tempServer.address() as AddressInfo).port;
+  tempServer.close();
+
+  const middleware = createSnoopMiddleware({
+    ...options,
+    serverHost: `127.0.0.1:${port}`,
   });
 
-  const address = server!.address() as AddressInfo;
-  const serverHost = `127.0.0.1:${address.port}`;
+  server = createServer((req, res) => {
+    middleware(req, res, () => {
+      res.statusCode = 404;
+      res.setHeader('X-Snoop-Next', 'yes');
+      res.end('host app');
+    });
+  });
 
-  middleware = createSnoopMiddleware({ service, clientDir, serverHost, canvas });
-  return { url: `http://${serverHost}`, serverHost };
+  await new Promise<void>((resolve) => server?.listen(port, '127.0.0.1', resolve));
+  return `http://127.0.0.1:${port}`;
 }
 
 afterEach(async () => {
-  if (server) {
-    await new Promise<void>((resolve) => {
-      server!.close(() => resolve());
+  await new Promise<void>((resolve) => {
+    if (!server) {
+      resolve();
+      return;
+    }
+
+    server.close(() => resolve());
+    server.closeAllConnections();
+  });
+  server = undefined;
+
+  await Promise.all(
+    temporaryDirectories
+      .splice(0)
+      .map((directory) => rm(directory, { recursive: true, force: true })),
+  );
+});
+
+describe('createSnoopMiddleware CORS', () => {
+  const appOrigin = 'http://localhost:3000';
+
+  it('allows the session request from a listed origin only', async () => {
+    clientDir = await createClientDir();
+    const url = await start({
+      service: createService(),
+      clientDir,
+      allowedOrigins: [appOrigin],
     });
-    server = undefined;
-  }
-  for (const dir of temporaryDirectories) {
-    await rm(dir, { recursive: true, force: true });
-  }
-  temporaryDirectories.length = 0;
+
+    const allowed = await fetch(`${url}/__snoop/session`, { headers: { Origin: appOrigin } });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get('access-control-allow-origin')).toBe(appOrigin);
+    expect(allowed.headers.get('vary')).toBe('Origin');
+
+    const rejected = await fetch(`${url}/__snoop/session`, {
+      headers: { Origin: 'http://evil.example' },
+    });
+    expect(rejected.headers.get('access-control-allow-origin')).toBeNull();
+
+    const none = await fetch(`${url}/__snoop/session`);
+    expect(none.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('serves axe-core to a listed origin when an axe file is configured', async () => {
+    clientDir = await createClientDir();
+    const axeFile = join(clientDir, 'axe.min.js');
+    await writeFile(axeFile, 'window.axe = { run: async () => ({ violations: [] }) };');
+    const url = await start({
+      service: createService(),
+      clientDir,
+      allowedOrigins: [appOrigin],
+      axeFile,
+    });
+
+    const allowed = await fetch(`${url}/__snoop/axe-core.js`, { headers: { Origin: appOrigin } });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get('content-type')).toContain('text/javascript');
+    expect(allowed.headers.get('access-control-allow-origin')).toBe(appOrigin);
+    expect(await allowed.text()).toContain('window.axe');
+
+    const rejected = await fetch(`${url}/__snoop/axe-core.js`, {
+      headers: { Origin: 'http://evil.example' },
+    });
+    expect(rejected.headers.get('access-control-allow-origin')).toBeNull();
+
+    const without = await start({ service: createService(), clientDir });
+    expect((await fetch(`${without}/__snoop/axe-core.js`)).status).toBe(404);
+  });
+
+  it('answers preflight with Private Network Access for a listed origin', async () => {
+    clientDir = await createClientDir();
+    const url = await start({ service: createService(), clientDir, allowedOrigins: [appOrigin] });
+
+    const ok = await fetch(`${url}/__snoop/session`, {
+      method: 'OPTIONS',
+      headers: { Origin: appOrigin, 'Access-Control-Request-Private-Network': 'true' },
+    });
+    expect(ok.status).toBe(204);
+    expect(ok.headers.get('access-control-allow-origin')).toBe(appOrigin);
+    expect(ok.headers.get('access-control-allow-private-network')).toBe('true');
+
+    const denied = await fetch(`${url}/__snoop/session`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'http://evil.example' },
+    });
+    expect(denied.status).toBe(403);
+    expect(denied.headers.get('access-control-allow-origin')).toBeNull();
+  });
 });
 
 describe('createSnoopMiddleware', () => {
-  it('serves the dashboard at the default base path', async () => {
+  it('serves the dashboard at the base path', async () => {
     clientDir = await createClientDir();
-    const { url } = await start(clientDir, createService());
-    const response = await fetch(`${url}/ui/`);
+    const url = await start();
+
+    const response = await fetch(`${url}/ui`);
+
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
-    const html = await response.text();
-    expect(html).toContain('<title>Snoop</title>');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(await response.text()).toContain('<title>Snoop</title>');
+  });
+
+  it('advertises isolated canvas support when the adapter provides it', async () => {
+    clientDir = await createClientDir();
+    const url = await start({
+      service: createService(),
+      clientDir,
+      canvas: true,
+    });
+
+    const session = await fetch(`${url}/__snoop/session`);
+    expect(await session.json()).toMatchObject({ canvas: true });
+  });
+
+  it('reports detected project capabilities in the session', async () => {
+    clientDir = await createClientDir();
+    const root = await mkdtemp(join(tmpdir(), 'snoop-caps-'));
+    try {
+      await writeFile(
+        join(root, 'package.json'),
+        JSON.stringify({
+          dependencies: { react: '^19.0.0' },
+          devDependencies: { tailwindcss: '^4.1.0' },
+        }),
+      );
+      const url = await start({ service: createService(), clientDir, root, framework: 'next' });
+
+      const session = (await (await fetch(`${url}/__snoop/session`)).json()) as {
+        capabilities: unknown;
+      };
+      expect(session.capabilities).toEqual({
+        framework: 'next',
+        react: '^19.0.0',
+        tailwind: '^4.1.0',
+        testRunner: null,
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('serves dashboard assets from the API prefix', async () => {
+    clientDir = await createClientDir();
+    const url = await start();
+
+    const response = await fetch(`${url}/__snoop/assets/app.js`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(await response.text()).toContain('dashboard');
+  });
+
+  it('reports how many findings the baseline hides', async () => {
+    clientDir = await createClientDir();
+    const service = createService();
+    const snapshot = service.getSnapshot();
+    const withBaseline = {
+      ...service,
+      getSnapshot: () => ({ ...snapshot, baselinedCount: 3 }),
+    };
+    const url = await start({ service: withBaseline, clientDir });
+
+    expect(await (await fetch(`${url}/__snoop/diagnostics`)).json()).toMatchObject({
+      version: 1,
+      baselinedCount: 3,
+    });
+    expect(await (await fetch(`${url}/__snoop/status`)).json()).toMatchObject({
+      baselinedCount: 3,
+    });
+
+    const plain = await start({ service: createService(), clientDir });
+    expect(await (await fetch(`${plain}/__snoop/diagnostics`)).json()).not.toHaveProperty(
+      'baselinedCount',
+    );
   });
 
   it('exposes the session, manifest, status, and health endpoints', async () => {
     clientDir = await createClientDir();
-    const { url } = await start(clientDir, createService());
+    const url = await start();
 
     const session = await fetch(`${url}/__snoop/session`);
-    const sessionBody = await session.json();
-    expect(sessionBody).toMatchObject({
+    expect(await session.json()).toEqual({
       token: 'session-token',
       basePath: '/ui',
       appUrl: '/',
       canvas: false,
       sweep: { routes: [], maxRoutes: 20, settleMs: 800 },
     });
-    expect(sessionBody.capabilities).toBeDefined();
-    expect(sessionBody.capabilities.framework).toBe('unknown');
-    expect(sessionBody.capabilities.react).toBeDefined();
-    expect(sessionBody.capabilities.tailwind).toBeDefined();
-    expect(sessionBody.capabilities.testRunner).toBeDefined();
 
     const manifest = await fetch(`${url}/__snoop/manifest`);
     expect(manifest.headers.get('content-type')).toBe('application/json; charset=utf-8');
@@ -191,7 +327,6 @@ describe('createSnoopMiddleware', () => {
       status: 'ready',
       stats: { components: 1 },
       updatedAt: 1234,
-      baselinedCount: 0,
     });
 
     const styles = await fetch(`${url}/__snoop/styles`);
@@ -199,81 +334,303 @@ describe('createSnoopMiddleware', () => {
     expect(await styles.json()).toMatchObject({
       version: 1,
       tokens: { '--space-1': '4px' },
+      rules: [{ file: 'src/app.css', selector: '.card' }],
     });
+
+    const health = await fetch(`${url}/__snoop/health`);
+    expect(await health.json()).toEqual({ ok: true });
 
     const diagnostics = await fetch(`${url}/__snoop/diagnostics`);
     expect(diagnostics.headers.get('content-type')).toBe('application/json; charset=utf-8');
     expect(await diagnostics.json()).toMatchObject({
       version: 1,
       diagnostics: [],
-      baselinedCount: 0,
     });
-
-    const health = await fetch(`${url}/__snoop/health`);
-    expect(await health.json()).toEqual({ ok: true });
   });
 
-  it('advertises isolated canvas support when the adapter provides it', async () => {
+  it('allows HEAD requests without a body', async () => {
     clientDir = await createClientDir();
-    const { url } = await start(clientDir, createService(), true);
+    const url = await start();
 
-    const session = await fetch(`${url}/__snoop/session`);
-    expect(await session.json()).toMatchObject({ canvas: true });
+    const response = await fetch(`${url}/__snoop/health`, { method: 'HEAD' });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-length')).toBe(String(Buffer.byteLength('{"ok":true}')));
+    expect(await response.text()).toBe('');
   });
 
-  it('returns 404 for unknown API paths', async () => {
+  it('rejects write methods with 405', async () => {
     clientDir = await createClientDir();
-    const { url } = await start(clientDir, createService());
-    const response = await fetch(`${url}/__snoop/unknown`);
+    const url = await start();
+
+    const response = await fetch(`${url}/__snoop/manifest`, { method: 'POST' });
+
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET, HEAD');
+    expect(await response.json()).toEqual({ error: 'Method not allowed' });
+  });
+
+  it('returns JSON 404 for unknown API routes', async () => {
+    clientDir = await createClientDir();
+    const url = await start();
+
+    const response = await fetch(`${url}/__snoop/nope`);
+
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: 'Not found' });
   });
 
-  it('falls through for non-Snoop paths', async () => {
-    clientDir = await createClientDir();
-    const { url } = await start(clientDir, createService());
-    const response = await fetch(`${url}/other`);
+  it('refuses to escape the dashboard directory', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'snoop-http-root-'));
+    temporaryDirectories.push(root);
+    clientDir = join(root, 'client');
+    await writeFile(join(root, 'secret.txt'), 'do not serve', 'utf8');
+    await createClientDirAt(clientDir);
+
+    const url = await start();
+
+    const response = await fetch(`${url}/__snoop/%2e%2e%2fsecret.txt`);
+
     expect(response.status).toBe(404);
-    expect(await response.text()).toBe('Not found');
+    expect(await response.text()).not.toContain('do not serve');
   });
 
-  it('requires valid session token for measured requests', async () => {
+  it('falls through for paths that are not Snoop routes', async () => {
     clientDir = await createClientDir();
-    const { url } = await start(clientDir, createService());
-    const response = await fetch(`${url}/__snoop/measured`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-snoop-token': 'wrong-token',
-      },
-      body: JSON.stringify({ route: '/', elements: [] }),
-    });
-    expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: 'Missing or invalid session token' });
+    const url = await start();
+
+    const response = await fetch(`${url}/api/users`);
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get('x-snoop-next')).toBe('yes');
+    expect(await response.text()).toBe('host app');
   });
 
-  it.skip('runs measured rules and returns diagnostics', async () => {
+  it('supports a custom base path', async () => {
     clientDir = await createClientDir();
-    const { url } = await start(clientDir, createService());
-    const elements = [
-      {
-        src: 'src/App.tsx:10:5',
-        tag: 'div',
-        rect: { x: 0, y: 0, width: 100, height: 50 },
-        style: { display: 'flex', 'background-color': '#fff' },
-      },
-    ];
-    const response = await fetch(`${url}/__snoop/measured`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-snoop-token': 'session-token',
-      },
-      body: JSON.stringify({ route: '/', elements }),
+    const url = await start({
+      service: createService(),
+      clientDir,
+      basePath: '/inspect',
+      appUrl: '/app',
     });
+
+    expect((await fetch(`${url}/ui`)).status).toBe(404);
+    expect((await fetch(`${url}/inspect`)).status).toBe(200);
+
+    const session = await fetch(`${url}/__snoop/session`);
+    expect(await session.json()).toMatchObject({
+      basePath: '/inspect',
+      appUrl: '/app',
+      canvas: false,
+    });
+  });
+
+  it('returns 503 when the dashboard has not been built', async () => {
+    clientDir = await mkdtemp(join(tmpdir(), 'snoop-http-empty-'));
+    temporaryDirectories.push(clientDir);
+    const url = await start();
+
+    const response = await fetch(`${url}/ui`);
+
+    expect(response.status).toBe(503);
+    expect(await response.text()).toContain('dashboard is not built');
+  });
+});
+
+async function createClientDirAt(directory: string): Promise<void> {
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, 'index.html'), '<!doctype html><title>Snoop</title>', 'utf8');
+}
+
+describe('POST /__snoop/measured', () => {
+  const rect = { x: 0, y: 0, width: 0, height: 10, top: 0, left: 0, right: 0, bottom: 10 };
+  const body = JSON.stringify({
+    route: '/pricing',
+    elements: [{ src: 'src/App.tsx:3:4', tag: 'div', rect }],
+  });
+  const headers = { 'x-snoop-token': 'session-token', 'content-type': 'application/json' };
+
+  async function boot(): Promise<string> {
+    clientDir = await createClientDir();
+    return start();
+  }
+
+  it('returns measured-rule diagnostics for the supplied elements', async () => {
+    const url = await boot();
+    const response = await fetch(`${url}/__snoop/measured`, { method: 'POST', headers, body });
+
     expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body.route).toBe('/');
-    expect(Array.isArray(body.diagnostics)).toBe(true);
+    expect(response.headers.get('access-control-allow-origin')).toBeNull();
+    const json = (await response.json()) as { route: string; diagnostics: Array<{ code: string }> };
+    expect(json.route).toBe('/pricing');
+    expect(json.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['layout/zero-size']);
+  });
+
+  it('rejects a missing or wrong token', async () => {
+    const url = await boot();
+    const missing = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    });
+    const wrong = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers: { ...headers, 'x-snoop-token': 'nope' },
+      body,
+    });
+
+    expect(missing.status).toBe(401);
+    expect(wrong.status).toBe(401);
+  });
+
+  it('rejects cross-origin requests and sends no CORS headers', async () => {
+    const url = await boot();
+    const response = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers: { ...headers, Origin: 'http://localhost:3000' },
+      body,
+    });
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get('access-control-allow-origin')).toBeNull();
+
+    const preflight = await fetch(`${url}/__snoop/measured`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'http://localhost:3000' },
+    });
+    expect(preflight.status).toBe(403);
+  });
+
+  it('rejects oversize bodies', async () => {
+    const url = await boot();
+    const response = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ route: '/', elements: [], pad: 'x'.repeat(2 * 1024 * 1024) }),
+    });
+
+    expect(response.status).toBe(413);
+  });
+
+  it('rejects oversize streamed bodies without a content length', async () => {
+    const url = await boot();
+    const chunk = new TextEncoder().encode('x'.repeat(256 * 1024));
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent++ >= 12) controller.close();
+        else controller.enqueue(chunk);
+      },
+    });
+    const response = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers,
+      body,
+      duplex: 'half',
+    } as RequestInit);
+
+    expect(response.status).toBe(413);
+  });
+
+  it('rejects malformed bodies', async () => {
+    const url = await boot();
+    const post = (payload: string) =>
+      fetch(`${url}/__snoop/measured`, { method: 'POST', headers, body: payload });
+
+    expect((await post('{not json')).status).toBe(400);
+    expect((await post(JSON.stringify({ route: 'pricing', elements: [] }))).status).toBe(400);
+    expect((await post(JSON.stringify({ route: '/', elements: [{ src: 'a' }] }))).status).toBe(400);
+    expect(
+      (
+        await fetch(`${url}/__snoop/measured`, {
+          method: 'POST',
+          headers: { 'x-snoop-token': 'session-token', 'content-type': 'text/plain' },
+          body,
+        })
+      ).status,
+    ).toBe(415);
+  });
+
+  it('keeps other routes read-only', async () => {
+    const url = await boot();
+    const other = await fetch(`${url}/__snoop/manifest`, { method: 'POST', headers, body });
+    expect(other.status).toBe(405);
+    expect(other.headers.get('allow')).toBe('GET, HEAD');
+
+    const put = await fetch(`${url}/__snoop/measured`, { method: 'PUT', headers, body });
+    expect(put.status).toBe(405);
+  });
+});
+
+describe('GET /__snoop/tests', () => {
+  const headers = { 'x-snoop-token': 'session-token' };
+
+  it('requires the session token and rejects cross-origin requests', async () => {
+    clientDir = await createClientDir();
+    const url = await start();
+    const endpoint = `${url}/__snoop/tests?component=${encodeURIComponent('cmp:src/App.tsx#App')}`;
+
+    expect((await fetch(endpoint)).status).toBe(401);
+    expect(
+      (await fetch(endpoint, { headers: { ...headers, 'x-snoop-token': 'nope' } })).status,
+    ).toBe(401);
+
+    const crossOrigin = await fetch(endpoint, {
+      headers: { ...headers, Origin: 'http://evil.local' },
+    });
+    expect(crossOrigin.status).toBe(403);
+    expect(crossOrigin.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('returns 404 for an unknown component and 405 for writes', async () => {
+    clientDir = await createClientDir();
+    const url = await start();
+
+    expect((await fetch(`${url}/__snoop/tests?component=nope`, { headers })).status).toBe(404);
+    const post = await fetch(`${url}/__snoop/tests`, { method: 'POST', headers });
+    expect(post.status).toBe(405);
+    expect(post.headers.get('allow')).toBe('GET, HEAD');
+  });
+
+  it('returns Snoop diagnostics for the component', async () => {
+    clientDir = await createClientDir();
+    const service = createService();
+    const url = await start({
+      service: {
+        ...service,
+        getDiagnostics: () => ({
+          ...emptyDiagnostics(),
+          diagnostics: [
+            {
+              code: 'style/hardcoded-value',
+              severity: 'warning',
+              confidence: 'EXTRACTED',
+              file: 'src/App.tsx',
+              range: { start: { line: 1, col: 1 }, end: { line: 1, col: 10 } },
+              message: 'Hardcoded value',
+              fingerprint: 'fp-1',
+            },
+          ],
+        }),
+      },
+      clientDir,
+      root: await mkdtemp(join(tmpdir(), 'snoop-http-root-')),
+    });
+
+    const response = await fetch(
+      `${url}/__snoop/tests?component=${encodeURIComponent('cmp:src/App.tsx#App')}`,
+      { headers },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('access-control-allow-origin')).toBeNull();
+    const json = (await response.json()) as {
+      componentId: string;
+      diagnostics: Array<{ fingerprint: string }>;
+      runnerError: string;
+    };
+    expect(json.componentId).toBe('cmp:src/App.tsx#App');
+    expect(json.diagnostics.map((d) => d.fingerprint)).toEqual(['fp-1']);
+    expect(json.runnerError).toMatch(/No local Vitest or Jest/);
   });
 });
