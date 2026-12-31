@@ -1,65 +1,22 @@
-import { Badge } from './components/Badge';
-import { Button } from './components/Button';
-import { Card } from './components/Card';
+import { useState } from 'react';
+import { Composer } from './components/Composer';
 import { Layout } from './components/Layout';
-import { Stat } from './components/Stat';
-import { ZeroSizeDemo } from './components/ZeroSizeDemo';
-import { OverflowDemo } from './components/OverflowDemo';
-import { ContrastDemo } from './components/ContrastDemo';
-import { FailedImageDemo } from './components/FailedImageDemo';
-import { MissingRequiredPropDemo } from './components/MissingRequiredPropDemo';
-import { RenderErrorDemo } from './components/RenderErrorDemo';
-import { ConsoleErrorDemo } from './components/ConsoleErrorDemo';
-import { AxeDemo } from './components/AxeDemo';
+import { PostCard } from './components/PostCard';
+
+const initialPosts = [
+  { author: 'Ada Lovelace', body: 'Notes on the analytical engine.', likes: 3 },
+  { author: 'Grace Hopper', body: 'Found the first bug today.', likes: 5 },
+];
 
 export default function App() {
+  const [posts, setPosts] = useState(initialPosts);
   return (
     <Layout>
-      <header className="flex items-center gap-3">
-        <h1 className="text-2xl font-semibold text-ink">Snoop demo</h1>
-        <Badge label="M1" />
-      </header>
-
-      <Card title="Components">
-        <Stat label="Components" value={5} hint="Mirrored across both demos" />
-        <div className="flex gap-3">
-          <Button onClick={() => console.log('clicked')}>Primary action</Button>
-          <Button variant="ghost" disabled>
-            Disabled action
-          </Button>
-        </div>
-      </Card>
-
-      <Card title="0.3 Layout Rules" className="mt-4">
-        <ZeroSizeDemo />
-        <OverflowDemo />
-      </Card>
-
-      <Card title="0.3 Accessibility" className="mt-4">
-        <ContrastDemo />
-        <FailedImageDemo />
-      </Card>
-
-      <Card title="0.3 Layout Rules" className="mt-4">
-        <ZeroSizeDemo />
-        <OverflowDemo />
-      </Card>
-
-      <Card title="0.3 Accessibility" className="mt-4">
-        <ContrastDemo />
-        <FailedImageDemo />
-      </Card>
-
-      <Card title="0.3 Component Rules" className="mt-4">
-        <MissingRequiredPropDemo />
-        <RenderErrorDemo />
-      </Card>
-
-      <Card title="0.3 Runtime Rules" className="mt-4">
-        <ConsoleErrorDemo />
-        <AxeDemo />
-      </Card>
-
+      <h1 className="text-2xl font-semibold text-ink">Snoop Social</h1>
+      <Composer onPost={(body) => setPosts([{ author: 'You', body, likes: 0 }, ...posts])} />
+      {posts.map((post) => (
+        <PostCard key={`${post.author}-${post.body}`} {...post} />
+      ))}
     </Layout>
   );
 }

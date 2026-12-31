@@ -22,7 +22,7 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
-export function Avatar({ name, size = 'md' }: AvatarProps) {
+export function Avatar({ name = '', size = 'md' }: AvatarProps) {
   const color = colors[name.length % colors.length];
   return (
     <span

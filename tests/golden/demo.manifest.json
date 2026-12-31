@@ -16,55 +16,43 @@
       "exportName": "default",
       "loc": {
         "start": {
-          "line": 15,
+          "line": 11,
           "col": 16
         },
         "end": {
-          "line": 65,
+          "line": 22,
           "col": 2
         }
       },
       "props": []
     },
     {
-      "id": "cmp:src/components/AxeDemo.tsx#AxeDemo",
+      "id": "cmp:src/components/Avatar.tsx#Avatar",
       "kind": "component",
-      "name": "AxeDemo",
-      "file": "src/components/AxeDemo.tsx",
-      "exportName": "AxeDemo",
+      "name": "Avatar",
+      "file": "src/components/Avatar.tsx",
+      "exportName": "Avatar",
       "loc": {
         "start": {
-          "line": 1,
+          "line": 6,
           "col": 8
         },
         "end": {
-          "line": 34,
+          "line": 22,
           "col": 2
-        }
-      },
-      "props": []
-    },
-    {
-      "id": "cmp:src/components/Badge.tsx#Badge",
-      "kind": "component",
-      "name": "Badge",
-      "file": "src/components/Badge.tsx",
-      "exportName": "Badge",
-      "loc": {
-        "start": {
-          "line": 7,
-          "col": 14
-        },
-        "end": {
-          "line": 13,
-          "col": 3
         }
       },
       "props": [
         {
-          "name": "label",
+          "name": "name",
           "type": "string",
           "required": true
+        },
+        {
+          "name": "size",
+          "type": "'sm' | 'md'",
+          "required": false,
+          "defaultValue": "'md'"
         }
       ]
     },
@@ -110,93 +98,28 @@
       ]
     },
     {
-      "id": "cmp:src/components/Card.tsx#Card",
+      "id": "cmp:src/components/Composer.tsx#Composer",
       "kind": "component",
-      "name": "Card",
-      "file": "src/components/Card.tsx",
-      "exportName": "Card",
+      "name": "Composer",
+      "file": "src/components/Composer.tsx",
+      "exportName": "Composer",
       "loc": {
         "start": {
-          "line": 10,
+          "line": 8,
           "col": 8
         },
         "end": {
-          "line": 17,
+          "line": 28,
           "col": 2
         }
       },
       "props": [
         {
-          "name": "children",
-          "type": "ReactNode",
-          "required": false
-        },
-        {
-          "name": "title",
-          "type": "string",
+          "name": "onPost",
+          "type": "(body: string) => void",
           "required": true
-        },
-        {
-          "name": "tone",
-          "type": "'neutral' | 'brand'",
-          "required": false,
-          "defaultValue": "'neutral'"
         }
       ]
-    },
-    {
-      "id": "cmp:src/components/ConsoleErrorDemo.tsx#ConsoleErrorDemo",
-      "kind": "component",
-      "name": "ConsoleErrorDemo",
-      "file": "src/components/ConsoleErrorDemo.tsx",
-      "exportName": "ConsoleErrorDemo",
-      "loc": {
-        "start": {
-          "line": 18,
-          "col": 8
-        },
-        "end": {
-          "line": 31,
-          "col": 2
-        }
-      },
-      "props": []
-    },
-    {
-      "id": "cmp:src/components/ContrastDemo.tsx#ContrastDemo",
-      "kind": "component",
-      "name": "ContrastDemo",
-      "file": "src/components/ContrastDemo.tsx",
-      "exportName": "ContrastDemo",
-      "loc": {
-        "start": {
-          "line": 1,
-          "col": 8
-        },
-        "end": {
-          "line": 17,
-          "col": 2
-        }
-      },
-      "props": []
-    },
-    {
-      "id": "cmp:src/components/FailedImageDemo.tsx#FailedImageDemo",
-      "kind": "component",
-      "name": "FailedImageDemo",
-      "file": "src/components/FailedImageDemo.tsx",
-      "exportName": "FailedImageDemo",
-      "loc": {
-        "start": {
-          "line": 1,
-          "col": 8
-        },
-        "end": {
-          "line": 11,
-          "col": 2
-        }
-      },
-      "props": []
     },
     {
       "id": "cmp:src/components/Layout.tsx#Layout",
@@ -223,136 +146,53 @@
       ]
     },
     {
-      "id": "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo",
+      "id": "cmp:src/components/PostCard.tsx#PostCard",
       "kind": "component",
-      "name": "MissingRequiredPropDemo",
-      "file": "src/components/MissingRequiredPropDemo.tsx",
-      "exportName": "MissingRequiredPropDemo",
+      "name": "PostCard",
+      "file": "src/components/PostCard.tsx",
+      "exportName": "PostCard",
       "loc": {
         "start": {
-          "line": 22,
+          "line": 12,
           "col": 8
         },
         "end": {
-          "line": 35,
-          "col": 2
-        }
-      },
-      "props": []
-    },
-    {
-      "id": "cmp:src/components/MissingRequiredPropDemo.tsx#RequiredPropComponent",
-      "kind": "component",
-      "name": "RequiredPropComponent",
-      "file": "src/components/MissingRequiredPropDemo.tsx",
-      "exportName": "RequiredPropComponent",
-      "loc": {
-        "start": {
-          "line": 7,
-          "col": 8
-        },
-        "end": {
-          "line": 20,
+          "line": 26,
           "col": 2
         }
       },
       "props": [
         {
-          "name": "name",
-          "type": "string",
-          "required": false,
-          "defaultValue": "'User'"
-        },
-        {
-          "name": "userId",
-          "type": "string",
-          "required": true
-        }
-      ]
-    },
-    {
-      "id": "cmp:src/components/OverflowDemo.tsx#OverflowDemo",
-      "kind": "component",
-      "name": "OverflowDemo",
-      "file": "src/components/OverflowDemo.tsx",
-      "exportName": "OverflowDemo",
-      "loc": {
-        "start": {
-          "line": 1,
-          "col": 8
-        },
-        "end": {
-          "line": 9,
-          "col": 2
-        }
-      },
-      "props": []
-    },
-    {
-      "id": "cmp:src/components/RenderErrorDemo.tsx#RenderErrorDemo",
-      "kind": "component",
-      "name": "RenderErrorDemo",
-      "file": "src/components/RenderErrorDemo.tsx",
-      "exportName": "RenderErrorDemo",
-      "loc": {
-        "start": {
-          "line": 41,
-          "col": 8
-        },
-        "end": {
-          "line": 57,
-          "col": 2
-        }
-      },
-      "props": []
-    },
-    {
-      "id": "cmp:src/components/Stat.tsx#Stat",
-      "kind": "component",
-      "name": "Stat",
-      "file": "src/components/Stat.tsx",
-      "exportName": "Stat",
-      "loc": {
-        "start": {
-          "line": 7,
-          "col": 8
-        },
-        "end": {
-          "line": 15,
-          "col": 2
-        }
-      },
-      "props": [
-        {
-          "name": "hint",
-          "type": "string",
-          "required": false
-        },
-        {
-          "name": "label",
+          "name": "author",
           "type": "string",
           "required": true
         },
         {
-          "name": "value",
+          "name": "body",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "likes",
           "type": "number",
-          "required": true
+          "required": false,
+          "defaultValue": "0"
         }
       ]
     },
     {
-      "id": "cmp:src/components/ZeroSizeDemo.tsx#ZeroSizeDemo",
+      "id": "cmp:src/components/UnusedBanner.tsx#UnusedBanner",
       "kind": "component",
-      "name": "ZeroSizeDemo",
-      "file": "src/components/ZeroSizeDemo.tsx",
-      "exportName": "ZeroSizeDemo",
+      "name": "UnusedBanner",
+      "file": "src/components/UnusedBanner.tsx",
+      "exportName": "UnusedBanner",
       "loc": {
         "start": {
           "line": 1,
           "col": 8
         },
         "end": {
-          "line": 9,
+          "line": 3,
           "col": 2
         }
       },
@@ -362,43 +202,7 @@
   "edges": [
     {
       "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/AxeDemo.tsx#AxeDemo",
-      "relation": "renders",
-      "confidence": "EXTRACTED"
-    },
-    {
-      "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/Badge.tsx#Badge",
-      "relation": "renders",
-      "confidence": "EXTRACTED"
-    },
-    {
-      "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/Button.tsx#Button",
-      "relation": "renders",
-      "confidence": "EXTRACTED"
-    },
-    {
-      "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/Card.tsx#Card",
-      "relation": "renders",
-      "confidence": "EXTRACTED"
-    },
-    {
-      "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/ConsoleErrorDemo.tsx#ConsoleErrorDemo",
-      "relation": "renders",
-      "confidence": "EXTRACTED"
-    },
-    {
-      "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/ContrastDemo.tsx#ContrastDemo",
-      "relation": "renders",
-      "confidence": "EXTRACTED"
-    },
-    {
-      "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/FailedImageDemo.tsx#FailedImageDemo",
+      "to": "cmp:src/components/Composer.tsx#Composer",
       "relation": "renders",
       "confidence": "EXTRACTED"
     },
@@ -410,84 +214,47 @@
     },
     {
       "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo",
+      "to": "cmp:src/components/PostCard.tsx#PostCard",
       "relation": "renders",
       "confidence": "EXTRACTED"
     },
     {
-      "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/OverflowDemo.tsx#OverflowDemo",
+      "from": "cmp:src/components/Composer.tsx#Composer",
+      "to": "cmp:src/components/Button.tsx#Button",
       "relation": "renders",
       "confidence": "EXTRACTED"
     },
     {
-      "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/RenderErrorDemo.tsx#RenderErrorDemo",
+      "from": "cmp:src/components/PostCard.tsx#PostCard",
+      "to": "cmp:src/components/Avatar.tsx#Avatar",
       "relation": "renders",
       "confidence": "EXTRACTED"
     },
     {
-      "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/Stat.tsx#Stat",
-      "relation": "renders",
-      "confidence": "EXTRACTED"
-    },
-    {
-      "from": "cmp:src/App.tsx#App",
-      "to": "cmp:src/components/ZeroSizeDemo.tsx#ZeroSizeDemo",
-      "relation": "renders",
-      "confidence": "EXTRACTED"
-    },
-    {
-      "from": "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo",
-      "to": "cmp:src/components/MissingRequiredPropDemo.tsx#RequiredPropComponent",
+      "from": "cmp:src/components/PostCard.tsx#PostCard",
+      "to": "cmp:src/components/Button.tsx#Button",
       "relation": "renders",
       "confidence": "EXTRACTED"
     }
   ],
   "errors": [],
   "usageMap": {
-    "cmp:src/components/AxeDemo.tsx#AxeDemo": [
-      "cmp:src/App.tsx#App"
-    ],
-    "cmp:src/components/Badge.tsx#Badge": [
-      "cmp:src/App.tsx#App"
+    "cmp:src/components/Avatar.tsx#Avatar": [
+      "cmp:src/App.tsx#App",
+      "cmp:src/components/PostCard.tsx#PostCard"
     ],
     "cmp:src/components/Button.tsx#Button": [
-      "cmp:src/App.tsx#App"
+      "cmp:src/App.tsx#App",
+      "cmp:src/components/Composer.tsx#Composer",
+      "cmp:src/components/PostCard.tsx#PostCard"
     ],
-    "cmp:src/components/Card.tsx#Card": [
-      "cmp:src/App.tsx#App"
-    ],
-    "cmp:src/components/ConsoleErrorDemo.tsx#ConsoleErrorDemo": [
-      "cmp:src/App.tsx#App"
-    ],
-    "cmp:src/components/ContrastDemo.tsx#ContrastDemo": [
-      "cmp:src/App.tsx#App"
-    ],
-    "cmp:src/components/FailedImageDemo.tsx#FailedImageDemo": [
+    "cmp:src/components/Composer.tsx#Composer": [
       "cmp:src/App.tsx#App"
     ],
     "cmp:src/components/Layout.tsx#Layout": [
       "cmp:src/App.tsx#App"
     ],
-    "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo": [
-      "cmp:src/App.tsx#App"
-    ],
-    "cmp:src/components/MissingRequiredPropDemo.tsx#RequiredPropComponent": [
-      "cmp:src/App.tsx#App",
-      "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo"
-    ],
-    "cmp:src/components/OverflowDemo.tsx#OverflowDemo": [
-      "cmp:src/App.tsx#App"
-    ],
-    "cmp:src/components/RenderErrorDemo.tsx#RenderErrorDemo": [
-      "cmp:src/App.tsx#App"
-    ],
-    "cmp:src/components/Stat.tsx#Stat": [
-      "cmp:src/App.tsx#App"
-    ],
-    "cmp:src/components/ZeroSizeDemo.tsx#ZeroSizeDemo": [
+    "cmp:src/components/PostCard.tsx#PostCard": [
       "cmp:src/App.tsx#App"
     ]
   },
@@ -502,190 +269,57 @@
       "spread": false
     },
     {
-      "target": "cmp:src/components/AxeDemo.tsx#AxeDemo",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 60,
-      "col": 9,
-      "props": [],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/Badge.tsx#Badge",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 20,
+      "target": "cmp:src/components/Avatar.tsx#Avatar",
+      "from": "cmp:src/components/PostCard.tsx#PostCard",
+      "file": "src/components/PostCard.tsx",
+      "line": 17,
       "col": 9,
       "props": [
-        "label"
+        "name"
       ],
       "spread": false
     },
     {
       "target": "cmp:src/components/Button.tsx#Button",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 26,
-      "col": 11,
+      "from": "cmp:src/components/Composer.tsx#Composer",
+      "file": "src/components/Composer.tsx",
+      "line": 25,
+      "col": 7,
       "props": [
         "children",
-        "onClick"
+        "disabled"
       ],
       "spread": false
     },
     {
       "target": "cmp:src/components/Button.tsx#Button",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 27,
-      "col": 11,
+      "from": "cmp:src/components/PostCard.tsx#PostCard",
+      "file": "src/components/PostCard.tsx",
+      "line": 21,
+      "col": 7,
       "props": [
         "children",
-        "disabled",
+        "onClick",
         "variant"
       ],
       "spread": false
     },
     {
-      "target": "cmp:src/components/Card.tsx#Card",
+      "target": "cmp:src/components/Composer.tsx#Composer",
       "from": "cmp:src/App.tsx#App",
       "file": "src/App.tsx",
-      "line": 23,
+      "line": 16,
       "col": 7,
       "props": [
-        "children",
-        "title"
+        "onPost"
       ],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/Card.tsx#Card",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 33,
-      "col": 7,
-      "props": [
-        "children",
-        "className",
-        "title"
-      ],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/Card.tsx#Card",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 38,
-      "col": 7,
-      "props": [
-        "children",
-        "className",
-        "title"
-      ],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/Card.tsx#Card",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 43,
-      "col": 7,
-      "props": [
-        "children",
-        "className",
-        "title"
-      ],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/Card.tsx#Card",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 48,
-      "col": 7,
-      "props": [
-        "children",
-        "className",
-        "title"
-      ],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/Card.tsx#Card",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 53,
-      "col": 7,
-      "props": [
-        "children",
-        "className",
-        "title"
-      ],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/Card.tsx#Card",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 58,
-      "col": 7,
-      "props": [
-        "children",
-        "className",
-        "title"
-      ],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/ConsoleErrorDemo.tsx#ConsoleErrorDemo",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 59,
-      "col": 9,
-      "props": [],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/ContrastDemo.tsx#ContrastDemo",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 39,
-      "col": 9,
-      "props": [],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/ContrastDemo.tsx#ContrastDemo",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 49,
-      "col": 9,
-      "props": [],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/FailedImageDemo.tsx#FailedImageDemo",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 40,
-      "col": 9,
-      "props": [],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/FailedImageDemo.tsx#FailedImageDemo",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 50,
-      "col": 9,
-      "props": [],
       "spread": false
     },
     {
       "target": "cmp:src/components/Layout.tsx#Layout",
       "from": "cmp:src/App.tsx#App",
       "file": "src/App.tsx",
-      "line": 17,
+      "line": 14,
       "col": 5,
       "props": [
         "children"
@@ -693,333 +327,56 @@
       "spread": false
     },
     {
-      "target": "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo",
+      "target": "cmp:src/components/PostCard.tsx#PostCard",
       "from": "cmp:src/App.tsx#App",
       "file": "src/App.tsx",
-      "line": 54,
-      "col": 9,
-      "props": [],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/MissingRequiredPropDemo.tsx#RequiredPropComponent",
-      "from": "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo",
-      "file": "src/components/MissingRequiredPropDemo.tsx",
-      "line": 28,
-      "col": 7,
-      "props": [
-        "name"
-      ],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/OverflowDemo.tsx#OverflowDemo",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 35,
-      "col": 9,
-      "props": [],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/OverflowDemo.tsx#OverflowDemo",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 45,
-      "col": 9,
-      "props": [],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/RenderErrorDemo.tsx#RenderErrorDemo",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 55,
-      "col": 9,
-      "props": [],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/Stat.tsx#Stat",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 24,
+      "line": 18,
       "col": 9,
       "props": [
-        "hint",
-        "label",
-        "value"
+        "key"
       ],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/ZeroSizeDemo.tsx#ZeroSizeDemo",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 34,
-      "col": 9,
-      "props": [],
-      "spread": false
-    },
-    {
-      "target": "cmp:src/components/ZeroSizeDemo.tsx#ZeroSizeDemo",
-      "from": "cmp:src/App.tsx#App",
-      "file": "src/App.tsx",
-      "line": 44,
-      "col": 9,
-      "props": [],
-      "spread": false
+      "spread": true
     }
   ],
-  "deadComponents": [],
+  "deadComponents": [
+    {
+      "id": "cmp:src/components/UnusedBanner.tsx#UnusedBanner",
+      "name": "UnusedBanner",
+      "file": "src/components/UnusedBanner.tsx",
+      "exportName": "UnusedBanner"
+    }
+  ],
   "unusedExports": [
     {
-      "file": "src/components/MissingRequiredPropDemo.tsx",
-      "exportName": "RequiredPropComponent",
+      "file": "src/components/UnusedBanner.tsx",
+      "exportName": "UnusedBanner",
       "reason": "unused"
     }
   ],
   "jsxBlocks": [
     {
-      "file": "src/App.tsx",
+      "file": "src/components/PostCard.tsx",
       "range": {
         "start": {
-          "line": 17,
+          "line": 15,
           "col": 5
         },
         "end": {
-          "line": 63,
-          "col": 14
-        }
-      },
-      "nodes": 27,
-      "depth": 4,
-      "hash": "093f9fb5d1e62249",
-      "component": "cmp:src/App.tsx#App",
-      "isPage": false,
-      "textNodes": 10,
-      "componentUsages": 24,
-      "root": true,
-      "mapRoot": false,
-      "inLoop": false,
-      "componentNodes": 27,
-      "heading": "Snoop demo"
-    },
-    {
-      "file": "src/components/AxeDemo.tsx",
-      "range": {
-        "start": {
-          "line": 3,
-          "col": 5
-        },
-        "end": {
-          "line": 32,
-          "col": 11
-        }
-      },
-      "nodes": 16,
-      "depth": 5,
-      "hash": "62255e231b1acc21",
-      "component": "cmp:src/components/AxeDemo.tsx#AxeDemo",
-      "isPage": false,
-      "textNodes": 12,
-      "componentUsages": 0,
-      "root": true,
-      "mapRoot": false,
-      "inLoop": false,
-      "componentNodes": 16
-    },
-    {
-      "file": "src/components/AxeDemo.tsx",
-      "range": {
-        "start": {
-          "line": 7,
-          "col": 7
-        },
-        "end": {
-          "line": 26,
-          "col": 12
+          "line": 24,
+          "col": 15
         }
       },
       "nodes": 10,
-      "depth": 4,
-      "hash": "89d1d1e96fbff72d",
-      "component": "cmp:src/components/AxeDemo.tsx#AxeDemo",
-      "isPage": false,
-      "textNodes": 4,
-      "componentUsages": 0,
-      "root": false,
-      "mapRoot": false,
-      "inLoop": false,
-      "componentNodes": 16
-    },
-    {
-      "file": "src/components/ConsoleErrorDemo.tsx",
-      "range": {
-        "start": {
-          "line": 20,
-          "col": 5
-        },
-        "end": {
-          "line": 29,
-          "col": 11
-        }
-      },
-      "nodes": 6,
       "depth": 3,
-      "hash": "947a244d645927af",
-      "component": "cmp:src/components/ConsoleErrorDemo.tsx#ConsoleErrorDemo",
+      "hash": "2fc7a6289bb0095e",
+      "component": "cmp:src/components/PostCard.tsx#PostCard",
       "isPage": false,
-      "textNodes": 5,
-      "componentUsages": 1,
-      "root": true,
-      "mapRoot": false,
-      "inLoop": false,
-      "componentNodes": 6
-    },
-    {
-      "file": "src/components/ContrastDemo.tsx",
-      "range": {
-        "start": {
-          "line": 4,
-          "col": 5
-        },
-        "end": {
-          "line": 15,
-          "col": 11
-        }
-      },
-      "nodes": 8,
-      "depth": 3,
-      "hash": "ee79d05ac21cfe52",
-      "component": "cmp:src/components/ContrastDemo.tsx#ContrastDemo",
-      "isPage": false,
-      "textNodes": 8,
-      "componentUsages": 0,
-      "root": true,
-      "mapRoot": false,
-      "inLoop": false,
-      "componentNodes": 8
-    },
-    {
-      "file": "src/components/MissingRequiredPropDemo.tsx",
-      "range": {
-        "start": {
-          "line": 12,
-          "col": 5
-        },
-        "end": {
-          "line": 18,
-          "col": 11
-        }
-      },
-      "nodes": 9,
-      "depth": 4,
-      "hash": "4d7c0742080a3446",
-      "component": "cmp:src/components/MissingRequiredPropDemo.tsx#RequiredPropComponent",
-      "isPage": false,
-      "textNodes": 5,
-      "componentUsages": 0,
-      "root": true,
-      "mapRoot": false,
-      "inLoop": false,
-      "componentNodes": 9
-    },
-    {
-      "file": "src/components/MissingRequiredPropDemo.tsx",
-      "range": {
-        "start": {
-          "line": 14,
-          "col": 7
-        },
-        "end": {
-          "line": 17,
-          "col": 12
-        }
-      },
-      "nodes": 7,
-      "depth": 3,
-      "hash": "8ec6b15ef8a9b5d6",
-      "component": "cmp:src/components/MissingRequiredPropDemo.tsx#RequiredPropComponent",
-      "isPage": false,
-      "textNodes": 4,
-      "componentUsages": 0,
-      "root": false,
-      "mapRoot": false,
-      "inLoop": false,
-      "componentNodes": 9
-    },
-    {
-      "file": "src/components/MissingRequiredPropDemo.tsx",
-      "range": {
-        "start": {
-          "line": 24,
-          "col": 5
-        },
-        "end": {
-          "line": 33,
-          "col": 11
-        }
-      },
-      "nodes": 8,
-      "depth": 3,
-      "hash": "fb045ec97e589cb9",
-      "component": "cmp:src/components/MissingRequiredPropDemo.tsx#MissingRequiredPropDemo",
-      "isPage": false,
-      "textNodes": 9,
-      "componentUsages": 1,
-      "root": true,
-      "mapRoot": false,
-      "inLoop": false,
-      "componentNodes": 8
-    },
-    {
-      "file": "src/components/RenderErrorDemo.tsx",
-      "range": {
-        "start": {
-          "line": 43,
-          "col": 5
-        },
-        "end": {
-          "line": 55,
-          "col": 11
-        }
-      },
-      "nodes": 9,
-      "depth": 3,
-      "hash": "64a78a01d5cef3c2",
-      "component": "cmp:src/components/RenderErrorDemo.tsx#RenderErrorDemo",
-      "isPage": false,
-      "textNodes": 8,
+      "textNodes": 2,
       "componentUsages": 2,
       "root": true,
       "mapRoot": false,
       "inLoop": false,
-      "componentNodes": 9
-    },
-    {
-      "file": "src/components/Stat.tsx",
-      "range": {
-        "start": {
-          "line": 9,
-          "col": 5
-        },
-        "end": {
-          "line": 13,
-          "col": 10
-        }
-      },
-      "nodes": 8,
-      "depth": 2,
-      "hash": "b79d92453e7f3d68",
-      "component": "cmp:src/components/Stat.tsx#Stat",
-      "isPage": false,
-      "textNodes": 0,
-      "componentUsages": 0,
-      "root": true,
-      "mapRoot": false,
-      "inLoop": false,
-      "componentNodes": 8
+      "componentNodes": 10
     }
   ],
   "cascade": [],
