@@ -23,7 +23,7 @@ describe('states panel model', () => {
   });
 
   it('detects variant classes from the element classes', () => {
-    expect(variantClasses(['btn', 'btn-primary', 'variant-primary', 'size-md', 'px-3'])).toEqual([
+    expect(variantClasses(['btn', 'btn-primary', 'variant-primary', 'size-md', 'size-4', 'color-red', 'px-3'])).toEqual([
       'variant-primary',
       'size-md',
     ]);

@@ -177,19 +177,19 @@ The Figma design includes motion demos of key interactions. They predate the 0.6
 
 The Inspector header shows the selected component name, its kinds, and usage once. With nothing selected, or when the component is not rendered, each section shows a short empty state that says so. A segmented control switches sub-views inside a section.
 
-| Section        | Sub-views and content                                                                                                                                                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Properties** | Props (declared props from react-docgen, runtime values) and States (pseudo-states and the viewport control)                                                                                                                                                                          |
-| **Appearance** | Styles (computed styles with provenance and the box model), Cascade, Impact, and Tokens (design token foundations with the color/typography filter)                                                                                                                                   |
+| Section        | Sub-views and content                                                                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Properties** | Props (declared props from react-docgen, runtime values) and States (pseudo-states and the viewport control)                                        |
+| **Appearance** | Styles (computed styles with provenance and the box model), Cascade, Impact, and Tokens (design token foundations with the color/typography filter) |
 
 ### States tab
 
 - **Pseudo-states.** Ticking `:hover`, `:focus`, `:active`, `:focus-visible` or `:focus-within` forces that state on the selected element. The agent copies every stylesheet rule that uses the pseudo-class into one agent-owned `<style data-snoop-pseudo-style>`, with the pseudo-class replaced by `[data-snoop-pseudo~="…"]`, and sets the attribute on the element. Computed styles, the box model and matched rules then show the forced state. Cross-origin stylesheets cannot be read and are not forced. Selecting another element clears the forced states.
-- **Detected Variants and Element Classes.** Read-only. Variants are classes starting with `variant-`, `state-`, `mode-`, `theme-`, `size-` or `color-`.
+- **Detected Variants and Element Classes.** Read-only. Variants are classes starting with `variant-`, `state-`, `mode-` or `theme-`, or a size name such as `size-md`. This is a naming guess: Snoop cannot switch a variant, and classes like `btn-primary` are not detected. Forced pseudo-states apply to the selected element only, so ancestor-dependent selectors such as `.card:has(.btn:hover)` do not react.
 - **Responsive Preview.** Fit fills the pane; the presets and the custom width (200 to 3840 px) set the preview width. A preview wider than the pane scrolls. The width is kept when you switch between Canvas and App.
 
-| **Code**       | Source location, export kind, Open in editor, and the skeleton block                                                                                                                                                                                                                  |
-| **Quality**    | Per-component issues, with buttons that open the drawer on Diagnostics or Test results. **Copy for agent** copies the findings as a plain-text brief (code, severity, confidence, location, suggested fix, routes) to paste into a coding agent or an issue; nothing is sent anywhere |
+| **Code** | Source location, export kind, Open in editor, and the skeleton block |
+| **Quality** | Per-component issues, with buttons that open the drawer on Diagnostics or Test results. **Copy for agent** copies the findings as a plain-text brief (code, severity, confidence, location, suggested fix, routes) to paste into a coding agent or an issue; nothing is sent anywhere |
 
 Impact attributes a rule to components through CSS Modules and selectors that contain the component name. Tailwind v4 utility classes (such as `bg-brand`) are not attributed to the components that use them, so a token used only through utilities can show fewer affected components than it has. Tokens referenced from another token's definition count as used.
 

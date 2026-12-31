@@ -47,9 +47,9 @@ export function keepOnly(current: ForcedStates, src: string | undefined): Forced
   return src !== undefined && kept ? { [src]: kept } : {};
 }
 
-const VARIANT_CLASS = /^(variant|state|mode|theme|size|color)-/i;
+const VARIANT_CLASS = /^(?:(?:variant|state|mode|theme)-|size-(?:xs|sm|md|lg|xl|\d*xl)$)/i;
 
-/** Classes that look like variant modifiers, such as `variant-primary` or `size-lg`. */
+/** Classes that look like variant modifiers, such as `variant-primary` or `size-lg`. Tailwind utilities like `size-4` are not matched. */
 export function variantClasses(classes: readonly string[]): string[] {
   return classes.filter((name) => VARIANT_CLASS.test(name));
 }

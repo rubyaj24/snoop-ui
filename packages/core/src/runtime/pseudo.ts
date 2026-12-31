@@ -16,24 +16,44 @@ import {
 export function buildPseudoCss(doc: Document): string {
   const out: string[] = [];
 
-  const walk = (rules: CSSRuleList | undefined, atRules: string[]): void => {
+  // `parent` is the resolved selector of the enclosing style rule, set while
+  // walking natively nested rules such as Tailwind v4's `.hover\:x { &:hover {} }`.
+  const walk = (rules: CSSRuleList | undefined, atRules: string[], parent?: string): void => {
     if (!rules) {
       return;
     }
+
+    const emit = (selectors: string[], cssText: string): void => {
+      const rewritten = selectors
+        .map((part) => rewritePseudoSelector(part.trim()))
+        .filter((part): part is string => part !== undefined);
+
+      if (rewritten.length > 0 && cssText) {
+        const body = `${rewritten.join(', ')} { ${cssText} }`;
+        out.push(atRules.reduceRight((inner, at) => `${at} { ${inner} }`, body));
+      }
+    };
 
     for (const rule of Array.from(rules)) {
       const styleRule = rule as CSSStyleRule;
 
       if (typeof styleRule.selectorText === 'string' && styleRule.style) {
-        const selectors = splitSelectorList(styleRule.selectorText)
-          .map((part) => rewritePseudoSelector(part.trim()))
-          .filter((part): part is string => part !== undefined);
+        const selectors = splitSelectorList(styleRule.selectorText).map((part) =>
+          parent ? resolveNested(part.trim(), parent) : part.trim(),
+        );
 
-        if (selectors.length > 0 && styleRule.style.cssText) {
-          const body = `${selectors.join(', ')} { ${styleRule.style.cssText} }`;
-          out.push(atRules.reduceRight((inner, at) => `${at} { ${inner} }`, body));
+        emit(selectors, styleRule.style.cssText);
+
+        if (styleRule.cssRules && styleRule.cssRules.length > 0) {
+          walk(styleRule.cssRules, atRules, selectors.join(', '));
         }
 
+        continue;
+      }
+
+      if (parent && styleRule.style && !('cssRules' in rule)) {
+        // Declarations nested directly in a style rule (CSSNestedDeclarations).
+        emit([parent], styleRule.style.cssText);
         continue;
       }
 
@@ -41,7 +61,7 @@ export function buildPseudoCss(doc: Document): string {
 
       if (grouping.cssRules) {
         const label = groupingLabel(rule);
-        walk(grouping.cssRules, label ? [...atRules, label] : atRules);
+        walk(grouping.cssRules, label ? [...atRules, label] : atRules, parent);
       }
     }
   };
@@ -61,6 +81,40 @@ export function buildPseudoCss(doc: Document): string {
   }
 
   return out.join('\n');
+}
+
+/** Replace `&` in a nested selector with its parent, or prefix the parent for a descendant. */
+function resolveNested(selector: string, parent: string): string {
+  const scope = `:is(${parent})`;
+  return selector.includes('&') ? selector.replaceAll('&', scope) : `${scope} ${selector}`;
+}
+
+/**
+ * Cheap fingerprint of the page's stylesheets. It changes when a sheet is
+ * added, removed, or its text or rule count changes (for example after CSS HMR).
+ */
+function sheetSignature(doc: Document): string {
+  const parts: string[] = [];
+
+  for (const sheet of Array.from(doc.styleSheets ?? [])) {
+    const owner = sheet.ownerNode as Element | null;
+
+    if (owner?.hasAttribute?.(PSEUDO_STYLE_ATTRIBUTE)) {
+      continue;
+    }
+
+    let count = -1;
+
+    try {
+      count = sheet.cssRules.length;
+    } catch {
+      // Unreadable sheet.
+    }
+
+    parts.push(`${count}:${owner?.textContent?.length ?? 0}:${sheet.disabled ? 1 : 0}`);
+  }
+
+  return parts.join('|');
 }
 
 export interface PseudoController {
@@ -87,6 +141,8 @@ export function createPseudoController(
   let style: HTMLStyleElement | undefined;
   /** Elements this controller has set the attribute on. */
   let marked = new Set<Element>();
+  /** Stylesheet fingerprint the generated CSS was built from. */
+  let signature = '';
 
   const ensureStyle = (): HTMLStyleElement => {
     if (!style || !style.isConnected) {
@@ -99,6 +155,16 @@ export function createPseudoController(
   };
 
   const apply = (): void => {
+    // Rebuild when the app's CSS changed since the copy was made (CSS HMR).
+    if (forced.size > 0 && style) {
+      const current = sheetSignature(doc);
+
+      if (current !== signature) {
+        signature = current;
+        style.textContent = buildPseudoCss(doc);
+      }
+    }
+
     const wanted = new Map<Element, string>();
 
     for (const [src, states] of forced) {
@@ -130,6 +196,7 @@ export function createPseudoController(
         style.textContent = '';
       }
     } else {
+      signature = sheetSignature(doc);
       ensureStyle().textContent = buildPseudoCss(doc);
     }
 

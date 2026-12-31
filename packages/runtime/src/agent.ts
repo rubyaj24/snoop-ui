@@ -89,7 +89,11 @@ async function run(options: AgentOptions): Promise<void> {
   // Error boundaries mark their fallback with `data-snoop-error-boundary`.
 
   // Forced pseudo-states: one agent-owned stylesheet, rebuilt on each toggle.
-  const pseudo = createPseudoController(document, findElementBySource);
+  const pseudo = createPseudoController(document, (src) =>
+    state.selectedNth === undefined
+      ? findElementBySource(src)
+      : findInstance(src, state.selectedNth),
+  );
 
   // Lazy-load axe-core on demand from known URL
   async function ensureAxeCore(): Promise<AxeCore | null> {
@@ -384,7 +388,7 @@ async function run(options: AgentOptions): Promise<void> {
 
       case 'select': {
         // A forced state belongs to the element it was set on.
-        if (message.srcs[0] !== state.selectedSrcs[0]) {
+        if (message.srcs[0] !== state.selectedSrcs[0] || message.nth !== state.selectedNth) {
           pseudo.clear();
         }
 

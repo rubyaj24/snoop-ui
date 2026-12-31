@@ -88,6 +88,37 @@ describe('buildPseudoCss', () => {
     );
   });
 
+  it('copies natively nested rules, resolving & against the parent', () => {
+    const doc = {
+      styleSheets: [
+        sheet([
+          {
+            selectorText: '.hover\\:x',
+            style: { cssText: '' },
+            cssRules: [
+              {
+                selectorText: '&:hover',
+                style: { cssText: '' },
+                cssRules: [
+                  {
+                    media: { mediaText: '(hover: hover)' },
+                    cssRules: [{ style: { cssText: 'color: red;' } }],
+                  },
+                ],
+              },
+              styleRule('.child:focus', 'color: blue;'),
+            ],
+          },
+        ]),
+      ],
+    } as unknown as Document;
+
+    expect(buildPseudoCss(doc)).toBe(
+      '@media (hover: hover) { :is(.hover\\:x)[data-snoop-pseudo~="hover"] { color: red; } }\n' +
+        ':is(.hover\\:x) .child[data-snoop-pseudo~="focus"] { color: blue; }',
+    );
+  });
+
   it('skips cross-origin sheets and the agent sheet', () => {
     const blocked = {
       disabled: false,
@@ -159,6 +190,22 @@ describe('createPseudoController', () => {
     expect(el.getAttribute('data-snoop-pseudo')).toBeNull();
     expect(style.textContent).toBe('');
     expect(controller.states('a')).toEqual([]);
+  });
+
+  it('rebuilds the stylesheet when the page CSS changed', () => {
+    const { doc, make, style } = fakeDocument();
+    const el = make('a');
+    const controller = createPseudoController(doc, () => el as unknown as Element);
+
+    controller.toggle('a', 'hover', true);
+    expect(style.textContent).toContain('color: blue');
+
+    (doc.styleSheets as unknown as unknown[]).length = 0;
+    (doc.styleSheets as unknown as unknown[]).push(
+      sheet([styleRule('.a:hover', 'color: green;'), styleRule('.b:hover', 'color: red;')]),
+    );
+    controller.apply();
+    expect(style.textContent).toContain('color: green');
   });
 
   it('moves the forced state to a newly toggled element and re-applies after a re-render', () => {
