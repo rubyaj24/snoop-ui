@@ -84,7 +84,7 @@ describe('planCanvasProps', () => {
   });
 
   it('returns an empty plan for components without props', () => {
-    expect(planCanvasProps(undefined, 'TokenDemo')).toEqual({
+    expect(planCanvasProps(undefined, 'TokenCard')).toEqual({
       props: {},
       filled: [],
       unfilled: [],
