@@ -30,6 +30,12 @@ describe('package README generation', () => {
     expect(rewrite(text, source)).toBe(text);
   });
 
+  it('passes absolute badge images and their links through unchanged', () => {
+    const badge =
+      '[![npm version](https://img.shields.io/npm/v/snoop-ui)](https://www.npmjs.com/package/snoop-ui)';
+    expect(rewrite(badge, source)).toBe(badge);
+  });
+
   it('only produces links to files that exist in the repository', () => {
     const packages = ['core', 'runtime', 'cli', 'adapter-vite', 'unplugin'];
     const missing: string[] = [];
