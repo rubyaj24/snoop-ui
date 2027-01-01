@@ -293,6 +293,29 @@ describe('planEdits: style objects', () => {
     expect(result.outcomes.map((o) => o.status)).toEqual(['writable', 'writable']);
   });
 
+  it('replaces the last property and inserts a new one, in either request order', () => {
+    const source = style(`{ color: 'red', margin: 4 }`);
+    const expected = style(`{ color: 'red', margin: 8, padding: 2 }`);
+    const replace = edit(source, '<div', {
+      id: 'a',
+      kind: 'style',
+      name: 'margin',
+      from: 4,
+      to: 8,
+    });
+    const insert = edit(source, '<div', { id: 'b', kind: 'style', name: 'padding', to: 2 });
+    expect(plan(source, replace, insert).newSource).toBe(expected);
+    expect(plan(source, insert, replace).newSource).toBe(expected);
+    const trailing = style(`{ color: 'red', margin: 4, }`);
+    const withComma = plan(
+      trailing,
+      edit(trailing, '<div', { id: 'a', kind: 'style', name: 'margin', from: 4, to: 8 }),
+      edit(trailing, '<div', { id: 'b', kind: 'style', name: 'padding', to: 2 }),
+    );
+    expect(withComma.outcomes.map((o) => o.status)).toEqual(['writable', 'writable']);
+    expect(withComma.newSource).toBe(style(`{ color: 'red', margin: 8, padding: 2, }`));
+  });
+
   it('replaces the last of duplicate keys, which is the winner', () => {
     const source = style(`{ color: 'a', color: 'b' }`);
     const result = plan(source, edit(source, '<div', { kind: 'style', name: 'color', to: 'c' }));

@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  acquireFileLock,
   appendEntry,
   blobBytes,
   emptyJournal,
@@ -257,6 +258,65 @@ describe('journal I/O under .snoop/writes', () => {
       edits: base(1).edits,
     });
     expect(await readdir(journalPaths(root).blobs)).toEqual([`${sha256Hex('third')}.bin`]);
+  });
+
+  it('keeps the live blob and the record when cleanup fails after the journal write', async () => {
+    // A directory inside blobs/ makes the orphan sweep throw (rm without recursive).
+    await mkdir(join(journalPaths(root).blobs, 'junk'), { recursive: true });
+    await writeFile(join(journalPaths(root).blobs, 'junk', 'x'), 'x');
+    const entry = await recordWrite(root, {
+      file: 'src/A.tsx',
+      afterHash: hash(1),
+      before: Buffer.from('live'),
+      edits: base(1).edits,
+    });
+    expect((await readJournal(root)).entries.map((e) => e.id)).toEqual([entry.id]);
+    expect((await readBlob(root, entry.beforeHash)).toString()).toBe('live');
+  });
+
+  it('reports a lock timeout as journal-locked, not journal-corrupt', async () => {
+    await mkdir(journalPaths(root).dir, { recursive: true });
+    await writeFile(join(journalPaths(root).dir, '.lock'), 'someone-else');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+    try {
+      const pending = recordWrite(root, {
+        file: 'src/A.tsx',
+        afterHash: hash(1),
+        before: Buffer.from('a'),
+        edits: base(1).edits,
+      });
+      const assertion = expect(pending).rejects.toMatchObject({ code: 'journal-locked' });
+      // Real fs calls finish between ticks, so advance in small steps.
+      for (let i = 0; i < 600; i++) {
+        await vi.advanceTimersByTimeAsync(25);
+        await new Promise((done) => setImmediate(done));
+      }
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('only releases the lock it still owns, and takes over a stale one', async () => {
+    const dir = journalPaths(root).dir;
+    const lock = join(dir, '.lock');
+    const release = await acquireFileLock(dir);
+    // Simulate a takeover by another process: the lock now holds a foreign token.
+    await writeFile(lock, 'foreign-token');
+    await release();
+    expect(await readFile(lock, 'utf8')).toBe('foreign-token');
+
+    // A stale lock is taken over and the journal still works.
+    const old = new Date(Date.now() - 60_000);
+    await utimes(lock, old, old);
+    await recordWrite(root, {
+      file: 'src/A.tsx',
+      afterHash: hash(1),
+      before: Buffer.from('a'),
+      edits: base(1).edits,
+    });
+    expect((await readJournal(root)).entries).toHaveLength(1);
+    expect((await readdir(dir)).filter((n) => n.includes('stale') || n === '.lock')).toEqual([]);
   });
 
   it('refuses a blob reference that is not a SHA-256', async () => {

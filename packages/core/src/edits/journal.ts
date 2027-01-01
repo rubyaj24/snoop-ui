@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, open, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
+import { link, mkdir, open, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { WRITE_LIMITS, WriteJournalSchema } from '../schema/edits.js';
 import type { WriteEntry, WriteJournal, WriteStatus } from '../schema/edits.js';
@@ -26,7 +26,8 @@ import { sha256Hex } from './hash.js';
 
 export class JournalError extends Error {
   constructor(
-    readonly code: 'journal-corrupt' | 'blob-missing' | 'blob-corrupt' | 'file-too-large',
+    readonly code:
+      'journal-corrupt' | 'journal-locked' | 'blob-missing' | 'blob-corrupt' | 'file-too-large',
     message: string,
   ) {
     super(message);
@@ -294,15 +295,30 @@ async function lockKey(root: string): Promise<string> {
   }
 }
 
-async function acquireFileLock(dir: string): Promise<() => Promise<void>> {
+/**
+ * Take the cross-process lock. The lock file holds a random token; release and
+ * takeover compare it, so a holder whose stale lock was taken over never
+ * deletes the new holder's lock. Exported for tests.
+ */
+export async function acquireFileLock(dir: string): Promise<() => Promise<void>> {
   const lock = join(dir, '.lock');
   await mkdir(dir, { recursive: true });
+  const token = randomBytes(8).toString('hex');
   const started = Date.now();
   for (;;) {
     try {
       const handle = await open(lock, 'wx');
-      await handle.close();
-      return () => rm(lock, { force: true });
+      try {
+        await handle.writeFile(token);
+      } finally {
+        await handle.close();
+      }
+      return async () => {
+        const current = await readFile(lock, 'utf8').catch(() => undefined);
+        if (current === token) {
+          await rm(lock, { force: true });
+        }
+      };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
         throw error;
@@ -310,16 +326,38 @@ async function acquireFileLock(dir: string): Promise<() => Promise<void>> {
     }
     try {
       if (Date.now() - (await stat(lock)).mtimeMs > LOCK_STALE_MS) {
-        await rm(lock, { force: true });
+        await takeOverStaleLock(lock);
         continue;
       }
     } catch {
       continue;
     }
     if (Date.now() - started > LOCK_WAIT_MS) {
-      throw new JournalError('journal-corrupt', 'The write journal is locked by another process.');
+      throw new JournalError('journal-locked', 'The write journal is locked by another process.');
     }
     await new Promise((done) => setTimeout(done, 25));
+  }
+}
+
+/**
+ * Move the stale lock to a unique name before deleting it, then check what was
+ * moved. If a fresh lock was moved by mistake, link it back (fails if someone
+ * else already created a new lock, which is then the rightful holder's).
+ */
+async function takeOverStaleLock(lock: string): Promise<void> {
+  const moved = `${lock}.${process.pid}.${randomBytes(4).toString('hex')}.stale`;
+  try {
+    await rename(lock, moved);
+  } catch {
+    return;
+  }
+  try {
+    if (Date.now() - (await stat(moved)).mtimeMs > LOCK_STALE_MS) {
+      return;
+    }
+    await link(moved, lock).catch(() => undefined);
+  } finally {
+    await rm(moved, { force: true });
   }
 }
 
@@ -379,19 +417,27 @@ export function recordWrite(
     const beforeHash = await writeBlob(root, input.before);
     const { before, ...rest } = input;
     let journal: WriteJournal | undefined;
+    let recorded = false;
     try {
       journal = await readJournal(root);
       const added = appendEntry(journal, { ...rest, beforeHash, beforeSize: before.byteLength });
       const pruned = pruneJournal(added.journal, limits);
       await writeJournal(root, pruned.journal);
-      await removeBlobs(root, pruned.orphanBlobs);
-      await sweepOrphanBlobs(root, pruned.journal);
+      recorded = true;
+      // The entry exists now. Cleanup failures must not fail the record or
+      // remove its blob; a leftover blob is swept by a later record.
+      await removeBlobs(root, pruned.orphanBlobs).catch(() => undefined);
+      await sweepOrphanBlobs(root, pruned.journal).catch(() => undefined);
       return added.entry;
     } catch (error) {
       // No entry was recorded, so do not leave the new blob behind. If the
       // journal is unreadable nothing is deleted; the next successful record
       // sweeps any unreferenced blob.
-      if (journal && !journal.entries.some((entry) => entry.beforeHash === beforeHash)) {
+      if (
+        !recorded &&
+        journal &&
+        !journal.entries.some((entry) => entry.beforeHash === beforeHash)
+      ) {
         await removeBlobs(root, [beforeHash]).catch(() => undefined);
       }
       throw error;
