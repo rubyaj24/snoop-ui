@@ -457,12 +457,11 @@ async function slowCanvasChecks(label, page, { file, clientDirective = '', manua
       'the still-loading status',
       45_000,
     );
-    const shown = await page.evaluate(
-      `document.querySelector('.canvas-notice')?.innerText ?? ''`,
-    );
+    const shown = await page.evaluate(`document.querySelector('.canvas-notice')?.innerText ?? ''`);
     const src = await page.evaluate(canvasFrameSrc);
     const kept = await page.evaluate(`window.__e2eFrame === document.querySelector('iframe')`);
-    if (/failed to load|Rebuild the Snoop/.test(shown)) fail(`${label}: slow canvas reported a failure: ${shown}`);
+    if (/failed to load|Rebuild the Snoop/.test(shown))
+      fail(`${label}: slow canvas reported a failure: ${shown}`);
     if (!/canvas/.test(src)) fail(`${label}: slow canvas switched views (iframe src ${src})`);
     if (!kept) fail(`${label}: slow canvas replaced the iframe`);
     await page.waitFor(

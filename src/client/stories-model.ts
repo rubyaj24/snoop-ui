@@ -102,7 +102,8 @@ export function classifyCanvasLoad(input: {
 }): CanvasLoadState {
   if (input.ready) return 'ok';
   const { doc } = input;
-  if (!doc) return input.sameOrigin ? 'load-failed' : input.phase === 'timeout' ? 'slow' : 'pending';
+  if (!doc)
+    return input.sameOrigin ? 'load-failed' : input.phase === 'timeout' ? 'slow' : 'pending';
   const html = doc.contentType.includes('text/html');
   const jsonError = /^\{"error":/.test(doc.text);
   if (jsonError && (!html || input.phase === 'timeout')) return 'stale-plugin';

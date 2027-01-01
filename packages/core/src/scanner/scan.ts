@@ -925,7 +925,8 @@ async function writeCache(
 }
 
 /** The per-pattern story filter warnings that are merged into one per scan. */
-const FILTER_WARNING = /^The story filter \/.*\/ (took too long to evaluate|is not a valid pattern)/;
+const FILTER_WARNING =
+  /^The story filter \/.*\/ (took too long to evaluate|is not a valid pattern)/;
 
 /** Read `.storybook/main.*` and analyze every story file. Failures are per file warnings. */
 async function analyzeStories(input: {
