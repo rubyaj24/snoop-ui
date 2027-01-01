@@ -593,6 +593,26 @@ async function propControlsChecks(label, page, ev, { logCalls }) {
     15_000,
   );
   await expectCount('2 preview overrides \u00b7 Source unchanged');
+  // A just-over-cap string is refused with an error, and another prop's edit still reaches the canvas.
+  if (!(await setValue('prop-control-name', 'x'.repeat(200_001))))
+    fail(`${label}: no string control for the size cap`);
+  await page.waitFor(
+    `(${byId('prop-control-name-error')}?.innerText ?? '').includes('too large')`,
+    'the too-large error',
+    10_000,
+  );
+  await click('prop-control-verified');
+  await inCanvas(
+    `return !d.querySelector('[class*="verified"]') && d.body.innerText.includes('Ada Lovelace');`,
+    'an edit to another prop after an over-cap string',
+    15_000,
+  );
+  await click('prop-control-verified');
+  await inCanvas(
+    `return !!d.querySelector('[class*="verified"]');`,
+    'the boolean override restored',
+    15_000,
+  );
   if ((await ev(`return window.__snoopE2e;`)) !== 'kept')
     fail(`${label}: the canvas reloaded instead of re-rendering`);
   await click('prop-reset-name');

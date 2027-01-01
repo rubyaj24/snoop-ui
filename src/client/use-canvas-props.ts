@@ -3,6 +3,7 @@ import type { RefObject } from 'preact';
 import { isCanvasPropsMessage, parseCanvasEvent } from '@snoopui/core/runtime/canvas-protocol.js';
 import {
   appendCall,
+  deliverableOverrides,
   overrideCount,
   propsMessage,
   withOverride,
@@ -10,6 +11,7 @@ import {
   withoutOverride,
   type CallEntry,
   type Overrides,
+  type RejectedOverrides,
   type OverridesByComponent,
 } from './prop-controls-model.js';
 
@@ -17,6 +19,8 @@ export interface CanvasPropsApi {
   /** Overrides of the selected component. */
   overrides: Overrides;
   count: number;
+  /** Overrides the canvas did not receive, by prop name, with the reason. */
+  rejected: RejectedOverrides;
   calls: readonly CallEntry[];
   setOverride(name: string, value: unknown): void;
   resetOverride(name: string): void;
@@ -46,7 +50,7 @@ export function useCanvasProps(
     if (!isActive || !id || !frame?.contentWindow) return;
     try {
       const origin = new URL(frame.src, window.location.href).origin;
-      const message = propsMessage(id, current[id]);
+      const message = propsMessage(id, deliverableOverrides(id, current[id]).props);
       if (isCanvasPropsMessage(message)) frame.contentWindow.postMessage(message, origin);
     } catch {
       // The frame is navigating; the canvas asks again once it loads.
@@ -78,6 +82,7 @@ export function useCanvasProps(
   return {
     overrides,
     count: overrideCount(overrides),
+    rejected: deliverableOverrides(id, overrides).rejected,
     calls: calls[id] ?? NO_CALLS,
     setOverride: (name, value) => setAll((current) => withOverride(current, id, name, value)),
     resetOverride: (name) => setAll((current) => withoutOverride(current, id, name)),

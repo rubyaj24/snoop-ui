@@ -191,6 +191,11 @@ function PropControl({ spec, effective, api, resetToken }: PropControlProps) {
         )}
       </div>
       <ControlInput spec={spec} effective={effective} api={api} resetToken={resetToken} />
+      {api.rejected[spec.name] && (
+        <span class="prop-error" role="alert" data-testid={`prop-rejected-${spec.name}`}>
+          {api.rejected[spec.name]}
+        </span>
+      )}
       {spec.defaultValue !== undefined && (
         <span class="prop-type">Default · {spec.defaultValue}</span>
       )}

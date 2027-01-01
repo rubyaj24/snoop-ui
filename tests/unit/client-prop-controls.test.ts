@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Prop } from '@snoopui/core/schema/manifest.js';
 import {
   appendCall,
+  deliverableOverrides,
   controlFor,
   effectiveValue,
   formatCall,
@@ -255,5 +256,42 @@ describe('variantGroups', () => {
     expect(variantGroups([prop('only', "'a'")], [], {})).toEqual([]);
     const many = Array.from({ length: 9 }, (_, index) => `'v${index}'`).join(' | ');
     expect(variantGroups([prop('big', many)], [], {})).toEqual([]);
+  });
+});
+
+describe('oversized overrides', () => {
+  const big = 'x'.repeat(200_001);
+
+  it('rejects string and node text over the cap', () => {
+    for (const kind of ['string', 'node'] as const) {
+      const spec = { name: 'a', type: 'string', required: false, defaultValue: undefined, kind };
+      expect(parseControlInput(spec, big)).toEqual({
+        ok: false,
+        error: 'This value is too large.',
+      });
+      expect(parseControlInput(spec, 'ok')).toEqual({ ok: true, value: 'ok' });
+    }
+  });
+
+  it('sends the valid subset and names what it left out', () => {
+    const half = 'y'.repeat(120_000);
+    const { props, rejected } = deliverableOverrides('c', {
+      small: 1,
+      first: half,
+      second: half,
+      'bad name': 2,
+    });
+    expect(Object.keys(props)).toEqual(['small', 'first']);
+    expect(rejected).toEqual({
+      second: 'not sent to the canvas: too large',
+      'bad name': 'not sent to the canvas: invalid',
+    });
+  });
+
+  it('delivers everything when all overrides are valid', () => {
+    expect(deliverableOverrides('c', { a: 1, b: 'x' })).toEqual({
+      props: { a: 1, b: 'x' },
+      rejected: {},
+    });
   });
 });

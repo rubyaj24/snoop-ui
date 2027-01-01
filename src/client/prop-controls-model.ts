@@ -3,6 +3,7 @@ import {
   CANVAS_DASHBOARD_SOURCE,
   FUNCTION_MARKER_KEY,
   MAX_OVERRIDE_BYTES,
+  isCanvasPropsMessage,
   isJsonValue,
   type CanvasPropsMessage,
 } from '@snoopui/core/runtime/canvas-protocol.js';
@@ -216,6 +217,7 @@ export function parseControlInput(spec: ControlSpec, text: string): ParsedInput 
   switch (spec.kind) {
     case 'string':
     case 'node':
+      if (text.length > MAX_OVERRIDE_BYTES) return { ok: false, error: 'This value is too large.' };
       return { ok: true, value: text };
     case 'number': {
       const trimmed = text.trim();
@@ -469,4 +471,32 @@ export function appendCall(
 export function formatCall(entry: CallEntry): string {
   const args = entry.args.map((arg) => JSON.stringify(arg)).join(', ');
   return `${entry.prop}(${args})`;
+}
+
+export type RejectedOverrides = Readonly<Record<string, string>>;
+
+/**
+ * Split overrides into what the canvas will accept and what it will not, so one
+ * bad prop never blocks the others. Props are kept in order until the combined
+ * size reaches the cap.
+ */
+export function deliverableOverrides(
+  componentId: string,
+  overrides: Overrides | undefined,
+): { props: Record<string, unknown>; rejected: RejectedOverrides } {
+  const props: Record<string, unknown> = {};
+  const rejected: Record<string, string> = {};
+  let size = 2;
+  for (const [name, value] of Object.entries(overrides ?? {})) {
+    const single = propsMessage(componentId, { [name]: value });
+    const length = isCanvasPropsMessage(single) ? JSON.stringify(single.props).length : -1;
+    if (length < 0) rejected[name] = 'not sent to the canvas: invalid';
+    else if (size + length > MAX_OVERRIDE_BYTES)
+      rejected[name] = 'not sent to the canvas: too large';
+    else {
+      props[name] = value;
+      size += length;
+    }
+  }
+  return { props, rejected };
 }
