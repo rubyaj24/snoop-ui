@@ -56,6 +56,11 @@ except the local bridge.
   and 5000 elements, and writes nothing. The dashboard also posts the selected
   element's detail there, so `a11y/contrast` and `a11y/axe` run on the selected
   element only.
+- `GET /__snoop/stories?component=<id>&story=<id>` returns the literal args of
+  one scanned story to the canvas. It has the same guards as
+  `/__snoop/measured` (session token, same-origin only, no CORS, Host check),
+  validates both parameters, reads only the manifest, and answers 413 with a
+  plain message for args over 1 MB.
 - `GET /__snoop/tests?component=<id>` runs the project's own tests for one
   component. It has the same guards as `/__snoop/measured` (session token,
   same-origin only, no CORS). The component must be in the manifest; Snoop then

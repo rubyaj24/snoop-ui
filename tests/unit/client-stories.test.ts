@@ -9,6 +9,7 @@ import {
   storyAvailability,
   storyCanvasUrl,
   argsTooLargeKb,
+  MAX_STORY_ARGS_BYTES,
   classifyCanvasDocument,
   limitationText,
   storyCountLabel,
@@ -72,7 +73,7 @@ describe('stories model', () => {
     expect(canRenderStory(custom!.story)).toBe(false);
   });
 
-  it('builds a canvas URL that carries the literal args', () => {
+  it('builds a canvas URL that carries only the story id', () => {
     const url = storyCanvasUrl(
       '/__snoop/canvas.html',
       'cmp:a#B',
@@ -80,21 +81,24 @@ describe('stories model', () => {
     );
     const params = new URL(url ?? '', 'http://x').searchParams;
     expect(params.get('component')).toBe('cmp:a#B');
-    expect(JSON.parse(params.get('props') ?? '')).toEqual({ label: 'Go', n: 2 });
-    expect(
-      new URL(storyCanvasUrl('/c', 'x', story('E')) ?? '', 'http://x').searchParams.has('props'),
-    ).toBe(false);
+    expect(params.get('story')).toBe(story('P').id);
+    expect(params.has('props')).toBe(false);
   });
 
-  it('refuses to put oversized args in a URL', () => {
-    const huge = story('H', { args: { label: 'x'.repeat(20_000) } });
-    expect(argsTooLargeKb(huge)).toBeGreaterThan(15);
+  it('keeps the URL short however large the args are', () => {
+    const big = story('B', { args: { label: 'x'.repeat(50_000) } });
+    expect(canRenderStory(big)).toBe(true);
+    const url = storyCanvasUrl('/c', 'x', big) ?? '';
+    expect(url.length).toBeLessThan(500);
+  });
+
+  it('refuses args over the server preview limit', () => {
+    const huge = story('H', { args: { label: 'x'.repeat(MAX_STORY_ARGS_BYTES + 1) } });
+    expect(argsTooLargeKb(huge)).toBeGreaterThan(1000);
     expect(storyCanvasUrl('/c', 'x', huge)).toBeNull();
     expect(canRenderStory(huge)).toBe(false);
     expect(limitationText(huge)).toMatch(/Args too large to preview \(\d+ KB\)\./);
-    const small = story('S', { args: { label: 'x'.repeat(2_000) } });
-    expect(argsTooLargeKb(small)).toBeNull();
-    expect(storyCanvasUrl('/c', 'x', small)).not.toBeNull();
+    expect(argsTooLargeKb(story('S', { args: { label: 'x'.repeat(2_000) } }))).toBeNull();
   });
 
   it('tells a failed request from a stale plugin', () => {

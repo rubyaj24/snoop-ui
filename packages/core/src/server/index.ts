@@ -21,6 +21,7 @@ export {
   type SnoopWebSocketBridge,
   type SnoopWebSocketOptions,
 } from './ws.js';
+export { MAX_STORY_ARGS_BYTES, resolveStoryArgs, type StoryArgsResult } from './stories.js';
 export { createOriginSet, normalizeOrigin } from './origins.js';
 export {
   detectTestRunner,

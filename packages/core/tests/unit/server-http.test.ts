@@ -9,6 +9,7 @@ import {
   emptyManifest,
   emptyStyleIndex,
   emptyDiagnostics,
+  MAX_STORY_ARGS_BYTES,
   type ScanService,
   type ScanSnapshot,
 } from '../../src/server/index.js';
@@ -804,5 +805,116 @@ describe('GET /__snoop/tests', () => {
     expect(json.componentId).toBe('cmp:src/App.tsx#App');
     expect(json.diagnostics.map((d) => d.fingerprint)).toEqual(['fp-1']);
     expect(json.runnerError).toMatch(/No local Vitest or Jest/);
+  });
+});
+
+describe('GET /__snoop/stories', () => {
+  const headers = { 'x-snoop-token': 'session-token' };
+  const component = 'cmp:src/App.tsx#App';
+  const storyId = 'story:src/App.stories.tsx#Primary';
+  const bigId = 'story:src/App.stories.tsx#Big';
+
+  function storyService(bigBytes = 0): MiddlewareService {
+    const service = createService();
+    const snapshot = service.getSnapshot();
+    const story = (id: string, exportName: string, args: Record<string, string>) => ({
+      id,
+      exportName,
+      name: exportName,
+      loc: { start: { line: 1, col: 1 }, end: { line: 1, col: 1 } },
+      args,
+      skippedArgs: [] as string[],
+      limitations: [] as { kind: 'render'; reason: string }[],
+    });
+    return {
+      ...service,
+      getSnapshot: () => ({
+        ...snapshot,
+        manifest: {
+          ...snapshot.manifest,
+          storybook: {
+            configStatus: 'none',
+            globs: [],
+            files: [
+              {
+                file: 'src/App.stories.tsx',
+                format: 'csf3',
+                componentId: component,
+                argTypes: {},
+                stories: [
+                  story(storyId, 'Primary', { label: 'Go' }),
+                  story(bigId, 'Big', { label: 'x'.repeat(bigBytes) }),
+                ],
+              },
+            ],
+          },
+        },
+      }),
+    };
+  }
+
+  const endpoint = (url: string, story = storyId, id = component) =>
+    `${url}/__snoop/stories?component=${encodeURIComponent(id)}&story=${encodeURIComponent(story)}`;
+
+  it('returns the literal args of a story', async () => {
+    clientDir = await createClientDir();
+    const url = await start({ service: storyService(), clientDir });
+    const response = await fetch(endpoint(url), { headers });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ args: { label: 'Go' } });
+    expect(response.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('requires the session token and rejects cross-origin and foreign Host requests', async () => {
+    clientDir = await createClientDir();
+    const url = await start({ service: storyService(), clientDir });
+    expect((await fetch(endpoint(url))).status).toBe(401);
+    expect((await fetch(endpoint(url), { headers: { 'x-snoop-token': 'nope' } })).status).toBe(401);
+    expect(
+      (await fetch(endpoint(url), { headers: { ...headers, Origin: 'http://evil.local' } })).status,
+    ).toBe(403);
+    const rebound = await new Promise<number>((resolve, reject) => {
+      const { port, pathname, search } = new URL(endpoint(url));
+      httpRequest(
+        {
+          host: '127.0.0.1',
+          port,
+          path: pathname + search,
+          headers: { ...headers, Host: 'evil.test' },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      )
+        .on('error', reject)
+        .end();
+    });
+    expect(rebound).toBe(403);
+  });
+
+  it('validates the query, and answers 404 and 405', async () => {
+    clientDir = await createClientDir();
+    const url = await start({ service: storyService(), clientDir });
+    expect((await fetch(`${url}/__snoop/stories`, { headers })).status).toBe(400);
+    expect((await fetch(`${url}/__snoop/stories?component=x`, { headers })).status).toBe(400);
+    expect((await fetch(endpoint(url, 'story:nope#X'), { headers })).status).toBe(404);
+    expect((await fetch(endpoint(url, storyId, 'cmp:other#X'), { headers })).status).toBe(404);
+    const post = await fetch(endpoint(url), { method: 'POST', headers });
+    expect(post.status).toBe(405);
+    expect(post.headers.get('allow')).toBe('GET, HEAD');
+  });
+
+  it('serves 50 KB args and refuses args over the limit with a clear message', async () => {
+    clientDir = await createClientDir();
+    const url = await start({ service: storyService(50_000), clientDir });
+    const ok = await fetch(endpoint(url, bigId), { headers });
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { args: { label: string } }).args.label).toHaveLength(50_000);
+
+    const huge = await start({ service: storyService(MAX_STORY_ARGS_BYTES + 1), clientDir });
+    const refused = await fetch(endpoint(huge, bigId), { headers });
+    expect(refused.status).toBe(413);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/preview limit/);
   });
 });

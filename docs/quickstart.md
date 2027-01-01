@@ -143,6 +143,7 @@ debugging and for other tools:
 | `/__snoop/ws`          | WebSocket bridge: manifest snapshots plus dashboard/agent relay                 |
 | `/__snoop/canvas.html` | Isolated component canvas (Vite adapter), selected by `?component=<id>`         |
 | `/__snoop/tests`       | `?component=<id>` with session token: Snoop diagnostics and Vitest/Jest results |
+| `/__snoop/stories`     | `?component=<id>&story=<id>` with session token: the literal args of one story  |
 
 `/__snoop/session` reports `canvas: true` on Vite. On Next.js it reports
 `canvas: false` plus `canvasUrl` (for example

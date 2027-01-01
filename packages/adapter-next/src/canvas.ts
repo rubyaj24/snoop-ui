@@ -210,55 +210,61 @@ function message(text, detail) {
   );
 }
 
-function readQuery() {
+async function readQuery() {
   const params = new URLSearchParams(window.location.search);
   let props = {};
   try {
     const parsed = JSON.parse(params.get('props') || '{}');
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) props = parsed;
   } catch {}
-  return { id: params.get('component'), props };
+  // Story args come from the server; explicit props in the URL win over them.
+  const storyArgs = await snoopLoadStoryArgs(params);
+  return { id: params.get('component'), props: { ...storyArgs, ...props } };
 }
 
 export default function SnoopCanvas() {
   const [state, setState] = React.useState({ status: 'loading' });
 
   React.useEffect(() => {
-    const { id, props } = readQuery();
-    if (!id) {
-      setState({ status: 'message', text: 'Select a component from the left sidebar.' });
-      return;
-    }
-    if (unavailable[id]) {
-      setState({ status: 'message', text: 'This component cannot be isolated: ' + unavailable[id] });
-      return;
-    }
-    const entry = components[id];
-    if (!entry) {
-      setState({ status: 'message', text: 'This component is not in the canvas map yet. Rescan, then reload.' });
-      return;
-    }
     let cancelled = false;
-    entry
-      .load()
-      .then((module) => {
-        if (cancelled) return;
-        const Component = entry.exportName === 'default' ? module.default : module[entry.exportName];
-        if (typeof Component !== 'function' && (typeof Component !== 'object' || Component === null)) {
-          setState({ status: 'message', text: 'Export "' + entry.exportName + '" is not a React component.' });
+    const show = (next) => {
+      if (!cancelled) setState(next);
+    };
+    readQuery()
+      .then(({ id, props }) => {
+        if (!id) {
+          show({ status: 'message', text: 'Select a component from the left sidebar.' });
           return;
         }
-        return snoopApplyIsolation(React, isolationPlans[id], Component, props, loadIsolationModule).then(
-          (result) => {
-            if (cancelled) return;
-            snoopReportIsolation(id, result);
-            setState({ status: 'ready', element: result.element });
-          },
-        );
+        if (unavailable[id]) {
+          show({ status: 'message', text: 'This component cannot be isolated: ' + unavailable[id] });
+          return;
+        }
+        const entry = components[id];
+        if (!entry) {
+          show({ status: 'message', text: 'This component is not in the canvas map yet. Rescan, then reload.' });
+          return;
+        }
+        return entry.load().then((module) => {
+          if (cancelled) return;
+          const Component = entry.exportName === 'default' ? module.default : module[entry.exportName];
+          if (typeof Component !== 'function' && (typeof Component !== 'object' || Component === null)) {
+            show({ status: 'message', text: 'Export "' + entry.exportName + '" is not a React component.' });
+            return;
+          }
+          return snoopApplyIsolation(React, isolationPlans[id], Component, props, loadIsolationModule).then(
+            (result) => {
+              if (cancelled) return;
+              snoopReportIsolation(id, result);
+              show({ status: 'ready', element: result.element });
+            },
+          );
+        });
       })
       .catch((error) => {
-        if (!cancelled) setState({ status: 'message', text: 'Failed to load the component: ' + error.message });
-      });
+        show({ status: 'message', text: 'Failed to load the component: ' + error.message });
+      })
+      .finally(snoopCanvasReady);
     return () => {
       cancelled = true;
     };

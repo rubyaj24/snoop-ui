@@ -41,6 +41,13 @@ Snoop renders a story by mounting the linked component with the story's
 literal args, inside the same canvas and `isolation.providers` wrappers as the
 Canvas tab. This needs no Storybook package.
 
+The canvas URL carries only the component and the story id. The canvas fetches
+the args from `GET /__snoop/stories` on its own origin (with Next.js, the
+`withSnoop()` proxy provides `/__snoop`), so large args and large cookies do
+not grow the request line. Args over 1 MB are not previewed. A canvas served
+from a different origin than the Snoop server (an absolute-port setup) cannot
+reach the endpoint and shows a message saying so.
+
 A story is marked **needs Storybook to render**, with the reason, when it (or
 its meta) has:
 

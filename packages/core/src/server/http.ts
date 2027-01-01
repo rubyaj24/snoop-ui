@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { z } from 'zod';
 import { parseMeasuredPayload } from '../runtime/protocol.js';
 import type { IsolationConfig, SweepConfig } from '../schema/config.js';
 import type { Framework } from '../schema/session.js';
@@ -8,6 +9,7 @@ import { detectCapabilities } from './capabilities.js';
 import { resolveIsolation } from './isolation.js';
 import { createOriginSet, normalizeOrigin } from './origins.js';
 import type { ScanService } from './service.js';
+import { resolveStoryArgs } from './stories.js';
 import { runComponentTests } from './tests.js';
 
 export type NextFunction = (error?: unknown) => void;
@@ -67,6 +69,11 @@ export interface SnoopMiddlewareOptions {
 const API_PREFIX = '/__snoop';
 const MEASURED_PATH = `${API_PREFIX}/measured`;
 const TESTS_PATH = `${API_PREFIX}/tests`;
+const STORIES_PATH = `${API_PREFIX}/stories`;
+const StoriesQuerySchema = z.object({
+  component: z.string().min(1).max(2048),
+  story: z.string().min(1).max(2048),
+});
 const MAX_MEASURED_BODY_BYTES = 2 * 1024 * 1024;
 const DEFAULT_SWEEP: SweepConfig = { routes: [], maxRoutes: 20, settleMs: 800 };
 const MIME_TYPES = new Map<string, string>([
@@ -133,7 +140,8 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
     // Measured and tests endpoints are same-origin only: they never get CORS headers.
     const isMeasured = pathname === MEASURED_PATH;
     const isTests = pathname === TESTS_PATH;
-    const isLocalOnly = isMeasured || isTests;
+    const isStories = pathname === STORIES_PATH;
+    const isLocalOnly = isMeasured || isTests || isStories;
     const corsOrigin = isLocalOnly ? undefined : allowedCorsOrigin(req, allowedOrigins);
     if (isApiPath(pathname) && corsOrigin) {
       res.setHeader('Access-Control-Allow-Origin', corsOrigin);
@@ -166,13 +174,18 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
       return;
     }
 
+    if (isStories && req.method === 'GET') {
+      handleStoryArgs(req, res, options, forwardedHosts);
+      return;
+    }
+
     if (isMeasured && req.method !== 'GET' && req.method !== 'HEAD') {
       res.setHeader('Allow', 'POST');
       sendJson(res, req, 405, { error: 'Method not allowed' });
       return;
     }
 
-    if (isTests && req.method !== 'GET' && req.method !== 'HEAD') {
+    if ((isTests || isStories) && req.method !== 'GET' && req.method !== 'HEAD') {
       res.setHeader('Allow', 'GET, HEAD');
       sendJson(res, req, 405, { error: 'Method not allowed' });
       return;
@@ -275,6 +288,41 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
 
     sendJson(res, req, 404, { error: 'Not found' });
   };
+}
+
+/** `GET /__snoop/stories?component=<id>&story=<id>`: the literal args of one story. */
+function handleStoryArgs(
+  req: IncomingMessage,
+  res: ServerResponse,
+  options: SnoopMiddlewareOptions,
+  forwardedHosts?: ReadonlySet<string>,
+): void {
+  const origin = req.headers.origin;
+  if (origin !== undefined && !isSameHostOrigin(origin, effectiveHost(req, forwardedHosts))) {
+    sendJson(res, req, 403, { error: 'Cross-origin requests are not allowed' });
+    return;
+  }
+
+  const token = req.headers['x-snoop-token'];
+  if (typeof token !== 'string' || token !== options.service.token) {
+    sendJson(res, req, 401, { error: 'Missing or invalid session token' });
+    return;
+  }
+
+  const query = StoriesQuerySchema.safeParse(
+    Object.fromEntries(new URL(req.url ?? '/', 'http://snoop.local').searchParams),
+  );
+  if (!query.success) {
+    sendJson(res, req, 400, { error: 'Query must be ?component=<id>&story=<id>' });
+    return;
+  }
+
+  const result = resolveStoryArgs(
+    options.service.getSnapshot().manifest,
+    query.data.component,
+    query.data.story,
+  );
+  sendJson(res, req, result.status, result.body);
 }
 
 async function handleComponentTests(

@@ -138,4 +138,36 @@ function snoopReportIsolation(componentId, result) {
     }, '*');
   } catch {}
 }
+
+// A story is carried by id only (?story=<id>). Its args come from the Snoop
+// server, so the URL stays short however large the args are.
+async function snoopLoadStoryArgs(params) {
+  const story = params.get('story');
+  if (!story) return {};
+  const component = params.get('component') || '';
+  let token;
+  try {
+    const session = await fetch('/__snoop/session', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    if (!session.ok) throw new Error('HTTP ' + session.status);
+    token = (await session.json()).token;
+  } catch (cause) {
+    throw new Error('Could not reach the Snoop server from the canvas to load the story args (' + String(cause && cause.message || cause) + '). The canvas needs /__snoop on its own origin; with Next.js, withSnoop() provides it.');
+  }
+  const query = new URLSearchParams({ component, story });
+  const response = await fetch('/__snoop/stories?' + query.toString(), {
+    headers: { Accept: 'application/json', 'x-snoop-token': token },
+    cache: 'no-store',
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || 'Could not load the story args (HTTP ' + response.status + ').');
+  return body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args : {};
+}
+
+// Tells the dashboard the canvas document loaded and ran, whether it rendered
+// the component or a plain-language message.
+function snoopCanvasReady() {
+  try {
+    window.parent.postMessage({ source: 'snoop-canvas', type: 'ready' }, '*');
+  } catch {}
+}
 `;

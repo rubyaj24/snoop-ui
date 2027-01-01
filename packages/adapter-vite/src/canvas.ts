@@ -266,8 +266,8 @@ class CanvasErrorBoundary extends React.Component {
   }
 }
 
-function readProps() {
-  const raw = new URLSearchParams(location.search).get('props');
+function readUrlProps(params) {
+  const raw = params.get('props');
   if (!raw) return {};
   try {
     const parsed = JSON.parse(raw);
@@ -275,6 +275,12 @@ function readProps() {
   } catch {
     return {};
   }
+}
+
+// Story args come from the server; explicit props in the URL win over them.
+async function readProps() {
+  const params = new URLSearchParams(location.search);
+  return { ...(await snoopLoadStoryArgs(params)), ...readUrlProps(params) };
 }
 
 function showError(message) {
@@ -320,7 +326,7 @@ async function mount() {
       React,
       readIsolationPlan(),
       Component,
-      readProps(),
+      await readProps(),
       loadIsolationModule,
     );
     snoopReportIsolation(body.getAttribute('data-snoop-canvas-component'), result);
@@ -330,7 +336,7 @@ async function mount() {
   }
 }
 
-void mount();
+mount().finally(snoopCanvasReady);
 `;
 
 /**

@@ -22,23 +22,17 @@ export function storiesForComponent(
 }
 
 /**
- * Largest encoded `props` query Snoop puts in a canvas URL. Node rejects request
- * headers over ~16 KB with a 431, so stay well under it.
- * Seam: the prop-controls work adds a postMessage channel for large props; when
- * it lands, this cap can go and oversized args can travel that way instead.
+ * Largest serialized story args the server returns for a preview. Mirrors
+ * `MAX_STORY_ARGS_BYTES` in `@snoopui/core/server/stories.js` (a value import
+ * would pull server code into the dashboard bundle). The canvas URL carries
+ * only the story id, so the limit bounds the server response, never the URL.
  */
-export const MAX_CANVAS_QUERY_BYTES = 6000;
+export const MAX_STORY_ARGS_BYTES = 1024 * 1024;
 
-function canvasQuery(componentId: string, story: Story): string {
-  const params = new URLSearchParams({ component: componentId });
-  if (Object.keys(story.args).length > 0) params.set('props', JSON.stringify(story.args));
-  return params.toString();
-}
-
-/** Encoded size of the story's args in KB when they are too large for a URL, else null. */
+/** Serialized size of the story's args in KB when they are over the preview limit, else null. */
 export function argsTooLargeKb(story: Story): number | null {
-  const bytes = canvasQuery('', story).length;
-  return bytes > MAX_CANVAS_QUERY_BYTES ? Math.ceil(bytes / 1024) : null;
+  const bytes = JSON.stringify(story.args).length;
+  return bytes > MAX_STORY_ARGS_BYTES ? Math.ceil(bytes / 1024) : null;
 }
 
 /** Whether Snoop can render the story from the component and its literal args alone. */
@@ -60,10 +54,14 @@ export function blockedStoryText(story: Story): string {
   return `${story.limitations.length > 0 ? 'Needs Storybook to render. ' : ''}${limitationText(story)}`;
 }
 
-/** Canvas URL for a story, or null when its args are too large to carry in a URL. */
+/**
+ * Canvas URL for a story: the component and the story id only. The canvas
+ * fetches the args from `/__snoop/stories`, so the URL stays short. Null when
+ * the args are over the preview limit.
+ */
 export function storyCanvasUrl(base: string, componentId: string, story: Story): string | null {
   if (argsTooLargeKb(story) !== null) return null;
-  return `${base}?${canvasQuery(componentId, story)}`;
+  return `${base}?${new URLSearchParams({ component: componentId, story: story.id }).toString()}`;
 }
 
 export type CanvasLoadFailure = 'stale-plugin' | 'http-error' | null;
