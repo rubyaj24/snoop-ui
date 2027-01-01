@@ -79,6 +79,11 @@
       "import": "./dist/runtime/canvas-protocol.js",
       "default": "./dist/runtime/canvas-protocol.js"
     },
+    "./schema/scenario-limits.js": {
+      "types": "./dist/schema/scenario-limits.d.ts",
+      "import": "./dist/schema/scenario-limits.js",
+      "default": "./dist/schema/scenario-limits.js"
+    },
     "./runtime/protocol.js": {
       "types": "./dist/runtime/protocol.d.ts",
       "import": "./dist/runtime/protocol.js",
