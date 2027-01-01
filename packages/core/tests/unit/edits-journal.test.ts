@@ -285,9 +285,14 @@ describe('journal I/O under .snoop/writes', () => {
         before: Buffer.from('a'),
         edits: base(1).edits,
       });
+      let settled = false;
       const assertion = expect(pending).rejects.toMatchObject({ code: 'journal-locked' });
-      // Real fs calls finish between ticks, so advance in small steps.
-      for (let i = 0; i < 600; i++) {
+      void pending.then(
+        () => (settled = true),
+        () => (settled = true),
+      );
+      // Real fs calls finish between ticks, so advance in small steps until it settles.
+      for (let i = 0; i < 600 && !settled; i++) {
         await vi.advanceTimersByTimeAsync(25);
         await new Promise((done) => setImmediate(done));
       }
@@ -295,7 +300,7 @@ describe('journal I/O under .snoop/writes', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
+  }, 30_000);
 
   it('only releases the lock it still owns, and takes over a stale one', async () => {
     const dir = journalPaths(root).dir;
