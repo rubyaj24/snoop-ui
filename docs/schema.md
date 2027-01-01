@@ -220,6 +220,26 @@ read-only. `GET`, `PUT` and `DELETE /__snoop/scenarios?component=<id>` read, sav
 and remove them. The endpoint needs the session token, refuses cross-origin
 requests, and only writes under `.snoop/scenarios/`.
 
+`GET` and a successful `PUT` return `{ "scenarios": [...], "revision": "<id>" }`
+and the same value in an `ETag` header. The revision is `missing` when no file
+exists. A `PUT` must send the revision it last loaded in an `If-Match` header, so
+two dashboard pages cannot overwrite each other:
+
+| Status | Meaning                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------ |
+| 428    | `If-Match` is missing.                                                                     |
+| 412    | The file changed since that revision. Reload with `GET` and send the change again.         |
+| 409    | The file exists but cannot be read. The body has `unreadable: { reason, file, revision }`. |
+| 413    | The scenarios exceed 30 entries or 256 KB.                                                 |
+
+A `GET` on a file that cannot be read returns 200 with an `unreadable` object
+(`reason`, `file`, `message`) and an empty list. Nothing is overwritten. To start
+over, send a `PUT` with `"moveAside": true` and the unreadable revision. Snoop
+renames the file to `<file>.invalid-<n>.json`, never overwriting an earlier one,
+and then saves. The dashboard offers this as **Move aside and start fresh**.
+Saving an empty list removes the file. Saves from one dashboard page are queued, and
+a 412 reloads the list and replays the change by scenario name.
+
 ## Versioning
 
 Manifest, diagnostics, and style-index files carry an explicit version. A
