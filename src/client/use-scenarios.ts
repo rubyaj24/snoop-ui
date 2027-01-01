@@ -3,12 +3,20 @@ import { fetchWithTimeout } from './api.js';
 import { applicableOverrides, type ControlSpec, type Overrides } from './prop-controls-model.js';
 import {
   activeScenario,
-  applyChange,
   canAddScenario,
   skippedMessage,
   type Scenario,
   type ScenarioChange,
 } from './scenarios-model.js';
+import {
+  createSerialQueue,
+  fromResult,
+  runMoveAside,
+  runWrite,
+  type Confirmed,
+  type Result,
+  type SyncContext,
+} from './scenarios-sync.js';
 
 export interface ScenariosApi {
   /** Saved scenarios of the selected component. */
@@ -37,13 +45,6 @@ export interface ScenariosApi {
   moveAside(): Promise<void>;
 }
 
-interface Confirmed {
-  id: string;
-  list: Scenario[];
-  revision: string;
-  unreadable: string | null;
-}
-
 const EMPTY: Confirmed = { id: '', list: [], revision: '', unreadable: null };
 
 /**
@@ -67,7 +68,7 @@ export function useScenarios(
   const latest = useRef({ token, componentId });
   latest.current = { token, componentId };
   const confirmed = useRef<Confirmed>(EMPTY);
-  const queue = useRef<Promise<void>>(Promise.resolve());
+  const queue = useRef(createSerialQueue());
 
   const confirm = useCallback((next: Confirmed) => {
     confirmed.current = next;
@@ -96,7 +97,7 @@ export function useScenarios(
       const { token: current, componentId: id } = latest.current;
       if (!current || !id) return Promise.resolve();
       setPending((count) => count + 1);
-      const job = queue.current.then(async () => {
+      return queue.current(async () => {
         try {
           await run(current, id);
         } catch (cause) {
@@ -105,59 +106,33 @@ export function useScenarios(
           setPending((count) => count - 1);
         }
       });
-      queue.current = job;
-      return job;
     },
     [],
   );
 
+  const contextFor = useCallback(
+    (tokenNow: string, id: string): SyncContext => ({
+      id,
+      request: (method, payload) => request(tokenNow, id, method, payload),
+      confirmed: () => confirmed.current,
+      confirm,
+      isCurrent: () => latest.current.componentId === id,
+      show: (message) => {
+        if (latest.current.componentId === id) setError(message);
+      },
+    }),
+    [confirm],
+  );
+
   const write = useCallback(
     (change: ScenarioChange) =>
-      enqueue(async (tokenNow, id) => {
-        const show = (message: string | null) => {
-          if (latest.current.componentId === id) setError(message);
-        };
-        let base = confirmed.current;
-        if (base.id !== id) return;
-        if (base.unreadable) return show(base.unreadable);
-        for (let attempt = 0; attempt < 2; attempt += 1) {
-          const built = applyChange(base.list, change);
-          if (!built.ok) return show(built.error);
-          const result = await request(tokenNow, id, 'PUT', {
-            scenarios: built.list,
-            revision: base.revision,
-          });
-          if (result.status === 412) {
-            // Someone else saved first: reload, then replay this change by name.
-            const fresh = await request(tokenNow, id, 'GET');
-            base = fromResult(id, fresh);
-            if (latest.current.componentId === id) confirm(base);
-            if (base.unreadable) return show(base.unreadable);
-            continue;
-          }
-          if (latest.current.componentId === id) confirm(fromResult(id, result));
-          return show(null);
-        }
-        show('The saved scenarios changed again while saving. Try again.');
-      }),
-    [enqueue, confirm],
+      enqueue((tokenNow, id) => runWrite(contextFor(tokenNow, id), change)),
+    [enqueue, contextFor],
   );
 
   const moveAside = useCallback(
-    () =>
-      enqueue(async (tokenNow, id) => {
-        const base = confirmed.current;
-        if (base.id !== id || !base.unreadable) return;
-        const result = await request(tokenNow, id, 'PUT', {
-          scenarios: [],
-          revision: base.revision,
-          moveAside: true,
-        });
-        if (latest.current.componentId !== id) return;
-        confirm(fromResult(id, result));
-        setError(null);
-      }),
-    [enqueue, confirm],
+    () => enqueue((tokenNow, id) => runMoveAside(contextFor(tokenNow, id))),
+    [enqueue, contextFor],
   );
 
   const list = state.id === componentId ? state.list : NONE;
@@ -197,26 +172,6 @@ const NONE: Scenario[] = [];
 
 function messageOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : 'Could not reach Snoop.';
-}
-
-interface Result {
-  status: number;
-  scenarios: Scenario[];
-  revision: string;
-  unreadable?: { reason: string; file: string; message?: string };
-  error?: string;
-}
-
-function fromResult(id: string, result: Result): Confirmed {
-  return {
-    id,
-    list: result.scenarios,
-    revision: result.revision,
-    unreadable: result.unreadable
-      ? (result.unreadable.message ??
-        `The saved scenarios file can't be read: ${result.unreadable.reason}. Fix or move .snoop/scenarios/${result.unreadable.file} to save new scenarios.`)
-      : null,
-  };
 }
 
 /** 412 is returned to the caller; every other failure throws. */
