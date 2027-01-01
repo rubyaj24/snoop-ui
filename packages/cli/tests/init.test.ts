@@ -31,6 +31,8 @@ describe('initConfig', () => {
     const config = await readFile(result.path, 'utf8');
     expect(config).toContain("import { defineConfig } from 'snoop-ui';");
     expect(config).toContain('export default defineConfig({');
+    expect(config).toContain('**/*.stories.{js,jsx,ts,tsx}');
+    expect(config).toContain('**/*.story.{js,jsx,ts,tsx}');
     expect(await readFile(join(cwd, 'package.json'), 'utf8')).toBe('{"name":"app"}\n');
   });
 

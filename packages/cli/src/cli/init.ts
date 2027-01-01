@@ -14,7 +14,7 @@ const CONFIG_TEMPLATE = `import { defineConfig } from 'snoop-ui';
 
 export default defineConfig({
   // include: ['src/**/*.{jsx,tsx}'],
-  // exclude: ['**/*.stories.{js,jsx,ts,tsx}'],
+  // exclude: ['**/*.stories.{js,jsx,ts,tsx}', '**/*.story.{js,jsx,ts,tsx}'],
   // tokens: ['src/styles/tokens.css'],
 });
 `;

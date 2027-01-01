@@ -8,7 +8,7 @@ import { defineConfig } from 'snoop-ui';
 
 export default defineConfig({
   include: ['src/**/*.{jsx,tsx}'],
-  exclude: ['**/*.stories.{js,jsx,ts,tsx}'],
+  exclude: ['**/*.stories.{js,jsx,ts,tsx}', '**/*.story.{js,jsx,ts,tsx}'],
   tokens: ['src/styles/tokens.css'],
   tolerance: { px: 1 },
   layoutProximity: { px: 10 },
