@@ -255,9 +255,10 @@ async function providersUiChecks(label, page) {
     'the Isolated with wrappers status bar and stage badge',
     30_000,
   );
+  await page.waitFor(clickButtonIn('.inspector', 'Properties'), 'the Properties section');
   await page.waitFor(clickButtonIn('.inspector', 'Providers'), 'the Providers view');
   await page.waitFor(
-    `(() => { const t = document.querySelector('.inspector')?.innerText ?? ''; return t.includes('Providers and context') && t.includes('ThemeProvider') && t.includes('Applied \u00b7 1/2') && t.includes('DataProvider') && t.includes('Applied \u00b7 2/2') && t.includes('Not needed') && t.includes('View configuration'); })()`,
+    `(() => { const t = document.querySelector('.inspector')?.innerText ?? ''; return t.toLowerCase().includes('providers and context') && t.includes('ThemeProvider') && t.includes('Applied \u00b7 1/2') && t.includes('DataProvider') && t.includes('Applied \u00b7 2/2') && t.includes('Not needed') && t.includes('View configuration'); })()`,
     'the Providers and context panel',
     15_000,
   );
