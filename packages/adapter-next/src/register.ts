@@ -89,8 +89,8 @@ async function loadServerModule(): Promise<SnoopServerModule> {
 
 /**
  * Real on-disk paths of the server entry, best first. Exported for tests only.
- * Resolves `@snoopui/adapter-next` from the app dir, then through `snoop-ui`
- * (its dependency, which is not hoisted under pnpm), then falls back to
+ * Resolves `@snoopui/adapter-next` through `snoop-ui` first (its dependency,
+ * not hoisted under pnpm), then from the app dir, then falls back to
  * `metaUrlFile`.
  */
 export function serverEntryCandidates(appDir: string, metaUrlFile?: string): string[] {
@@ -108,9 +108,11 @@ export function serverEntryCandidates(appDir: string, metaUrlFile?: string): str
     }
   };
   const appPackageJson = nodePath.join(appDir, 'package.json');
-  add(tryResolve(appPackageJson, '@snoopui/adapter-next'));
+  // The copy `snoop-ui` depends on wins over a hoisted or direct copy, so the
+  // server always matches the wrapper's version.
   const snoopPackageJson = tryResolve(appPackageJson, 'snoop-ui/package.json');
   if (snoopPackageJson) add(tryResolve(snoopPackageJson, '@snoopui/adapter-next'));
+  add(tryResolve(appPackageJson, '@snoopui/adapter-next'));
   const resolved = found.filter(existsSync);
   // Kept even when missing: tests and unbundled runs may map it (e.g. `.ts`).
   if (metaUrlFile && !resolved.includes(metaUrlFile)) resolved.push(metaUrlFile);

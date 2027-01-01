@@ -251,3 +251,35 @@ describe('server entry under require()', () => {
     expect(typeof mod.getSnoopOptions).toBe('function');
   });
 });
+
+describe('server entry lookup order and diagnostics', () => {
+  async function tempDir(label: string): Promise<string> {
+    const { mkdtempSync, realpathSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    return realpathSync(mkdtempSync(`${tmpdir()}/snoop-${label}-`));
+  }
+
+  function writeAdapter(root: string, fs: typeof import('node:fs')): void {
+    fs.mkdirSync(`${root}/dist`, { recursive: true });
+    fs.writeFileSync(
+      `${root}/package.json`,
+      JSON.stringify({ name: '@snoopui/adapter-next', type: 'module', main: 'dist/index.js' }),
+    );
+    fs.writeFileSync(`${root}/dist/index.js`, 'export {};');
+  }
+
+  it('prefers the adapter reached through snoop-ui over a direct copy', async () => {
+    const fs = await import('node:fs');
+    const app = await tempDir('order');
+    fs.writeFileSync(`${app}/package.json`, '{"type":"module"}');
+    writeAdapter(`${app}/node_modules/@snoopui/adapter-next`, fs);
+    fs.mkdirSync(`${app}/node_modules/snoop-ui/node_modules/@snoopui`, { recursive: true });
+    fs.writeFileSync(`${app}/node_modules/snoop-ui/package.json`, '{"name":"snoop-ui"}');
+    writeAdapter(`${app}/node_modules/snoop-ui/node_modules/@snoopui/adapter-next`, fs);
+    const { serverEntryCandidates } = await import('../src/register.js');
+    expect(serverEntryCandidates(app)).toEqual([
+      `${app}/node_modules/snoop-ui/node_modules/@snoopui/adapter-next/dist/index.js`,
+      `${app}/node_modules/@snoopui/adapter-next/dist/index.js`,
+    ]);
+  });
+});
