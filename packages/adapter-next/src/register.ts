@@ -55,7 +55,9 @@ async function startSnoopServerIfNeeded(): Promise<void> {
 // Next requires to be the app dir), and `import.meta.url` is only the last
 // candidate for unbundled use.
 async function loadServerModule(): Promise<SnoopServerModule> {
-  const files = serverEntryCandidates(process.cwd(), metaUrlEntryFile());
+  const metaFile = metaUrlEntryFile();
+  const files = serverEntryCandidates(process.cwd(), metaFile);
+  const foundByName = files.some((file) => file !== metaFile);
   const failures: string[] = [];
   let lastError: unknown;
   for (const file of files) {
@@ -79,12 +81,15 @@ async function loadServerModule(): Promise<SnoopServerModule> {
   }
   throw new Error(
     'Snoop could not start its server, so /ui will not load (the proxy may answer 500 or ECONNREFUSED). ' +
-      (failures.length > 0
-        ? failures.join(' | ')
-        : `Could not find snoop-ui or @snoopui/adapter-next from ${process.cwd()}. Run Next from the app directory.`) +
+      (foundByName ? '' : notFoundHint() + (failures.length > 0 ? ' ' : '')) +
+      failures.join(' | ') +
       ' See docs/troubleshooting.md ("/ui returns 500 or ECONNREFUSED on Next.js").',
     { cause: lastError },
   );
+}
+
+function notFoundHint(): string {
+  return `Could not find snoop-ui or @snoopui/adapter-next from ${process.cwd()}. Run Next from the app directory.`;
 }
 
 /**
