@@ -115,7 +115,9 @@ export async function launchBrowser(binary: string): Promise<Browser> {
         throw new Error('The browser did not return a debugging URL');
       }
 
-      return createPage(target.webSocketDebuggerUrl);
+      const page = await createPage(target.webSocketDebuggerUrl);
+      await waitForLoad(page);
+      return page;
     },
 
     async close(): Promise<void> {
@@ -222,6 +224,29 @@ async function createPage(url: string): Promise<Page> {
       socket.close();
     },
   };
+}
+
+/**
+ * `/json/new` returns before the document finishes loading, so an early
+ * evaluate can run against about:blank or before the stylesheets are parsed.
+ * Wait for a real document (not about:blank) in the complete state.
+ */
+async function waitForLoad(page: Page): Promise<void> {
+  const deadline = Date.now() + 15_000;
+
+  while (Date.now() < deadline) {
+    const ready = await page.evaluate<boolean>(
+      `document.readyState === 'complete' && location.href !== 'about:blank'`,
+    );
+
+    if (ready) {
+      return;
+    }
+
+    await new Promise((done) => setTimeout(done, 25));
+  }
+
+  throw new Error('Timed out waiting for the browser page to load');
 }
 
 function waitForDevToolsPort(child: ChildProcess): Promise<number> {
