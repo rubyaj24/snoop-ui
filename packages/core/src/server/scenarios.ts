@@ -208,9 +208,17 @@ async function atomicWrite(target: string, text: string): Promise<void> {
 
 /** Renames a file that cannot be read to `<file>.invalid-<n>.json`; never overwrites one. */
 async function moveAsideFile(target: string): Promise<string | null> {
-  if ((await lstat(target)).isDirectory()) {
-    return `${basename(target)} is a folder, not a file. Move or remove it yourself, then save again.`;
+  try {
+    if (!(await lstat(target)).isDirectory()) return await linkAside(target);
+  } catch (error) {
+    // Already gone (another request moved it): nothing left to move aside.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
   }
+  return `${basename(target)} is a folder, not a file. Move or remove it yourself, then save again.`;
+}
+
+async function linkAside(target: string): Promise<string | null> {
   for (let n = 1; n < 1000; n += 1) {
     try {
       await link(target, `${target}.invalid-${n}.json`);

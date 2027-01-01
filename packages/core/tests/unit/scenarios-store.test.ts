@@ -341,4 +341,19 @@ describe('scenario store safety', () => {
     const removed = await deleteScenarios(dir, 'c', { ifMatch: read.revision, moveAside: true });
     expect(removed).toMatchObject({ ok: false, status: 409 });
   });
+
+  it('refuses cleanly (412) when the unreadable file vanished before the save', async () => {
+    const dir = await root();
+    const directory = join(dir, '.snoop', 'scenarios');
+    await mkdir(directory, { recursive: true });
+    await writeFile(file(dir, 'c'), 'broken');
+    const read = await readScenarios(dir, 'c');
+    await rm(file(dir, 'c'));
+    const result = await writeScenarios(dir, 'c', [{ name: 'A', overrides: {} }], {
+      ifMatch: read.revision,
+      moveAside: true,
+    });
+    // The revision no longer matches a missing file, so the save is refused cleanly.
+    expect(result).toMatchObject({ ok: false, status: 412 });
+  });
 });
