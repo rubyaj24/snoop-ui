@@ -1,8 +1,10 @@
 # snoop-ui
 
 [![npm version](https://img.shields.io/npm/v/snoop-ui)](https://www.npmjs.com/package/snoop-ui)
+[![npm downloads per week](https://img.shields.io/npm/dw/snoop-ui)](https://www.npmjs.com/package/snoop-ui)
 [![npm downloads per month](https://img.shields.io/npm/dm/snoop-ui)](https://www.npmjs.com/package/snoop-ui)
 [![total npm downloads](https://img.shields.io/npm/dt/snoop-ui)](https://www.npmjs.com/package/snoop-ui)
+[![Socket supply-chain security](https://badge.socket.dev/npm/package/snoop-ui)](https://socket.dev/npm/package/snoop-ui)
 
 A local-first React component workbench. It scans your project, lists every
 exported component, renders a selected component in isolation, shows its props,

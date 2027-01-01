@@ -15,8 +15,10 @@
 <p align="center">
   <a href="https://github.com/rubyaj24/snoop-ui/actions/workflows/ci.yml"><img src="https://github.com/rubyaj24/snoop-ui/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://www.npmjs.com/package/snoop-ui"><img src="https://img.shields.io/npm/v/snoop-ui" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/snoop-ui"><img src="https://img.shields.io/npm/dw/snoop-ui" alt="npm downloads per week" /></a>
   <a href="https://www.npmjs.com/package/snoop-ui"><img src="https://img.shields.io/npm/dm/snoop-ui" alt="npm downloads per month" /></a>
   <a href="https://www.npmjs.com/package/snoop-ui"><img src="https://img.shields.io/npm/dt/snoop-ui" alt="total npm downloads" /></a>
+  <a href="https://socket.dev/npm/package/snoop-ui"><img src="https://badge.socket.dev/npm/package/snoop-ui" alt="Socket supply-chain security" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" /></a>
 </p>
 
