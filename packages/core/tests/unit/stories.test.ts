@@ -1,0 +1,286 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ManifestSchema } from '../../src/schema/index.js';
+import { scanProject } from '../../src/scanner/index.js';
+import { analyzeStoryFile, readStorybookConfig } from '../../src/scanner/stories.js';
+
+const directories: string[] = [];
+
+async function project(files: Record<string, string>): Promise<string> {
+  const cwd = await mkdtemp(join(tmpdir(), 'snoop-stories-'));
+  directories.push(cwd);
+  for (const [path, contents] of Object.entries(files)) {
+    const target = join(cwd, path);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, contents, 'utf8');
+  }
+  return cwd;
+}
+
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((d) => rm(d, { recursive: true, force: true })));
+});
+
+const HASH = 'a'.repeat(64);
+function analyze(source: string, file = 'src/Button.stories.tsx') {
+  const result = analyzeStoryFile({ cwd: '/x', file, hash: HASH, source });
+  if (!result.analysis) throw new Error(result.error?.message ?? 'no analysis');
+  return result.analysis;
+}
+
+const button = `export function Button({ label, variant = 'primary' }: { label: string; variant?: string }) {
+  return <button className={variant}>{label}</button>;
+}
+`;
+
+describe('analyzeStoryFile', () => {
+  it('reads CSF3 meta and literal args, merging meta args under story args', () => {
+    const a = analyze(`
+import type { Meta, StoryObj } from '@storybook/react';
+import { Button } from './Button';
+const meta = { title: 'UI/Button', component: Button, args: { label: 'Go', variant: 'primary' }, argTypes: { variant: { control: 'select' } } } satisfies Meta<typeof Button>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+export const Primary: Story = {};
+export const Secondary: Story = { args: { variant: 'secondary', count: 2, nested: { a: [1, true, null] } } };
+export const WithHandler: Story = { args: { onClick: () => {}, label: 'Hi' } };
+`);
+    expect(a.format).toBe('csf3');
+    expect(a.title).toBe('UI/Button');
+    expect(a.componentLocal).toBe('Button');
+    expect(a.argTypes).toEqual({ variant: { control: 'select' } });
+    expect(a.stories.map((s) => s.exportName)).toEqual(['Primary', 'Secondary', 'WithHandler']);
+    expect(a.stories[0]?.args).toEqual({ label: 'Go', variant: 'primary' });
+    expect(a.stories[1]?.args).toEqual({
+      label: 'Go',
+      variant: 'secondary',
+      count: 2,
+      nested: { a: [1, true, null] },
+    });
+    expect(a.stories[2]?.args).toEqual({ label: 'Hi', variant: 'primary' });
+    expect(a.stories[2]?.skippedArgs).toEqual(['onClick']);
+    expect(a.stories[2]?.limitations).toEqual([]);
+  });
+
+  it('marks render, decorators, loaders and play as needing Storybook, with reasons', () => {
+    const a = analyze(`
+import { Button } from './Button';
+export default { component: Button, decorators: [withTheme] };
+export const Custom = { render: (args) => <div><Button {...args} /></div> };
+export const Plain = { render: (args) => <Button {...args} /> };
+export const Loaded = { loaders: [async () => ({})], play: async () => {} };
+`);
+    const [custom, plain, loaded] = a.stories;
+    expect(custom?.limitations.map((l) => l.kind)).toEqual(['decorators', 'render']);
+    expect(plain?.limitations.map((l) => l.kind)).toEqual(['decorators']);
+    expect(loaded?.limitations.map((l) => l.kind)).toEqual(['decorators', 'loaders', 'play']);
+    for (const limitation of custom?.limitations ?? []) expect(limitation.reason).not.toBe('');
+  });
+
+  it('reads CSF2 templates, assignments and storyName', () => {
+    const a = analyze(`
+import { Button } from './Button';
+export default { title: 'Button', component: Button };
+const Template = (args) => <Button {...args} />;
+export const Primary = Template.bind({});
+Primary.args = { label: 'One' };
+Primary.storyName = 'The primary';
+export const Fancy = (args) => <section><Button {...args} /></section>;
+export const Decorated = Template.bind({});
+Decorated.decorators = [x];
+`);
+    expect(a.format).toBe('csf2');
+    expect(a.stories[0]).toMatchObject({
+      name: 'The primary',
+      args: { label: 'One' },
+      limitations: [],
+    });
+    expect(a.stories[1]?.name).toBe('Fancy');
+    expect(a.stories[1]?.limitations.map((l) => l.kind)).toEqual(['render']);
+    expect(a.stories[2]?.limitations.map((l) => l.kind)).toEqual(['decorators']);
+  });
+
+  it('follows story spreads and honours excludeStories', () => {
+    const a = analyze(`
+import { Button } from './Button';
+export default { component: Button, excludeStories: /^helper/ };
+export const Primary = { args: { label: 'A', variant: 'p' } };
+export const Secondary = { ...Primary, args: { ...Primary.args, variant: 's' } };
+export const helperData = { args: {} };
+export const WithIcon_Left = { name: 'Icon left' };
+`);
+    expect(a.stories.map((s) => s.exportName)).toEqual(['Primary', 'Secondary', 'WithIcon_Left']);
+    expect(a.stories[1]?.args).toEqual({ label: 'A', variant: 's' });
+    expect(a.stories[2]?.name).toBe('Icon left');
+  });
+
+  it('derives a display name from the export name', () => {
+    const a = analyze(`export default {}; export const LongLabelButton = {};`);
+    expect(a.stories[0]?.name).toBe('Long Label Button');
+  });
+
+  it('reports a syntax error instead of throwing', () => {
+    const result = analyzeStoryFile({
+      cwd: '/x',
+      file: 'a.stories.tsx',
+      hash: HASH,
+      source: 'export const = ;',
+    });
+    expect(result.analysis).toBeUndefined();
+    expect(result.error?.code).toBe('storybook/parse');
+  });
+});
+
+describe('readStorybookConfig', () => {
+  it('reads string and object entries relative to .storybook', async () => {
+    const cwd = await project({
+      '.storybook/main.ts': `
+import type { StorybookConfig } from '@storybook/react-vite';
+const config: StorybookConfig = {
+  stories: ['../src/**/*.stories.@(ts|tsx)', { directory: '../lib', files: '*.story.tsx' }, '!../src/skip/**'],
+  framework: '@storybook/react-vite',
+};
+export default config;
+`,
+    });
+    const config = await readStorybookConfig(cwd);
+    expect(config).toMatchObject({
+      status: 'read',
+      configFile: '.storybook/main.ts',
+      globs: ['lib/*.story.tsx', 'src/**/*.stories.@(ts|tsx)'],
+      ignore: ['src/skip/**'],
+    });
+  });
+
+  it('reads module.exports in main.cjs and defineMain wrappers', async () => {
+    const cjs = await project({
+      '.storybook/main.cjs': `module.exports = { stories: ['../a/*.stories.js'] };`,
+    });
+    expect((await readStorybookConfig(cjs)).globs).toEqual(['a/*.stories.js']);
+    const mts = await project({
+      '.storybook/main.ts': `export default defineMain({ stories: ['../b/*.stories.tsx'] });`,
+    });
+    expect((await readStorybookConfig(mts)).globs).toEqual(['b/*.stories.tsx']);
+  });
+
+  it('falls back with a warning when stories are computed or the file does not parse', async () => {
+    const computed = await project({
+      '.storybook/main.js': `export default { stories: [join(process.cwd(), 'x')] };`,
+    });
+    const a = await readStorybookConfig(computed);
+    expect(a.status).toBe('unparseable');
+    expect(a.warning).toMatch(/default story file patterns/);
+    const broken = await project({ '.storybook/main.ts': `export default {{{` });
+    expect((await readStorybookConfig(broken)).status).toBe('unparseable');
+  });
+
+  it('reports none when there is no config', async () => {
+    expect((await readStorybookConfig(await project({ 'a.txt': '' }))).status).toBe('none');
+  });
+});
+
+describe('scanProject storybook', () => {
+  const stories = `import { Button } from './Button';
+export default { title: 'Button', component: Button, args: { label: 'Go' } };
+export const Primary = {};
+export const Secondary = { args: { variant: 'secondary' } };
+`;
+
+  it('links EXTRACTED through the meta.component import and is deterministic', async () => {
+    const cwd = await project({
+      'src/components/Button.tsx': button,
+      'src/components/Button.stories.tsx': stories,
+    });
+    const first = await scanProject({ cwd, cache: false });
+    const second = await scanProject({ cwd, cache: true });
+    const third = await scanProject({ cwd, cache: true });
+    expect(ManifestSchema.safeParse(first.manifest).success).toBe(true);
+    expect(third.stats.cachedFiles).toBeGreaterThan(0);
+    expect(JSON.stringify(second.manifest)).toBe(JSON.stringify(first.manifest));
+    expect(JSON.stringify(third.manifest)).toBe(JSON.stringify(first.manifest));
+
+    const buttonNode = first.manifest.nodes.find((n) => n.name === 'Button');
+    const file = first.manifest.storybook?.files[0];
+    expect(first.manifest.storybook?.configStatus).toBe('none');
+    expect(file).toMatchObject({
+      file: 'src/components/Button.stories.tsx',
+      componentId: buttonNode?.id,
+      confidence: 'EXTRACTED',
+    });
+    expect(file?.stories.map((s) => s.name)).toEqual(['Primary', 'Secondary']);
+    // Story files are not components.
+    expect(first.manifest.nodes.every((n) => !n.file.includes('.stories.'))).toBe(true);
+  });
+
+  it('links INFERRED by file name when meta has no component', async () => {
+    const cwd = await project({
+      'src/components/Button.tsx': button,
+      'src/components/Button.stories.tsx': `export default { title: 'UI/Button' };\nexport const Primary = { args: { label: 'x' } };\n`,
+    });
+    const { manifest } = await scanProject({ cwd, cache: false });
+    expect(manifest.storybook?.files[0]).toMatchObject({ confidence: 'INFERRED' });
+    expect(manifest.storybook?.files[0]?.componentId).toBe(
+      manifest.nodes.find((n) => n.name === 'Button')?.id,
+    );
+  });
+
+  it('leaves unmatched story files unlinked', async () => {
+    const cwd = await project({
+      'src/components/Button.tsx': button,
+      'src/Other.stories.tsx': `export default { title: 'Other' };\nexport const A = {};\n`,
+    });
+    const { manifest } = await scanProject({ cwd, cache: false });
+    expect(manifest.storybook?.files[0]?.componentId).toBeUndefined();
+  });
+
+  it('uses the main.ts globs and ignores node_modules', async () => {
+    const cwd = await project({
+      '.storybook/main.ts': `export default { stories: ['../src/**/*.stories.tsx'] };`,
+      'src/components/Button.tsx': button,
+      'src/components/Button.stories.tsx': stories,
+      'stories/Other.stories.tsx': `export default {}; export const A = {};`,
+      'node_modules/pkg/Bad.stories.tsx': `export default {}; export const A = {};`,
+    });
+    const { manifest, diagnostics: _d } = await scanProject({ cwd, cache: false });
+    expect(manifest.storybook?.configStatus).toBe('read');
+    expect(manifest.storybook?.configFile).toBe('.storybook/main.ts');
+    expect(manifest.storybook?.files.map((f) => f.file)).toEqual([
+      'src/components/Button.stories.tsx',
+    ]);
+  });
+
+  it('warns and falls back to file patterns when main.ts is not static', async () => {
+    const cwd = await project({
+      '.storybook/main.ts': `export default { stories: getStories() };`,
+      'src/components/Button.tsx': button,
+      'src/components/Button.stories.tsx': stories,
+    });
+    const { manifest } = await scanProject({ cwd, cache: false });
+    expect(manifest.storybook?.configStatus).toBe('unparseable');
+    expect(manifest.storybook?.files).toHaveLength(1);
+    expect(manifest.errors.some((e) => e.code === 'storybook/config')).toBe(true);
+  });
+
+  it('turns one broken story file into a warning and keeps the rest', async () => {
+    const cwd = await project({
+      'src/components/Button.tsx': button,
+      'src/components/Button.stories.tsx': stories,
+      'src/Broken.stories.tsx': 'export const = ;',
+    });
+    const { manifest } = await scanProject({ cwd, cache: false });
+    expect(manifest.storybook?.files.map((f) => f.file)).toEqual([
+      'src/components/Button.stories.tsx',
+    ]);
+    expect(manifest.errors).toContainEqual(
+      expect.objectContaining({ code: 'storybook/parse', file: 'src/Broken.stories.tsx' }),
+    );
+  });
+
+  it('omits the storybook block when the project has none', async () => {
+    const cwd = await project({ 'src/components/Button.tsx': button });
+    const { manifest } = await scanProject({ cwd, cache: false });
+    expect('storybook' in manifest).toBe(false);
+  });
+});

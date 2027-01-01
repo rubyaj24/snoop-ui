@@ -30,10 +30,13 @@ import { ALWAYS_IGNORED, matchesAnyGlob } from '../utils/globs.js';
 import { relativePosix, sanitizeMessage, toPosixPath } from '../utils/paths.js';
 import { analyzeFile } from './analyze.js';
 import { createImportResolver } from './resolve.js';
+import { analyzeStoryFile, findStoryFiles, linkStoryFile, readStorybookConfig } from './stories.js';
+import type { StorybookInfo } from '../schema/stories.js';
 import { loadTsconfigPaths } from './tsconfig-paths.js';
 import {
   SCANNER_CACHE_VERSION,
   ScannerCacheSchema,
+  type StoryFileAnalysis,
   type ComponentAnalysis,
   type FileAnalysis,
   type ReExport,
@@ -154,8 +157,10 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
   const analyses = results.flatMap((result) => (result.analysis ? [result.analysis] : []));
   const errors = results.flatMap((result) => (result.error ? [result.error] : []));
 
+  const storyAnalyses = await analyzeStories({ cwd, cache, errors });
+
   if (useCache) {
-    await writeCache(cachePath, analyses);
+    await writeCache(cachePath, analyses, storyAnalyses);
   }
 
   const componentIds = new Map<ComponentAnalysis, string>();
@@ -625,6 +630,18 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
     });
   });
 
+  const storybook = await discoverStorybook({
+    cwd,
+    analyses: storyAnalyses.analyses,
+    config: storyAnalyses.config,
+    nodes,
+    resolveComponent: (storyFile, binding) => {
+      const target = resolveImport(storyFile, binding.source);
+      const resolved = target ? resolveExport(target, binding.imported) : null;
+      return resolved ? componentIds.get(resolved.component) : undefined;
+    },
+  });
+
   const manifest = ManifestSchema.parse(
     sortManifest({
       version: MANIFEST_VERSION,
@@ -637,6 +654,7 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
       deadComponents,
       unusedExports,
       jsxBlocks,
+      ...(storybook ? { storybook } : {}),
       cascade: [],
       impactGraph: {
         tokenToRules: {},
@@ -775,7 +793,11 @@ async function readCache(path: string): Promise<ScannerCache | undefined> {
   }
 }
 
-async function writeCache(path: string, analyses: readonly FileAnalysis[]): Promise<void> {
+async function writeCache(
+  path: string,
+  analyses: readonly FileAnalysis[],
+  stories: { analyses: readonly StoryFileAnalysis[] },
+): Promise<void> {
   try {
     await mkdir(dirname(path), { recursive: true });
 
@@ -787,6 +809,11 @@ async function writeCache(path: string, analyses: readonly FileAnalysis[]): Prom
     const payload: ScannerCache = {
       version: SCANNER_CACHE_VERSION,
       files,
+      stories: Object.fromEntries(
+        [...stories.analyses]
+          .sort((a, b) => compare(a.file, b.file))
+          .map((analysis) => [analysis.file, analysis]),
+      ),
     };
     const temporaryPath = `${path}.tmp`;
 
@@ -795,6 +822,80 @@ async function writeCache(path: string, analyses: readonly FileAnalysis[]): Prom
   } catch {
     // The cache is an optimization. A read-only or full disk must not fail a scan.
   }
+}
+
+/** Read `.storybook/main.*` and analyze every story file. Failures are per file warnings. */
+async function analyzeStories(input: {
+  cwd: string;
+  cache: ScannerCache | undefined;
+  errors: ScanError[];
+}): Promise<{
+  config: Awaited<ReturnType<typeof readStorybookConfig>>;
+  analyses: StoryFileAnalysis[];
+}> {
+  const { cwd, cache, errors } = input;
+  const config = await readStorybookConfig(cwd);
+  if (config.warning && config.configFile) {
+    errors.push({ code: 'storybook/config', file: config.configFile, message: config.warning });
+  }
+
+  const files = await findStoryFiles(cwd, config);
+  const results = await mapLimit<string, StoryFileAnalysis | undefined>(
+    files,
+    READ_CONCURRENCY,
+    async (file) => {
+      let source: string;
+      try {
+        source = await readFile(resolve(cwd, file), 'utf8');
+      } catch (error) {
+        errors.push({
+          code: 'storybook/read',
+          file,
+          message: sanitizeMessage(
+            error instanceof Error ? error.message : 'Could not read file',
+            cwd,
+          ),
+        });
+        return undefined;
+      }
+      const hash = hashSource(source);
+      const cached = cache?.stories[file];
+      if (cached && cached.hash === hash) return cached;
+      const analyzed = analyzeStoryFile({ cwd, file, hash, source });
+      if (analyzed.error) {
+        errors.push(analyzed.error);
+      }
+      return analyzed.analysis;
+    },
+  );
+
+  return {
+    config,
+    analyses: results.flatMap((analysis) => (analysis ? [analysis] : [])),
+  };
+}
+
+/** The manifest `storybook` block, or undefined when the project has no Storybook. */
+async function discoverStorybook(input: {
+  cwd: string;
+  analyses: readonly StoryFileAnalysis[];
+  config: Awaited<ReturnType<typeof readStorybookConfig>>;
+  nodes: readonly ComponentNode[];
+  resolveComponent: Parameters<typeof linkStoryFile>[1]['resolveComponent'];
+}): Promise<StorybookInfo | undefined> {
+  const { analyses, config, nodes, resolveComponent } = input;
+  if (!config.configFile && analyses.length === 0) return undefined;
+
+  const files = analyses
+    .map((analysis) => linkStoryFile(analysis, { nodes, resolveComponent }))
+    .sort((a, b) => compare(a.file, b.file));
+
+  return {
+    ...(config.configFile ? { configFile: config.configFile } : {}),
+    configStatus: config.status,
+    globs: config.globs,
+    files,
+  };
 }
 
 function hashSource(source: string): string {

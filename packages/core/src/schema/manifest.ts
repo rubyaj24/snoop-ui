@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ConfidenceSchema, PosixPathSchema, RangeSchema, compareStrings } from './common.js';
+import { StorybookInfoSchema } from './stories.js';
 import { MANIFEST_VERSION } from './version.js';
 
 export const PropSchema = z.object({
@@ -199,6 +200,8 @@ export const ManifestSchema = z.object({
   deadComponents: z.array(DeadComponentSchema).default([]),
   unusedExports: z.array(UnusedExportSchema).default([]),
   jsxBlocks: z.array(ManifestJsxBlockSchema).default([]),
+  /** Static Storybook discovery. Omitted when the project has no `.storybook/` and no story files. */
+  storybook: StorybookInfoSchema.optional(),
   cascade: z.array(CascadeEntrySchema).default([]),
   impactGraph: ImpactGraphSchema.default({
     tokenToRules: {},

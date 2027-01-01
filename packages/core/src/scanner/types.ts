@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ConfidenceSchema, PosixPathSchema, RangeSchema } from '../schema/common.js';
+import { StorySchema } from '../schema/stories.js';
 import { IsolationNeedSchema, IsolationLimitationSchema, PropSchema } from '../schema/manifest.js';
 
 /**
@@ -113,10 +114,26 @@ export const FileAnalysisSchema = z.object({
 });
 export type FileAnalysis = z.infer<typeof FileAnalysisSchema>;
 
-export const SCANNER_CACHE_VERSION = 7 as const;
+/** Cached analysis of one story file. Linking to components happens per scan. */
+export const StoryFileAnalysisSchema = z.object({
+  file: PosixPathSchema,
+  hash: z.string().regex(/^[a-f0-9]{64}$/),
+  format: z.enum(['csf2', 'csf3']),
+  title: z.string().min(1).optional(),
+  /** Local identifier of `meta.component`. */
+  componentLocal: z.string().min(1).optional(),
+  imports: z.array(ImportBindingSchema),
+  argTypes: z.record(z.string(), z.json()).default({}),
+  stories: z.array(StorySchema),
+});
+export type StoryFileAnalysis = z.infer<typeof StoryFileAnalysisSchema>;
+
+export const SCANNER_CACHE_VERSION = 8 as const;
 
 export const ScannerCacheSchema = z.object({
   version: z.literal(SCANNER_CACHE_VERSION),
   files: z.record(PosixPathSchema, FileAnalysisSchema),
+  /** Story files, analyzed separately from components. */
+  stories: z.record(PosixPathSchema, StoryFileAnalysisSchema).default({}),
 });
 export type ScannerCache = z.infer<typeof ScannerCacheSchema>;

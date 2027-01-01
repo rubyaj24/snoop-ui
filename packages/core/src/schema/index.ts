@@ -4,5 +4,6 @@ export * from './diagnostics.js';
 export * from './edits.js';
 export * from './manifest.js';
 export * from './session.js';
+export * from './stories.js';
 export * from './styles.js';
 export * from './version.js';
