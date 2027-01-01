@@ -10,6 +10,26 @@ export const WRITE_LIMITS = {
   maxFileBytes: 2 * 1024 * 1024,
 } as const;
 
+/**
+ * A POSIX path relative to the project root. Absolute paths, drive letters,
+ * backslashes, NUL and `.`/`..` segments are rejected so a request or a
+ * tampered journal cannot point outside the project. Consumers must still
+ * resolve against the root and assert containment before touching a file.
+ */
+export const RelativePathSchema = z
+  .string()
+  .min(1)
+  .max(1024)
+  .refine(
+    (value) =>
+      !value.includes('\\') &&
+      !value.includes('\0') &&
+      !value.startsWith('/') &&
+      !/^[A-Za-z]:/.test(value) &&
+      value.split('/').every((part) => part !== '' && part !== '.' && part !== '..'),
+    'expected a relative POSIX path inside the project',
+  );
+
 const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'expected a lowercase SHA-256 hex digest');
 
 export const EditValueSchema = z.union([z.string(), z.number(), z.boolean()]);
@@ -26,7 +46,7 @@ export const EditRequestSchema = z.strictObject({
   /** Client-generated id, stable for one pending edit. */
   id: z.string().min(1).max(128),
   /** POSIX path relative to the project root. */
-  file: z.string().min(1).max(1024),
+  file: RelativePathSchema,
   /** `data-snoop-src` value of the target element (`file:line:col`). */
   target: z.strictObject({ src: z.string().min(1).max(1100) }),
   kind: EditKindSchema,
@@ -48,7 +68,7 @@ export const WriteEntrySchema = z.strictObject({
   /** Monotonic id such as `w0001`. Never reused, even after eviction. */
   id: z.string().regex(/^w\d{4,}$/),
   /** POSIX path relative to the project root. */
-  file: z.string().min(1),
+  file: RelativePathSchema,
   /** SHA-256 of the exact original bytes. Names the blob that undo restores. */
   beforeHash: Sha256Schema,
   /** SHA-256 of the exact bytes Snoop wrote. Undo requires the file to match. */

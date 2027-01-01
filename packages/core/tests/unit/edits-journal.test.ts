@@ -20,7 +20,7 @@ import {
   writeFileAtomic,
 } from '../../src/edits/journal.js';
 import { sha256Hex } from '../../src/edits/hash.js';
-import { WRITE_LIMITS, WriteJournalSchema } from '../../src/schema/edits.js';
+import { EditRequestSchema, WRITE_LIMITS, WriteJournalSchema } from '../../src/schema/edits.js';
 import type { WriteEntry } from '../../src/schema/edits.js';
 
 const hash = (n: number) => sha256Hex(`blob-${n}`);
@@ -33,6 +33,35 @@ const base = (n: number, file = 'src/A.tsx') => ({
 });
 
 describe('journal schema', () => {
+  it('rejects file paths that could leave the project', () => {
+    const { journal } = appendEntry(emptyJournal(), base(1));
+    for (const file of [
+      '/etc/passwd',
+      '../x.tsx',
+      'a/../../x',
+      'a\\b.tsx',
+      'C:/x.tsx',
+      'a/./b',
+      'a//b',
+      'a\0b',
+    ]) {
+      expect(() =>
+        WriteJournalSchema.parse({ ...journal, entries: [{ ...journal.entries[0], file }] }),
+      ).toThrow();
+    }
+    expect(() =>
+      EditRequestSchema.parse({
+        id: 'e',
+        file: '../x',
+        target: { src: 'a:1:1' },
+        kind: 'style',
+        name: 'c',
+        from: null,
+        to: 1,
+      }),
+    ).toThrow();
+  });
+
   it('accepts a journal and rejects unknown keys, bad hashes and timestamps', () => {
     const { journal } = appendEntry(emptyJournal(), base(1));
     expect(WriteJournalSchema.parse(journal)).toEqual(journal);
@@ -186,6 +215,48 @@ describe('journal I/O under .snoop/writes', () => {
     await expect(readBlob(root, id)).rejects.toMatchObject({ code: 'blob-corrupt' });
     await rm(join(journalPaths(root).blobs, `${id}.bin`));
     await expect(readBlob(root, id)).rejects.toMatchObject({ code: 'blob-missing' });
+  });
+
+  it('rewrites an existing blob whose content no longer matches its hash', async () => {
+    const bytes = Buffer.from('original');
+    const id = await writeBlob(root, bytes);
+    const path = join(journalPaths(root).blobs, `${id}.bin`);
+    await writeFile(path, 'trunc');
+    expect(await writeBlob(root, bytes)).toBe(id);
+    expect((await readBlob(root, id)).equals(bytes)).toBe(true);
+  });
+
+  it('sweeps orphan blobs and cleans up a blob when the journal cannot be written', async () => {
+    const stray = await writeBlob(root, Buffer.from('stray'));
+    await recordWrite(root, {
+      file: 'src/A.tsx',
+      afterHash: hash(1),
+      before: Buffer.from('kept'),
+      edits: base(1).edits,
+    });
+    const names = await readdir(journalPaths(root).blobs);
+    expect(names).toEqual([`${sha256Hex('kept')}.bin`]);
+    expect(names).not.toContain(`${stray}.bin`);
+
+    // A corrupt journal fails the record and leaves nothing beyond a blob the
+    // next successful record sweeps.
+    await writeFile(journalPaths(root).journal, 'nope');
+    await expect(
+      recordWrite(root, {
+        file: 'src/A.tsx',
+        afterHash: hash(2),
+        before: Buffer.from('second'),
+        edits: base(1).edits,
+      }),
+    ).rejects.toMatchObject({ code: 'journal-corrupt' });
+    await rm(journalPaths(root).journal);
+    await recordWrite(root, {
+      file: 'src/A.tsx',
+      afterHash: hash(3),
+      before: Buffer.from('third'),
+      edits: base(1).edits,
+    });
+    expect(await readdir(journalPaths(root).blobs)).toEqual([`${sha256Hex('third')}.bin`]);
   });
 
   it('refuses a blob reference that is not a SHA-256', async () => {

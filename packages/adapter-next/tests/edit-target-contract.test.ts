@@ -43,4 +43,19 @@ describe('Next loader tagging and the edit planner', () => {
     });
     expect(names).toEqual(['<ma', '<h1', '<p ']);
   });
+
+  it('resolves a line-1 element when the file starts with a BOM', async () => {
+    const source = '\uFEFF<section className="card"><p className="body">x</p></section>;\n';
+    const tagged = await tagWithLoader(source, 'src/app/bom.tsx');
+    const values = [...tagged.matchAll(/data-snoop-src="([^"]+)"/g)].map((m) => m[1]!);
+    expect(values).toHaveLength(2);
+    const ast = parseForEdit(source, 'src/app/bom.tsx');
+    const names = values.map((value) => {
+      const [, line, col] = /^.+:(\d+):(\d+)$/.exec(value)!;
+      const found = findOpeningElements(ast, Number(line), Number(col));
+      expect(found).toHaveLength(1);
+      return source.slice(found[0]!.start!, found[0]!.start! + 3);
+    });
+    expect(names).toEqual(['<se', '<p ']);
+  });
 });

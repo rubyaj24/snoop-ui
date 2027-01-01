@@ -453,7 +453,9 @@ function resolveStyle(attribute: JSXAttribute, source: string, edit: EditRequest
   const properties = object.properties.filter(
     (member): member is ObjectProperty => member.type === 'ObjectProperty',
   );
-  const target = [...properties].reverse().find((member) => keyName(member) === edit.name);
+  const target = [...properties]
+    .reverse()
+    .find((member) => sameStyleKey(keyName(member), edit.name));
 
   if (!target) {
     if (edit.from !== null) {
@@ -531,6 +533,18 @@ function readStyleLiteral(node: Node, source: string): StyleLiteral | null {
     return { value: node.quasis[0]?.value.cooked ?? '', start, end, quote: '`' };
   }
   return null;
+}
+
+/** `'background-color'` and `backgroundColor` name the same CSS property. */
+function sameStyleKey(existing: string | null, name: string): boolean {
+  if (existing === null) return false;
+  if (existing === name) return true;
+  return camelCaseKey(existing) === camelCaseKey(name);
+}
+
+function camelCaseKey(key: string): string {
+  if (key.startsWith('--')) return key;
+  return key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 
 function keyName(property: ObjectProperty): string | null {

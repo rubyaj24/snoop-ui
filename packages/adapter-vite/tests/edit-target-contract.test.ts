@@ -40,4 +40,19 @@ describe('Vite tagging and the edit planner', () => {
     });
     expect(names).toEqual(['<se', '<h2', '<p ']);
   });
+
+  it('resolves a line-1 element when the file starts with a BOM', () => {
+    const source = '\uFEFF<section className="card"><p className="body">x</p></section>;\n';
+    const tagged = tagWithVitePlugin(source, 'src/Bom.tsx');
+    const values = [...tagged.matchAll(/data-snoop-src="([^"]+)"/g)].map((m) => m[1]!);
+    expect(values).toHaveLength(2);
+    const ast = parseForEdit(source, 'src/Bom.tsx');
+    const names = values.map((value) => {
+      const [, line, col] = /^.+:(\d+):(\d+)$/.exec(value)!;
+      const found = findOpeningElements(ast, Number(line), Number(col));
+      expect(found).toHaveLength(1);
+      return source.slice(found[0]!.start!, found[0]!.start! + 3);
+    });
+    expect(names).toEqual(['<se', '<p ']);
+  });
 });

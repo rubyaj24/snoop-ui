@@ -224,6 +224,26 @@ describe('planEdits: spread and duplicate attributes', () => {
   });
 });
 
+describe('planEdits: BOM through the tagging transform', () => {
+  it('resolves a line-1 element tagged from BOM text', () => {
+    const source = '\uFEFF<div className="a">x</div>;\n';
+    const tagged = tagSource(source, { file: FILE }).code;
+    const value = /data-snoop-src="([^"]+)"/.exec(tagged)?.[1];
+    expect(value).toBeDefined();
+    const result = plan(source, {
+      id: 'e1',
+      file: FILE,
+      target: { src: value! },
+      kind: 'className',
+      name: 'className',
+      from: 'a',
+      to: 'b',
+    });
+    expect(result.outcomes[0]).toMatchObject({ status: 'writable' });
+    expect(result.newSource).toBe('\uFEFF<div className="b">x</div>;\n');
+  });
+});
+
 describe('planEdits: style objects', () => {
   const style = (body: string) => `const A = () => <div style={${body}}>x</div>;\n`;
 
@@ -250,6 +270,27 @@ describe('planEdits: style objects', () => {
     expect(a.newSource).toBe(style(`{ 'margin-top': -8, "--x": '1px' }`));
     const b = plan(source, edit(source, '<div', { kind: 'style', name: '--x', to: '2px' }));
     expect(b.newSource).toBe(style(`{ 'margin-top': -4, "--x": '2px' }`));
+  });
+
+  it('treats a quoted kebab-case key as the camelCase property and keeps its spelling', () => {
+    const source = style(`{ 'background-color': 'red', margin: 4 }`);
+    const result = plan(
+      source,
+      edit(source, '<div', { kind: 'style', name: 'backgroundColor', from: 'red', to: 'blue' }),
+    );
+    expect(result.newSource).toBe(style(`{ 'background-color': 'blue', margin: 4 }`));
+    expect(result.newSource).not.toContain('backgroundColor');
+  });
+
+  it('replaces one property and inserts another on the same object', () => {
+    const source = style(`{ color: 'red', margin: 4 }`);
+    const result = plan(
+      source,
+      edit(source, '<div', { id: 'a', kind: 'style', name: 'margin', from: 4, to: 8 }),
+      edit(source, '<div', { id: 'b', kind: 'style', name: 'padding', to: 2 }),
+    );
+    expect(result.newSource).toBe(style(`{ color: 'red', margin: 8, padding: 2 }`));
+    expect(result.outcomes.map((o) => o.status)).toEqual(['writable', 'writable']);
   });
 
   it('replaces the last of duplicate keys, which is the winner', () => {

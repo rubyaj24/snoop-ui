@@ -22,7 +22,8 @@
           },
           "file": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 1024
           },
           "beforeHash": {
             "type": "string",

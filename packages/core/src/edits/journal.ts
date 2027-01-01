@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, open, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { WRITE_LIMITS, WriteJournalSchema } from '../schema/edits.js';
 import type { WriteEntry, WriteJournal, WriteStatus } from '../schema/edits.js';
 import { sha256Hex } from './hash.js';
@@ -16,6 +16,12 @@ import { sha256Hex } from './hash.js';
  * Everything here reads and writes only below `<root>/.snoop/writes`. Nothing
  * in this module touches a project source file; applying and undoing a write
  * is a later slice that builds on these helpers.
+ *
+ * Locking: read-modify-write cycles are serialised in process by a promise
+ * chain and across processes by a best-effort lock file (`.lock`, exclusive
+ * create, stale after 30 s). The lock file is advisory. A process that stalls
+ * for longer than the stale timeout can lose it, so concurrent dev servers on
+ * one root are supported, but not against adversarial timing.
  */
 
 export class JournalError extends Error {
@@ -97,6 +103,12 @@ export function blobBytes(journal: WriteJournal): number {
 /**
  * An entry is live while it can still be undone: it was applied and no later
  * applied entry changed the same file. Live entries are evicted last.
+ *
+ * Undo is a stack per file: a superseded entry becomes undoable again only
+ * after the later entry is undone. Eviction under the caps may therefore drop
+ * a superseded entry, and the later entry's undo then restores the state
+ * between the two writes, not the original. This is deliberate and bounded by
+ * the 50-entry cap.
  */
 export function isLiveEntry(journal: WriteJournal, entry: WriteEntry): boolean {
   if (entry.status !== 'applied') {
@@ -169,6 +181,20 @@ export async function readJournal(root: string): Promise<WriteJournal> {
   }
 }
 
+/** Flush a directory entry so a rename survives a crash. Best effort. */
+async function syncDirectory(dir: string): Promise<void> {
+  try {
+    const handle = await open(dir, 'r');
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    // Some platforms (Windows) cannot fsync a directory.
+  }
+}
+
 /** Write a file atomically: temp file in the same directory, fsync, rename. */
 export async function writeFileAtomic(path: string, data: string | Uint8Array): Promise<void> {
   const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
@@ -181,6 +207,7 @@ export async function writeFileAtomic(path: string, data: string | Uint8Array): 
       await handle.close();
     }
     await rename(temp, path);
+    await syncDirectory(dirname(path));
   } catch (error) {
     await rm(temp, { force: true });
     throw error;
@@ -212,8 +239,10 @@ export async function writeBlob(root: string, bytes: Uint8Array): Promise<string
   const hash = sha256Hex(bytes);
   const path = blobPath(root, hash);
   try {
-    await stat(path);
-    return hash;
+    // Reuse an existing blob only if it still hashes to its name.
+    if (sha256Hex(await readFile(path)) === hash) {
+      return hash;
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
       throw error;
@@ -254,16 +283,80 @@ export async function removeBlobs(root: string, hashes: string[]): Promise<void>
 }
 
 const queues = new Map<string, Promise<unknown>>();
+const LOCK_STALE_MS = 30_000;
+const LOCK_WAIT_MS = 10_000;
 
-/** Serialise journal read-modify-write cycles per project root in this process. */
-function withJournalLock<T>(root: string, task: () => Promise<T>): Promise<T> {
-  const previous = queues.get(root) ?? Promise.resolve();
-  const next = previous.then(task, task);
+async function lockKey(root: string): Promise<string> {
+  try {
+    return await realpath(root);
+  } catch {
+    return resolve(root);
+  }
+}
+
+async function acquireFileLock(dir: string): Promise<() => Promise<void>> {
+  const lock = join(dir, '.lock');
+  await mkdir(dir, { recursive: true });
+  const started = Date.now();
+  for (;;) {
+    try {
+      const handle = await open(lock, 'wx');
+      await handle.close();
+      return () => rm(lock, { force: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+        throw error;
+      }
+    }
+    try {
+      if (Date.now() - (await stat(lock)).mtimeMs > LOCK_STALE_MS) {
+        await rm(lock, { force: true });
+        continue;
+      }
+    } catch {
+      continue;
+    }
+    if (Date.now() - started > LOCK_WAIT_MS) {
+      throw new JournalError('journal-corrupt', 'The write journal is locked by another process.');
+    }
+    await new Promise((done) => setTimeout(done, 25));
+  }
+}
+
+/** Serialise journal read-modify-write cycles per project root, across processes. */
+async function withJournalLock<T>(root: string, task: () => Promise<T>): Promise<T> {
+  const key = await lockKey(root);
+  const run = async () => {
+    const release = await acquireFileLock(journalPaths(root).dir);
+    try {
+      return await task();
+    } finally {
+      await release();
+    }
+  };
+  const previous = queues.get(key) ?? Promise.resolve();
+  const next = previous.then(run, run);
   queues.set(
-    root,
+    key,
     next.catch(() => undefined),
   );
   return next;
+}
+
+/** Delete blobs that no journal entry refers to, including leaked temp files. */
+export async function sweepOrphanBlobs(root: string, journal: WriteJournal): Promise<void> {
+  const kept = new Set(journal.entries.map((entry) => `${entry.beforeHash}.bin`));
+  let names: string[];
+  try {
+    names = await readdir(journalPaths(root).blobs);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    if (!kept.has(name)) {
+      await rm(join(journalPaths(root).blobs, name), { force: true });
+    }
+  }
 }
 
 export interface RecordWriteInput extends Omit<NewEntry, 'beforeHash' | 'beforeSize'> {
@@ -272,8 +365,8 @@ export interface RecordWriteInput extends Omit<NewEntry, 'beforeHash' | 'beforeS
 }
 
 /**
- * Journal a write that is about to happen. Order matters: the blob is durable
- * first, then the journal entry, and only then may the caller write the file.
+ * Journal a write that is about to happen. Order matters: the blob is written and
+ * fsynced first, then the journal entry, and only then may the caller write the file.
  * A crash after this returns and before the file write leaves an entry whose
  * `afterHash` does not match the file, which undo treats as "not applied".
  */
@@ -285,12 +378,24 @@ export function recordWrite(
   return withJournalLock(root, async () => {
     const beforeHash = await writeBlob(root, input.before);
     const { before, ...rest } = input;
-    const journal = await readJournal(root);
-    const added = appendEntry(journal, { ...rest, beforeHash, beforeSize: before.byteLength });
-    const pruned = pruneJournal(added.journal, limits);
-    await writeJournal(root, pruned.journal);
-    await removeBlobs(root, pruned.orphanBlobs);
-    return added.entry;
+    let journal: WriteJournal | undefined;
+    try {
+      journal = await readJournal(root);
+      const added = appendEntry(journal, { ...rest, beforeHash, beforeSize: before.byteLength });
+      const pruned = pruneJournal(added.journal, limits);
+      await writeJournal(root, pruned.journal);
+      await removeBlobs(root, pruned.orphanBlobs);
+      await sweepOrphanBlobs(root, pruned.journal);
+      return added.entry;
+    } catch (error) {
+      // No entry was recorded, so do not leave the new blob behind. If the
+      // journal is unreadable nothing is deleted; the next successful record
+      // sweeps any unreferenced blob.
+      if (journal && !journal.entries.some((entry) => entry.beforeHash === beforeHash)) {
+        await removeBlobs(root, [beforeHash]).catch(() => undefined);
+      }
+      throw error;
+    }
   });
 }
 
