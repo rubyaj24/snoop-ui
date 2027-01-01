@@ -21,7 +21,7 @@
 // Run after `pnpm build`. Without Chrome it skips locally and fails in CI.
 // `--only vite` or `--only next` runs one part; `--turbo` runs Next with Turbopack.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -981,6 +981,187 @@ async function scenarioChecks(label, page, ev, projectDir) {
   console.log(`${label}: deleting the scenario removes its file; nothing else on disk changed`);
 }
 
+// Scenario robustness: a double-click on Save, an unreadable scenarios file, two
+// dashboard pages saving at once, and the Scenarios tab (rename, apply, delete).
+// Every file it writes lives under .snoop/scenarios and is removed again.
+async function scenarioRobustnessChecks(label, chrome, page, ev, projectDir) {
+  const scenarioDir = join(projectDir, '.snoop', 'scenarios');
+  const files = () => (existsSync(scenarioDir) ? readdirSync(scenarioDir).sort() : []);
+  const clean = () => {
+    for (const file of files()) rmSync(join(scenarioDir, file), { force: true });
+  };
+  const read = (file) => readFileSync(join(scenarioDir, file), 'utf8');
+  const names = () => {
+    const main = files().find((f) => f.endsWith('.json') && !/\.invalid-\d+\.json$/.test(f));
+    if (!main) return [];
+    return JSON.parse(read(main)).scenarios.map((s) => s.name);
+  };
+  const setValue = (selector, value) => `(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) return false;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`;
+  const barButton = (text) =>
+    `(() => { const b = [...document.querySelectorAll('[data-testid="scenario-bar"] button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)}); if (!b || b.disabled) return false; b.click(); return true; })()`;
+  const hasChip = (text) =>
+    `[...document.querySelectorAll('[data-testid="scenario-bar"] button')].some((b) => b.textContent.trim() === ${JSON.stringify(text)})`;
+  const rowButton = (name, text) =>
+    `(() => { const row = [...document.querySelectorAll('[data-testid="scenarios-card"] .scenario-row')].find((r) => r.querySelector('.state-name')?.textContent.trim() === ${JSON.stringify(name)}); const b = row && [...row.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(text)})); if (!b || b.disabled) return false; b.click(); return true; })()`;
+  const cardHas = (text) =>
+    `document.querySelector('[data-testid="scenarios-card"]')?.innerText.includes(${JSON.stringify(text)}) ?? false`;
+  const inspectorTab = (tab) =>
+    `(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === ${JSON.stringify(tab)}); if (b) b.click(); return !!b; })()`;
+  const prepare = async (pg, tab) => {
+    await pg.waitFor(`!!document.querySelector('.tree-item-select')`, 'the dashboard', 60_000);
+    await pg.waitFor(showView('Canvas'), 'the Canvas view');
+    await pg.waitFor(selectComponent('PostMeta'), 'selecting PostMeta');
+    await pg.waitFor(
+      `!!document.querySelector('[data-testid="scenario-bar"]')`,
+      'the scenario bar',
+      30_000,
+    );
+    await pg.waitFor(clickButtonIn('.inspector', 'Properties'), 'the Properties section');
+    await pg.waitFor(inspectorTab(tab), `the ${tab} tab`);
+    if (tab === 'Props')
+      await pg.waitFor(
+        `!!document.querySelector('[data-testid="prop-control-name"]')`,
+        'the name control',
+        15_000,
+      );
+    await sleep(800);
+  };
+  const saveAs = async (pg, scenario, propValue, { doubleClick = false } = {}) => {
+    await pg.waitFor(setValue('[data-testid="prop-control-name"]', propValue), 'the name control');
+    await pg.waitFor(barButton('+ Save current'), 'the enabled + Save current chip');
+    await pg.waitFor(`!!document.querySelector('.scenario-name input')`, 'the name field');
+    await pg.evaluate(setValue('.scenario-name input', scenario));
+    await sleep(300);
+    await pg.evaluate(`(() => {
+      const b = document.querySelector('.scenario-name button[type="submit"]');
+      b.click();
+      ${doubleClick ? 'b.click();' : ''}
+    })()`);
+  };
+  clean();
+  let second;
+  try {
+    // (a) Two quick clicks on Save give one consistent list.
+    await prepare(page, 'Props');
+    await saveAs(page, 'E2E Dbl', 'Dbl Ada', { doubleClick: true });
+    await page.waitFor(hasChip('E2E Dbl'), 'the saved scenario chip', 15_000);
+    await sleep(1_000);
+    const dbl = names();
+    if (dbl.length !== 1 || dbl[0] !== 'E2E Dbl')
+      fail(`${label}: double-click Save left ${JSON.stringify(dbl)} on disk`);
+    const chips = await page.evaluate(
+      `[...document.querySelectorAll('[data-testid="scenario-bar"] button')].filter((b) => b.textContent.trim() === 'E2E Dbl').length`,
+    );
+    if (chips !== 1) fail(`${label}: double-click Save shows ${chips} chips`);
+    console.log(`${label}: a double-click on Save leaves one scenario and a valid file`);
+
+    // (b) An unreadable file shows the message; "Move aside" keeps it as .invalid-<n>.json.
+    const main = files().find((f) => f.endsWith('.json'));
+    const garbage = '{"scenarios": [ {"name": "x",},]';
+    writeFileSync(join(scenarioDir, main), garbage);
+    await page.evaluate('location.reload()').catch(() => undefined);
+    await sleep(1_500);
+    await prepare(page, 'Scenarios');
+    await page.waitFor(
+      `(document.querySelector('[data-testid="scenario-bar"] .scenario-error')?.innerText ?? '').includes('Move aside and start fresh')`,
+      'the unreadable-file message',
+      15_000,
+    );
+    const message = await page.evaluate(
+      `document.querySelector('[data-testid="scenario-bar"] .scenario-error').innerText`,
+    );
+    if (!/read|valid|parse|JSON/i.test(message))
+      fail(`${label}: the unreadable message does not say why: ${message}`);
+    if (await page.evaluate(`!document.querySelector('.scenario-save').disabled`))
+      fail(`${label}: + Save current is enabled while the file is unreadable`);
+    if (read(main) !== garbage) fail(`${label}: the unreadable file was modified`);
+    await page.waitFor(
+      `(() => { const b = [...document.querySelectorAll('[data-testid="scenario-bar"] button')].find((b) => b.textContent.trim() === 'Move aside and start fresh'); if (!b) return false; b.click(); return true; })()`,
+      'the Move aside button',
+    );
+    await page.waitFor(
+      `!document.querySelector('[data-testid="scenario-bar"] .scenario-error')`,
+      'the message to clear',
+    );
+    const aside = files().filter((f) => /\.invalid-\d+\.json$/.test(f));
+    if (aside.length !== 1) fail(`${label}: expected one .invalid file, found ${files()}`);
+    if (read(aside[0]) !== garbage) fail(`${label}: the moved-aside file lost its content`);
+    console.log(`${label}: an unreadable file shows why and "Move aside" keeps it as ${aside[0]}`);
+    clean();
+    await page.evaluate('location.reload()').catch(() => undefined);
+    await sleep(1_500);
+
+    // (c) Two dashboard pages saving at once keep both scenarios.
+    const url = await page.evaluate('location.href');
+    second = await chrome.open(url);
+    await prepare(second, 'Props');
+    await prepare(page, 'Props');
+    await saveAs(page, 'E2E One', 'One');
+    await page.waitFor(hasChip('E2E One'), 'the first page saving', 15_000);
+    await saveAs(second, 'E2E Two', 'Two');
+    await second.waitFor(hasChip('E2E Two'), 'the second page saving', 20_000);
+    await second.waitFor(hasChip('E2E One'), 'the second page keeping the first scenario', 20_000);
+    await sleep(500);
+    const both = names();
+    if ([...both].sort().join('|') !== 'E2E One|E2E Two')
+      fail(`${label}: concurrent saves left ${JSON.stringify(both)}`);
+    console.log(`${label}: two pages saving at once keep both scenarios`);
+    second.close();
+    second = undefined;
+    // A background tab pauses CSS transitions; later checks read transitioned styles.
+    await page.send('Page.bringToFront');
+
+    // (e) Scenarios tab: rename, apply, delete. This page still holds the old revision.
+    await page.waitFor(inspectorTab('Scenarios'), 'the Scenarios tab');
+    await page.waitFor(
+      `!!document.querySelector('[data-testid="scenarios-card"]')`,
+      'the Saved scenarios card',
+    );
+    await page.waitFor(rowButton('E2E One', 'Rename'), 'the Rename button');
+    await page.waitFor(
+      setValue('[data-testid="scenarios-card"] .scenario-name input', 'E2E Uno'),
+      'the rename field',
+    );
+    await sleep(300);
+    await page.evaluate(
+      `document.querySelector('[data-testid="scenarios-card"] .scenario-name button[type="submit"]').click()`,
+    );
+    await page.waitFor(cardHas('E2E Uno'), 'the renamed scenario');
+    await page.waitFor(cardHas('E2E Two'), 'the other page\u2019s scenario after the retry');
+    await sleep(500);
+    if ([...names()].sort().join('|') !== 'E2E Two|E2E Uno')
+      fail(`${label}: rename left ${JSON.stringify(names())}`);
+    // The renamed scenario is still the active one; reset to Default, then apply it.
+    await page.waitFor(barButton('Default'), 'the Default chip');
+    await page.waitFor(rowButton('E2E Uno', 'Apply'), 'the Apply button');
+    await page.waitFor(
+      `document.querySelector('[data-testid="scenario-bar"] .is-active')?.textContent.trim() === 'E2E Uno'`,
+      'the applied scenario chip',
+    );
+    const deadline = Date.now() + 30_000;
+    while (!(await ev(`return d.body.innerText.includes('One');`).catch(() => false))) {
+      if (Date.now() > deadline) fail(`${label}: the canvas did not show the applied scenario`);
+      await sleep(400);
+    }
+    await page.waitFor(rowButton('E2E Uno', 'Delete'), 'the first Delete button');
+    await page.waitFor(`!(${cardHas('E2E Uno')})`, 'the deleted scenario to disappear');
+    await page.waitFor(rowButton('E2E Two', 'Delete'), 'the second Delete button');
+    await page.waitFor(cardHas('0 saved'), 'the empty list');
+    await sleep(500);
+    if (names().length !== 0) fail(`${label}: delete left ${JSON.stringify(names())}`);
+    console.log(`${label}: the Scenarios tab renames, applies and deletes scenarios`);
+  } finally {
+    second?.close();
+    clean();
+  }
+}
+
 async function statesChecks(label, page, ev, mode, results) {
   for (const [pseudo, component] of STATE_TARGETS) {
     const row = { label, mode, pseudo, component };
@@ -1203,6 +1384,13 @@ async function viteChecks(chrome) {
 
     await compareStatesChecks('vite', page);
     await scenarioChecks('vite', page, viteEv, join(root, 'examples', 'demo-vite'));
+    await scenarioRobustnessChecks(
+      'vite',
+      chrome,
+      page,
+      viteEv,
+      join(root, 'examples', 'demo-vite'),
+    );
     await statesChecks('vite', page, viteEv, 'canvas', results);
     await variantChecks('vite', page, 'canvas', results);
     await viewportChecks('vite', page, 'canvas', results);
@@ -1406,6 +1594,13 @@ async function nextChecks(chrome) {
     await compareStatesChecks('next', page);
     await scenarioChecks(
       `next${turbo.length ? ' (turbopack)' : ''}`,
+      page,
+      nextEv('/snoop-canvas'),
+      join(root, 'examples', 'demo-next'),
+    );
+    await scenarioRobustnessChecks(
+      `next${turbo.length ? ' (turbopack)' : ''}`,
+      chrome,
       page,
       nextEv('/snoop-canvas'),
       join(root, 'examples', 'demo-next'),
