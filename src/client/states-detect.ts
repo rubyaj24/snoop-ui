@@ -65,6 +65,23 @@ const FAMILIES: Record<Family, { names: readonly string[]; label: string }> = {
   },
 };
 
+/** Labels for the members of the selected family, so `open` is not shown as `Selected`. */
+const SELECTED_LABELS: Record<string, string> = {
+  selected: 'Selected',
+  active: 'Active',
+  checked: 'Checked',
+  open: 'Open',
+  expanded: 'Expanded',
+};
+
+/** Drop a leading `is` from a boolean-style name: `isOpen` -> `open`. */
+function baseName(name: string): string {
+  const lower = name.toLowerCase();
+  return /^is[a-z]/.test(lower) && name.length > 2 && /[A-Z]/.test(name.charAt(2))
+    ? lower.slice(2)
+    : lower;
+}
+
 /** Data-fetching hooks whose loading and error states cannot be set by a prop. */
 const DATA_HOOK = /^use(?:Suspense|Infinite)?(?:Query|SWR|Fetch|Mutation|Async)/;
 
@@ -78,6 +95,10 @@ function familyOf(name: string): Family | undefined {
 function words(name: string): string {
   const spaced = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+function untyped(type: string): boolean {
+  return type === '' || type === 'any' || type === 'unknown';
 }
 
 function typeText(prop: Prop): string {
@@ -118,21 +139,25 @@ export function detectStates(
     }
 
     if (family) {
-      const label = FAMILIES[family].label;
-      if (spec.kind === 'boolean') {
-        const typed = type !== '';
+      const member = family === 'selected' ? baseName(prop.name) : family;
+      const label =
+        family === 'selected' ? (SELECTED_LABELS[member] ?? 'Selected') : FAMILIES[family].label;
+      const stateId = family === 'selected' ? member : family;
+      const flagLike = family !== 'error' && untyped(type);
+      if (spec.kind === 'boolean' || flagLike) {
+        const typed = !untyped(type);
         add({
-          id: family,
+          id: stateId,
           label,
           source: typed ? 'EXTRACTED' : 'INFERRED',
           reason: typed
             ? `\`${prop.name}\` is typed boolean.`
-            : `\`${prop.name}\` has no type; its default is boolean.`,
+            : `\`${prop.name}\` has no usable type; the name suggests a boolean flag.`,
           props: { [prop.name]: true },
         });
       } else if (family === 'error' && spec.kind === 'string') {
         add({
-          id: family,
+          id: stateId,
           label,
           source: 'EXTRACTED',
           reason: `\`${prop.name}\` is typed ${type || 'string'}.`,
@@ -140,7 +165,7 @@ export function detectStates(
         });
       } else if (family === 'error' && stringMember(type)) {
         add({
-          id: family,
+          id: stateId,
           label,
           source: 'EXTRACTED',
           reason: `\`${prop.name}\` accepts a string.`,
@@ -153,7 +178,9 @@ export function detectStates(
           reason:
             spec.kind === 'json' && /\bError\b/.test(type)
               ? 'Needs an Error object, which cannot be sent as JSON.'
-              : `\`${prop.name}\` is typed ${type}, which Snoop cannot set to a state value.`,
+              : type === ''
+                ? `\`${prop.name}\` has no type, so Snoop cannot set it to a state value.`
+                : `\`${prop.name}\` is typed ${type}, which Snoop cannot set to a state value.`,
         });
       }
       continue;
@@ -176,8 +203,8 @@ export function detectStates(
 
     if (spec.kind === 'json' && spec.shape === 'array' && prop.name !== 'children') {
       add({
-        id: 'empty',
-        label: 'Empty',
+        id: `empty:${prop.name}`,
+        label: `Empty (${prop.name})`,
         source: 'INFERRED',
         reason: `\`${prop.name}\` is an array; an empty list is the usual empty state.`,
         props: { [prop.name]: [] },

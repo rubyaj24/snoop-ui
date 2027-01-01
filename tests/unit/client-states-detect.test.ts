@@ -24,7 +24,7 @@ describe('detectStates', () => {
     expect(states.map((s) => [s.id, s.source, s.props])).toEqual([
       ['loading', 'EXTRACTED', { isLoading: true }],
       ['disabled', 'EXTRACTED', { disabled: true }],
-      ['selected', 'EXTRACTED', { checked: true }],
+      ['checked', 'EXTRACTED', { checked: true }],
     ]);
   });
 
@@ -51,11 +51,48 @@ describe('detectStates', () => {
 
   it('infers empty from an array prop, and from an untyped flag with a boolean default', () => {
     expect(detectStates([prop('posts', 'Post[]')]).states).toMatchObject([
-      { id: 'empty', source: 'INFERRED', props: { posts: [] } },
+      { id: 'empty:posts', label: 'Empty (posts)', source: 'INFERRED', props: { posts: [] } },
     ]);
     expect(
       detectStates([prop('busy', undefined, { defaultValue: 'false' })]).states[0],
     ).toMatchObject({ id: 'loading', source: 'INFERRED', props: { busy: true } });
+  });
+
+  it('gives every array prop its own Empty state', () => {
+    const { states } = detectStates([prop('items', 'string[]'), prop('rows', 'Row[]')]);
+    expect(states.map((s) => [s.id, s.label, s.props])).toEqual([
+      ['empty:items', 'Empty (items)', { items: [] }],
+      ['empty:rows', 'Empty (rows)', { rows: [] }],
+    ]);
+  });
+
+  it('labels open, active, checked and selected separately', () => {
+    const { states } = detectStates([
+      prop('open', 'boolean'),
+      prop('isActive', 'boolean'),
+      prop('checked', 'boolean'),
+      prop('selected', 'boolean'),
+    ]);
+    expect(states.map((s) => [s.id, s.label])).toEqual([
+      ['open', 'Open'],
+      ['active', 'Active'],
+      ['checked', 'Checked'],
+      ['selected', 'Selected'],
+    ]);
+  });
+
+  it('infers untyped and any flags, and words the unreproducible case cleanly', () => {
+    for (const type of [undefined, 'any', 'unknown']) {
+      const out = detectStates([prop('loading', type)]);
+      expect(out.states).toMatchObject([
+        { id: 'loading', source: 'INFERRED', props: { loading: true } },
+      ]);
+      expect(out.unreproducible).toEqual([]);
+    }
+    const untypedError = detectStates([prop('error')]).unreproducible[0]?.reason;
+    expect(untypedError).toBe('`error` has no type, so Snoop cannot set it to a state value.');
+    const typed = detectStates([prop('disabled', 'null')]).unreproducible[0]?.reason;
+    expect(typed).toBe('`disabled` is typed null, which Snoop cannot set to a state value.');
   });
 
   it('does not treat children or unrelated props as states', () => {
