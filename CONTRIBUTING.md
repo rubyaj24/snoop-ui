@@ -69,6 +69,12 @@ pnpm test         # run tests
 pnpm check        # full CI gate (run before PR)
 ```
 
+## Downloads chart
+
+The daily downloads chart in the README is an SVG that `.github/workflows/downloads-chart.yml` renders every day with `scripts/downloads-chart.mjs` and commits to the `stats` branch as `downloads.svg`. The workflow never touches `master` or `next`. Scheduled workflows only run from the default branch, so the workflow file must be on `master`.
+
+To refresh it now, run `gh workflow run downloads-chart.yml` or use "Run workflow" on the Actions tab. To render it locally: `node scripts/downloads-chart.mjs --out .tmp/downloads.svg`.
+
 ## License
 
 By contributing, you agree that your contributions will be licensed under the **MIT License** (see [LICENSE](LICENSE)).

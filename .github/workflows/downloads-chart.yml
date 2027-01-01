@@ -1,0 +1,48 @@
+name: Downloads chart
+
+# Scheduled workflows only run from the default branch (master).
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: downloads-chart
+  cancel-in-progress: false
+
+jobs:
+  chart:
+    name: Update downloads chart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Render the chart
+        run: node scripts/downloads-chart.mjs --out "$RUNNER_TEMP/downloads.svg"
+      - name: Publish to the stats branch
+        run: |
+          set -euo pipefail
+          repo_url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          work="$RUNNER_TEMP/stats"
+          if git ls-remote --exit-code --heads "$repo_url" stats >/dev/null 2>&1; then
+            git clone --quiet --depth 1 --branch stats "$repo_url" "$work"
+          else
+            git init --quiet -b stats "$work"
+            git -C "$work" remote add origin "$repo_url"
+          fi
+          cp "$RUNNER_TEMP/downloads.svg" "$work/downloads.svg"
+          cd "$work"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add downloads.svg
+          if git diff --cached --quiet; then
+            echo "Chart unchanged."
+            exit 0
+          fi
+          git commit --quiet -m "chore: update downloads chart"
+          git push origin stats
