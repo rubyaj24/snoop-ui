@@ -349,8 +349,20 @@ async function handleScenarios(
 
   try {
     if (req.method === 'DELETE') {
-      const removed = await deleteScenarios(options.root, component);
-      if (!removed && !known) {
+      const ifMatch = req.headers['if-match'];
+      const moveAside = new URL(req.url ?? '/', 'http://snoop.local').searchParams.get('moveAside');
+      const result = await deleteScenarios(options.root, component, {
+        ifMatch: typeof ifMatch === 'string' ? ifMatch : undefined,
+        moveAside: moveAside === 'true',
+      });
+      if (!result.ok) {
+        sendJson(res, req, result.status, {
+          error: result.error,
+          ...(result.unreadable ? { unreadable: result.unreadable } : {}),
+        });
+        return;
+      }
+      if (!result.removed && !known) {
         sendJson(res, req, 404, { error: 'Component not found' });
         return;
       }

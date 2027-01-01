@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { link, mkdir, open, readFile, rename, rm, unlink } from 'node:fs/promises';
+import { link, lstat, mkdir, open, readFile, rename, rm, unlink } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { findScenarioValueProblem } from '../schema/scenario-limits.js';
 import { SCENARIO_LIMITS, ScenarioFileSchema, type Scenario } from '../schema/scenarios.js';
@@ -248,6 +248,8 @@ export async function writeScenarios(
       }
       await moveAsideFile(target);
     }
+    const linked = await symlinkedDirectory(root);
+    if (linked) return { ok: false as const, status: 409 as const, error: linked };
     if (parsed.data.scenarios.length === 0) {
       await rm(target, { force: true });
       return { ok: true as const, scenarios: [], revision: MISSING_REVISION };
@@ -258,16 +260,80 @@ export async function writeScenarios(
   });
 }
 
-/** Removes the saved file. Returns false when there was none. */
-export async function deleteScenarios(root: string, componentId: string): Promise<boolean> {
-  const target = scenarioPath(root, componentId);
-  return serialize(target, async () => {
+/** A refusal message when `.snoop/scenarios` is a symlink (writes could leave `.snoop/`). */
+async function symlinkedDirectory(root: string): Promise<string | null> {
+  for (const path of [resolve(root, '.snoop'), resolve(root, SCENARIOS_DIR)]) {
     try {
-      await unlink(target);
-      return true;
+      if ((await lstat(path)).isSymbolicLink()) {
+        return `${relativeLabel(root, path)} is a symbolic link. Snoop only writes inside .snoop/, so replace it with a real directory.`;
+      }
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
-      throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
+  }
+  return null;
+}
+
+function relativeLabel(root: string, path: string): string {
+  return path
+    .slice(resolve(root).length + 1)
+    .split(sep)
+    .join('/');
+}
+
+export type DeleteScenariosResult =
+  | { ok: true; removed: boolean }
+  | {
+      ok: false;
+      status: 409 | 412 | 428;
+      error: string;
+      unreadable?: { reason: string; file: string; revision: string };
+    };
+
+/**
+ * Removes the saved file. Like a save it needs the revision the caller last
+ * saw, and a file that cannot be read is kept (409) unless `moveAside` is set,
+ * in which case it is renamed to `<file>.invalid-<n>.json` instead of deleted.
+ */
+export async function deleteScenarios(
+  root: string,
+  componentId: string,
+  options: WriteScenariosOptions = {},
+): Promise<DeleteScenariosResult> {
+  if (options.ifMatch === undefined) {
+    return {
+      ok: false,
+      status: 428,
+      error: 'Send the revision you last loaded in an If-Match header.',
+    };
+  }
+  const expected = normalizeRevision(options.ifMatch);
+  const target = scenarioPath(root, componentId);
+  return serialize(target, async (): Promise<DeleteScenariosResult> => {
+    const current = await readScenarios(root, componentId);
+    if (current.revision !== expected) {
+      return {
+        ok: false,
+        status: 412,
+        error: 'The saved scenarios changed since you loaded them. Reload and try again.',
+      };
+    }
+    if (current.status === 'missing') return { ok: true, removed: false };
+    const linked = await symlinkedDirectory(root);
+    if (linked) return { ok: false, status: 409, error: linked };
+    if (current.status === 'unreadable') {
+      if (!options.moveAside) {
+        return {
+          ok: false,
+          status: 409,
+          error: unreadableMessage(current.file, current.reason),
+          unreadable: { reason: current.reason, file: current.file, revision: current.revision },
+        };
+      }
+      await moveAsideFile(target);
+      return { ok: true, removed: true };
+    }
+    await unlink(target);
+    return { ok: true, removed: true };
   });
 }

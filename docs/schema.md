@@ -237,6 +237,12 @@ A `GET` on a file that cannot be read returns 200 with an `unreadable` object
 over, send a `PUT` with `"moveAside": true` and the unreadable revision. Snoop
 renames the file to `<file>.invalid-<n>.json`, never overwriting an earlier one,
 and then saves. The dashboard offers this as **Move aside and start fresh**.
+`DELETE` follows the same rules: it needs `If-Match` (428 without it, 412 when
+stale) and returns 409 for a file that cannot be read, so a newer-format file is
+never deleted by accident. Add `&moveAside=true` to rename that file aside
+instead. Snoop also refuses to write when `.snoop` or `.snoop/scenarios` is a
+symbolic link (409). Two dev servers on one project root do not coordinate
+writes; the revision check catches most overlaps but run one at a time.
 Saving an empty list removes the file. Saves from one dashboard page are queued, and
 a 412 reloads the list and replays the change by scenario name.
 

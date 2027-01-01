@@ -207,10 +207,55 @@ describe('scenario store safety', () => {
     });
   });
 
-  it('deletes only an existing file', async () => {
+  it('deletes only an existing file, with the current revision', async () => {
     const dir = await root();
-    expect(await deleteScenarios(dir, 'c')).toBe(false);
+    expect(await deleteScenarios(dir, 'c', { ifMatch: MISSING_REVISION })).toEqual({
+      ok: true,
+      removed: false,
+    });
     await write(dir, 'c', [{ name: 'A', overrides: {} }]);
-    expect(await deleteScenarios(dir, 'c')).toBe(true);
+    expect(await deleteScenarios(dir, 'c')).toMatchObject({ ok: false, status: 428 });
+    expect(await deleteScenarios(dir, 'c', { ifMatch: 'stale' })).toMatchObject({
+      ok: false,
+      status: 412,
+    });
+    const { revision } = await readScenarios(dir, 'c');
+    expect(await deleteScenarios(dir, 'c', { ifMatch: revision })).toEqual({
+      ok: true,
+      removed: true,
+    });
+  });
+
+  it('keeps an unreadable file on delete unless it is moved aside', async () => {
+    const dir = await root();
+    await write(dir, 'c', [{ name: 'A', overrides: {} }]);
+    const directory = join(dir, '.snoop', 'scenarios');
+    const [file = ''] = await readdir(directory);
+    const newer = JSON.stringify({ version: 2, componentId: 'c', scenarios: [] });
+    await writeFile(join(directory, file), newer);
+    const { revision } = await readScenarios(dir, 'c');
+    expect(await deleteScenarios(dir, 'c', { ifMatch: revision })).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    expect(await readFile(join(directory, file), 'utf8')).toBe(newer);
+    expect(await deleteScenarios(dir, 'c', { ifMatch: revision, moveAside: true })).toEqual({
+      ok: true,
+      removed: true,
+    });
+    expect(await readFile(join(directory, `${file}.invalid-1.json`), 'utf8')).toBe(newer);
+    expect((await readScenarios(dir, 'c')).status).toBe('missing');
+  });
+
+  it('refuses to write or delete through a symlinked scenarios directory', async () => {
+    const dir = await root();
+    const outside = await root();
+    await mkdir(join(dir, '.snoop'), { recursive: true });
+    await symlink(outside, join(dir, '.snoop', 'scenarios'));
+    expect(await write(dir, 'c', [{ name: 'A', overrides: {} }])).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    expect(await readdir(outside)).toEqual([]);
   });
 });

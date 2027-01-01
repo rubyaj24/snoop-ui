@@ -969,7 +969,17 @@ describe('/__snoop/scenarios', () => {
     const { readdir } = await import('node:fs/promises');
     expect(await readdir(join(root, '.snoop'))).toEqual(['scenarios']);
     expect(await readdir(join(root, '.snoop', 'scenarios'))).toHaveLength(1);
-    const removed = await fetch(endpoint(url), { method: 'DELETE', headers: json });
+    const bare = await fetch(endpoint(url), { method: 'DELETE', headers: json });
+    expect(bare.status).toBe(428);
+    const stale = await fetch(endpoint(url), {
+      method: 'DELETE',
+      headers: { ...json, 'if-match': '"stale"' },
+    });
+    expect(stale.status).toBe(412);
+    const removed = await fetch(endpoint(url), {
+      method: 'DELETE',
+      headers: { ...json, 'if-match': `"${await revisionOf(url)}"` },
+    });
     expect(removed.status).toBe(200);
     expect(await readdir(join(root, '.snoop', 'scenarios'))).toEqual([]);
     expect(await (await fetch(endpoint(url), { headers: json })).json()).toMatchObject({
@@ -1100,6 +1110,7 @@ describe('/__snoop/scenarios', () => {
     await writeFile(join(directory, file), broken);
     const state = (await (await fetch(endpoint(url), { headers: json })).json()) as {
       scenarios: unknown[];
+      revision: string;
       unreadable: { reason: string; message: string };
     };
     expect(state.scenarios).toEqual([]);
@@ -1108,6 +1119,13 @@ describe('/__snoop/scenarios', () => {
     );
     const refused = await save(url, [{ name: 'B', overrides: {} }]);
     expect(refused.status).toBe(409);
+    const deleteUnreadable = (query = '') =>
+      fetch(`${endpoint(url)}${query}`, {
+        method: 'DELETE',
+        headers: { ...json, 'if-match': `"${state.revision}"` },
+      });
+    expect((await deleteUnreadable()).status).toBe(409);
+    expect(await readFile(join(directory, file), 'utf8')).toBe(broken);
     expect(await readFile(join(directory, file), 'utf8')).toBe(broken);
     const moved = await save(url, [{ name: 'B', overrides: {} }], { moveAside: true });
     expect(moved.status).toBe(200);
@@ -1118,21 +1136,25 @@ describe('/__snoop/scenarios', () => {
   it('deletes a saved file for a component that is no longer in the manifest', async () => {
     const { url, root } = await setup();
     const { readdir } = await import('node:fs/promises');
-    const { scenarioFileName, writeScenarios } = await import('../../src/server/scenarios.js');
+    const { readScenarios, scenarioFileName, writeScenarios } =
+      await import('../../src/server/scenarios.js');
     const gone = 'cmp:src/Gone.tsx#Gone';
     await writeScenarios(root, gone, [{ name: 'A', overrides: {} }], { ifMatch: 'missing' });
     expect(await readdir(join(root, '.snoop', 'scenarios'))).toEqual([scenarioFileName(gone)]);
     const missing = await fetch(endpoint(url, 'cmp:src/Never.tsx#Never'), {
       method: 'DELETE',
-      headers: json,
+      headers: { ...json, 'if-match': '"missing"' },
     });
     expect(missing.status).toBe(404);
-    const removed = await fetch(endpoint(url, gone), { method: 'DELETE', headers: json });
+    const removed = await fetch(endpoint(url, gone), {
+      method: 'DELETE',
+      headers: { ...json, 'if-match': `"${(await readScenarios(root, gone)).revision}"` },
+    });
     expect(removed.status).toBe(200);
     expect(await readdir(join(root, '.snoop', 'scenarios'))).toEqual([]);
     const traversal = await fetch(endpoint(url, '../../etc/passwd'), {
       method: 'DELETE',
-      headers: json,
+      headers: { ...json, 'if-match': '"missing"' },
     });
     expect(traversal.status).toBe(404);
   });
