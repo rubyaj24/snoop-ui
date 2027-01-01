@@ -180,7 +180,11 @@ describe('Next.js canvas map', () => {
   });
 
   it('applies the wrappers in the generated canvas module', () => {
-    expect(CANVAS_MODULE_SOURCE).toContain('snoopApplyIsolation(React, isolationPlans[id]');
+    expect(CANVAS_MODULE_SOURCE).toContain('snoopApplyIsolation(React, Object.hasOwn(isolationPlans, id)');
+    // Ids come from the URL, so lookups must not see inherited names like `constructor`.
+    expect(CANVAS_MODULE_SOURCE).toContain('Object.hasOwn(components, id)');
+    expect(CANVAS_MODULE_SOURCE).toContain('Object.hasOwn(unavailable, id)');
+    expect(CANVAS_MODULE_SOURCE).toContain('Object.hasOwn(isolationModules, specifier)');
     expect(CANVAS_MODULE_SOURCE).toContain('snoopReportIsolation(id, result)');
   });
 

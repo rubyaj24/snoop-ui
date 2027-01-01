@@ -169,6 +169,7 @@ describe('canvas providers and fixtures', () => {
 
   it('applies the wrappers in the entry module', () => {
     expect(CANVAS_ENTRY_SOURCE).toContain('snoopApplyIsolation(');
+    expect(CANVAS_ENTRY_SOURCE).toContain('Object.hasOwn(modules, specifier)');
     expect(CANVAS_ENTRY_SOURCE).toContain('snoopReportIsolation(');
   });
 

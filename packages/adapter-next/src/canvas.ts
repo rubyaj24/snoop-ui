@@ -229,8 +229,8 @@ import React from 'react';
 import { components, unavailable, isolationModules, isolationPlans, isolationMissing } from './components.mjs';
 ${CANVAS_ISOLATION_RUNTIME_SOURCE}${CANVAS_PROPS_RUNTIME_SOURCE}
 function loadIsolationModule(specifier) {
-  const namespace = isolationModules[specifier];
-  if (!namespace && isolationMissing[specifier]) throw new Error(isolationMissing[specifier]);
+  const namespace = Object.hasOwn(isolationModules, specifier) ? isolationModules[specifier] : undefined;
+  if (!namespace && Object.hasOwn(isolationMissing, specifier)) throw new Error(isolationMissing[specifier]);
   if (!namespace) throw new Error('Module "' + specifier + '" is not in the canvas map yet. Rescan, then reload.');
   return namespace;
 }
@@ -290,7 +290,7 @@ export default function SnoopCanvas() {
     // Layers: URL placeholders < fixtures < story args < dashboard overrides.
     const render = (id, Component, props, storyArgs, overrides) => {
       const run = queue.then(() =>
-        snoopApplyIsolation(React, isolationPlans[id], Component, props, loadIsolationModule, overrides, storyArgs).then(
+        snoopApplyIsolation(React, Object.hasOwn(isolationPlans, id) ? isolationPlans[id] : undefined, Component, props, loadIsolationModule, overrides, storyArgs).then(
           (result) => {
             if (cancelled) return;
             if (renders === 0) snoopReportIsolation(id, result);
@@ -308,11 +308,11 @@ export default function SnoopCanvas() {
           show({ status: 'message', text: 'Select a component from the left sidebar.' });
           return;
         }
-        if (unavailable[id]) {
+        if (Object.hasOwn(unavailable, id)) {
           show({ status: 'message', text: 'This component cannot be isolated: ' + unavailable[id] });
           return;
         }
-        const entry = components[id];
+        const entry = Object.hasOwn(components, id) ? components[id] : undefined;
         if (!entry) {
           show({ status: 'message', text: 'This component is not in the canvas map yet. Rescan, then reload.' });
           return;

@@ -241,7 +241,8 @@ function readIsolationPlan() {
 // so Vite rewrites them to the same URLs the component's own imports use and a
 // React context created there is the one the component reads.
 function loadIsolationModule(specifier) {
-  const load = (window.__SNOOP_CANVAS_MODULES__ || {})[specifier];
+  const modules = window.__SNOOP_CANVAS_MODULES__ || {};
+  const load = Object.hasOwn(modules, specifier) ? modules[specifier] : undefined;
   if (!load) throw new Error('Unknown module "' + specifier + '"');
   return load();
 }

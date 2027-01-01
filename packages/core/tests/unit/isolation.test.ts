@@ -262,4 +262,16 @@ describe('isolation config and resolution', () => {
     }).isolation;
     expect(resolveIsolation(manifest, config).warnings).toEqual([]);
   });
+
+  it('does not match a component named like an inherited object property', () => {
+    const names = ['constructor', 'toString', 'hasOwnProperty'];
+    const inherited = ManifestSchema.parse({ version: 1, nodes: names.map((name) => node(name)) });
+    const config = ConfigSchema.parse({ isolation: { providers: [{ module: 'a', export: 'A' }] } });
+    const report = resolveIsolation(inherited, config.isolation);
+    for (const component of Object.values(report.components)) {
+      expect(component.configKey).toBeUndefined();
+      expect(component.providers.map((p) => p.name)).toEqual(['A']);
+    }
+    expect(report.unmatchedKeys).toEqual([]);
+  });
 });
