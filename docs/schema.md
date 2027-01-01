@@ -63,6 +63,25 @@ empty by default):
   still parse.
   The Usages tab in `/ui` reads this list. Sites are sorted for stable output.
 
+An optional `storybook` field holds static Storybook discovery. It is omitted
+when the project has no `.storybook/main.*` and no story files, so other
+manifests are unchanged:
+
+- `configFile`, `configStatus` (`read`, `unparseable` or `none`) and `globs`
+  (the config's `stories` globs, project-relative).
+- `files`: one entry per story file, sorted by path: `{ file, format, title?,
+componentName?, componentId?, confidence?, argTypes, stories }`. `format` is
+  `csf3` or `csf2`. `componentId` links to a node; `confidence` is `EXTRACTED`
+  for a resolved `meta.component` import and `INFERRED` for a file-name match.
+- `stories`: in source order, `{ id, exportName, name, loc, args,
+skippedArgs, limitations }`. `args` are the literal args with `meta.args`
+  merged under the story's own. `skippedArgs` names args that are not
+  literals. `limitations` lists `{ kind, reason }` (`render`, `decorators`,
+  `loaders`, `play` or `unsupported`); an empty list means the canvas can
+  render the story without Storybook.
+
+See [Storybook](storybook.md).
+
 Manifest output is deterministic: arrays are sorted, paths use POSIX separators,
 IDs are stable, and no timestamps are included. Per-file failures are recorded
 instead of aborting the scan:
@@ -78,7 +97,10 @@ instead of aborting the scan:
 Codes: `parse/syntax` and `parse/components` (a file that could not be
 analysed), `scan/read` (a file that could not be read), and `tsconfig/extends`
 (a tsconfig `extends` that points at no file, so its path aliases are ignored;
-see [troubleshooting](troubleshooting.md#imports-through-a-path-alias-show-as-unused)).
+see [troubleshooting](troubleshooting.md#imports-through-a-path-alias-show-as-unused)),
+`storybook/config` (a `.storybook/main.*` whose `stories` list is not static,
+so the default story patterns were used), and `storybook/parse` and
+`storybook/read` (a story file that could not be parsed or read).
 
 ## Session
 

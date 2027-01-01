@@ -132,12 +132,43 @@ Placeholders come from the scanned props table, never from React internals.
 
 ### Toolbar
 
-| Control                           | Description                                                                                                                                                                                                                                                        |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Canvas / App**                  | Canvas renders the selected component in isolation. App shows the running app in a same-origin iframe. Canvas is disabled, with a fallback to App, when the session reports `canvas: false` and no `canvasUrl` (Next.js before `snoop init` adds the canvas route) |
-| **Inspect**                       | Toggle click-to-inspect (requires an app connection). In App mode a notice says that clicks select elements instead of reaching the app. It shows **Inspect (paused)** while a route sweep runs                                                                    |
-| **Isolate**                       | App mode only. Dims everything except the selected component. Switching to Canvas turns it off                                                                                                                                                                     |
-| **Back / Forward / Reload / URL** | App mode only. Navigate the iframe                                                                                                                                                                                                                                 |
+| Control                           | Description                                                                                                                                                                                                                                                                                                            |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Canvas / Storybook / App**      | Canvas renders the selected component in isolation. Storybook renders its existing stories (see below). App shows the running app in a same-origin iframe. Canvas is disabled, with a fallback to App, when the session reports `canvas: false` and no `canvasUrl` (Next.js before `snoop init` adds the canvas route) |
+| **Inspect**                       | Toggle click-to-inspect (requires an app connection). In App mode a notice says that clicks select elements instead of reaching the app. It shows **Inspect (paused)** while a route sweep runs                                                                                                                        |
+| **Isolate**                       | App mode only. Dims everything except the selected component. Switching to Canvas turns it off                                                                                                                                                                                                                         |
+| **Back / Forward / Reload / URL** | App mode only. Navigate the iframe                                                                                                                                                                                                                                                                                     |
+
+### Storybook tab
+
+The **Storybook** tab sits between Canvas and App. It reads the manifest's
+`storybook` field (see [Storybook](storybook.md)); Storybook does not need to
+be installed or running.
+
+- **Story bar:** one chip per story of the selected component (`Primary`,
+  `Secondary`, `Ghost`). Picking a chip renders that story in the canvas: the
+  component with `meta.args` merged under the story's literal args, inside the
+  same `isolation.providers` wrappers as the Canvas tab. A chip with `⚠` needs
+  Storybook to render; its tooltip gives the reason. **Source:
+  Button.stories.tsx** opens the story in your editor when `editor` is set.
+- **Stage:** `Story preview` with a `Storybook detected` badge (or `Story files
+found` when there is no `.storybook/main.*`). A story with a custom
+  `render`, `decorators`, `loaders` or `play` shows **needs Storybook to
+  render** with the reason instead of the canvas. A component without stories
+  shows **No stories for Card** and **Use Canvas**.
+- **Inspector, Properties:** while the tab is open, the Props view shows
+  **Current story** (`Button / Primary`, the story file, and whether the link
+  is Extracted or Inferred), **Args** (each literal arg as JSON, plus the args
+  left out because they are not literals) and **Story availability** (other
+  components with their story count or `No stories`; click one to select it).
+  The note reads "Existing stories are reused. Snoop reads .storybook/ and
+  never edits it."
+- **Footer:** `Storybook: 4 stories · 1 component`.
+- **Storybook not found:** with no `.storybook/` and no story files, the stage
+  shows **Set up Storybook…** with the installer command for pnpm, npm or yarn
+  (`pnpm dlx storybook@latest init`), a **Copy** button and the files the
+  installer usually creates or changes. Snoop never runs the command; you run
+  it yourself.
 
 **Box model** and **Skeleton** are toggles inside the Inspector, next to the
 blocks they control: Box model in Appearance → Styles, Skeleton in Code.
