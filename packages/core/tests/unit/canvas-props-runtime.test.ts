@@ -233,4 +233,18 @@ describe('canvas protocol guards', () => {
     expect(parseCanvasEvent({ source: 'snoop-canvas', component: 'c', type: 'call' })).toBeNull();
     expect(parseCanvasEvent({ source: 'other', component: 'c', type: 'props-ready' })).toBeNull();
   });
+
+  it('validates and clamps size events', () => {
+    const size = (height: unknown) =>
+      parseCanvasEvent({ source: 'snoop-canvas', component: 'c', type: 'size', height });
+    expect(size(140.4)).toMatchObject({ type: 'size', height: 140 });
+    expect(size(-5)).toMatchObject({ height: 0 });
+    expect(size(1e9)).toMatchObject({ height: 2000 });
+    expect(size('140')).toBeNull();
+    expect(size(Number.NaN)).toBeNull();
+    expect(size(undefined)).toBeNull();
+    expect(
+      parseCanvasEvent({ source: 'other', component: 'c', type: 'size', height: 10 }),
+    ).toBeNull();
+  });
 });

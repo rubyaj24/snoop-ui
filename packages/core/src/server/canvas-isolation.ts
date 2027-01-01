@@ -187,7 +187,8 @@ function snoopCanvasReady() {
  * after `waitMs`), then calls `onChange(overrides)` for each later message (a rejection goes to
  * `onError`). Messages with invalid prop names or over 200 kB are ignored.
  * A `{ "$snoopFn": true }` value becomes a stub that reports its calls back to
- * the dashboard as `{ source: 'snoop-canvas', type: 'call', ... }`. Nothing
+ * the dashboard as `{ source: 'snoop-canvas', type: 'call', ... }`. When framed it
+ * also posts `{ type: 'size', height }` (the body's height) whenever that changes. Nothing
  * from the message is evaluated: values are copied as data.
  */
 export const CANVAS_PROPS_RUNTIME_SOURCE = `
@@ -293,10 +294,26 @@ function snoopPropsChannel(componentId, onChange, waitMs, onError) {
   }
   window.addEventListener('message', onMessage);
   post({ type: 'props-ready' });
+  // Report the content height so a dashboard tile can fit the component.
+  var observer;
+  var lastHeight = -1;
+  function reportSize() {
+    var height = Math.ceil(document.body.getBoundingClientRect().height);
+    if (height === lastHeight) return;
+    lastHeight = height;
+    post({ type: 'size', height: height });
+  }
+  if (framed && typeof ResizeObserver !== 'undefined') {
+    try {
+      observer = new ResizeObserver(reportSize);
+      observer.observe(document.body);
+    } catch (ignored) {}
+  }
   return {
     ready: ready,
     dispose: function () {
       clearTimeout(timer);
+      if (observer) observer.disconnect();
       window.removeEventListener('message', onMessage);
     },
   };

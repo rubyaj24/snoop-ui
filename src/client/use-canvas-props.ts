@@ -71,7 +71,7 @@ export function useCanvasProps(
       if (!message || message.component !== latest.current.componentId) return;
       if (message.type === 'props-ready') {
         post();
-      } else {
+      } else if (message.type === 'call') {
         const entry: CallEntry = { prop: message.prop, args: boundCallArgs(message.args) };
         setCalls((current) => appendCall(current, message.component, entry));
       }

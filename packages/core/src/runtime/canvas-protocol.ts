@@ -33,8 +33,14 @@ export interface CanvasPropsMessage {
 
 /** Canvas to dashboard: ready for overrides, or a logged function-prop call. */
 export type CanvasEvent = { source: typeof CANVAS_SOURCE; component: string } & (
-  { type: 'props-ready' } | { type: 'call'; prop: string; args: unknown[] }
+  | { type: 'props-ready' }
+  | { type: 'call'; prop: string; args: unknown[] }
+  | { type: 'size'; height: number }
 );
+
+/** Content height limits, in CSS pixels, accepted from a canvas `size` event. */
+export const MIN_CANVAS_CONTENT_HEIGHT = 0;
+export const MAX_CANVAS_CONTENT_HEIGHT = 2000;
 
 /** A JSON value the canvas can safely receive: no `__proto__` keys, no non-JSON types. */
 export function isJsonValue(value: unknown, depth = 0): boolean {
@@ -84,6 +90,18 @@ export function parseCanvasEvent(value: unknown): CanvasEvent | null {
   }
   if (value.type === 'props-ready') {
     return { source: CANVAS_SOURCE, component: value.component, type: 'props-ready' };
+  }
+  if (value.type === 'size') {
+    const height = value.height;
+    if (typeof height !== 'number' || !Number.isFinite(height)) return null;
+    return {
+      source: CANVAS_SOURCE,
+      component: value.component,
+      type: 'size',
+      height: Math.round(
+        Math.min(MAX_CANVAS_CONTENT_HEIGHT, Math.max(MIN_CANVAS_CONTENT_HEIGHT, height)),
+      ),
+    };
   }
   if (value.type === 'call' && isNonEmptyString(value.prop) && Array.isArray(value.args)) {
     return {
