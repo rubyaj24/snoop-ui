@@ -950,9 +950,11 @@ async function discoverStorybook(input: {
   resolveComponent: Parameters<typeof linkStoryFile>[1]['resolveComponent'];
 }): Promise<StorybookInfo | undefined> {
   const { analyses, config, nodes, resolveComponent } = input;
-  if (!config.configFile && analyses.length === 0) return undefined;
+  // A file that matches the story globs but exports no stories has nothing to show.
+  const withStories = analyses.filter((analysis) => analysis.stories.length > 0);
+  if (!config.configFile && withStories.length === 0) return undefined;
 
-  const files = analyses
+  const files = withStories
     .map((analysis) => linkStoryFile(analysis, { nodes, resolveComponent }))
     .sort((a, b) => compare(a.file, b.file));
 

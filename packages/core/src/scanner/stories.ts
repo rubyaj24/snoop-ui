@@ -121,6 +121,8 @@ function literalValue(input: Node | null | undefined): JsonValue | typeof NOT_LI
         if (property.type !== 'ObjectProperty') return NOT_LITERAL;
         const key = propertyKey(property);
         if (key === null) return NOT_LITERAL;
+        // Assigning `__proto__` would change the prototype instead of adding a key.
+        if (key === '__proto__') return NOT_LITERAL;
         const value = literalValue(property.value);
         if (value === NOT_LITERAL) return NOT_LITERAL;
         result[key] = value;
@@ -360,6 +362,14 @@ function applyArgProperties(
     const key = propertyKey(property as ObjectProperty);
     if (key === null) {
       draft.skipped.add('...');
+      continue;
+    }
+    if (key === '__proto__') {
+      draft.skipped.add(key);
+      addLimitation(draft, {
+        kind: 'unsupported',
+        reason: 'The arg "__proto__" is reserved and was not read.',
+      });
       continue;
     }
     const value = property.type === 'ObjectProperty' ? literalValue(property.value) : NOT_LITERAL;
@@ -678,6 +688,21 @@ function analyzeStoryFileUnsafe(options: AnalyzeStoryFileOptions): AnalyzeStoryF
       });
       assignments.set(name, list);
     }
+  }
+
+  if (
+    body.some(
+      (statement) =>
+        (statement.type === 'ExportAllDeclaration' ||
+          statement.type === 'ExportNamedDeclaration') &&
+        statement.source &&
+        statement.exportKind !== 'type',
+    )
+  ) {
+    warn(
+      context,
+      'Re-exported stories (`export ... from`) are not followed; stories from other files are not listed here.',
+    );
   }
 
   const stories: Story[] = [];

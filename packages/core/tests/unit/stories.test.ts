@@ -165,6 +165,28 @@ export const Fine = {};
     expect(a.warnings.some((w) => /took too long/.test(w))).toBe(true);
   });
 
+  it('lists a literal "__proto__" arg as skipped without touching prototypes', () => {
+    const a = analyze(`
+export default {};
+export const P = { args: { x: 1, "__proto__": { polluted: true }, nested: { "__proto__": 1 } } };
+`);
+    const story = a.stories[0];
+    expect(story?.skippedArgs).toEqual(['__proto__', 'nested']);
+    expect(story?.args).toEqual({ x: 1 });
+    expect(Object.getPrototypeOf(story?.args)).toBe(Object.prototype);
+    expect(story?.limitations.some((l) => /__proto__/.test(l.reason))).toBe(true);
+    expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+  });
+
+  it('warns that re-exported stories are not followed', () => {
+    const a = analyze(`
+export { default } from './Other.stories';
+export * from './Other.stories';
+`);
+    expect(a.stories).toEqual([]);
+    expect(a.warnings.filter((w) => /not followed/.test(w))).toHaveLength(1);
+  });
+
   it('derives a display name from the export name', () => {
     const a = analyze(`export default {}; export const LongLabelButton = {};`);
     expect(a.stories[0]?.name).toBe('Long Label Button');
@@ -303,6 +325,17 @@ export const Demo = () => <div><Button label="x" /></div>;
       componentId: id('Tag'),
       confidence: 'EXTRACTED',
     });
+  });
+
+  it('does not list story files without stories', async () => {
+    const cwd = await project({
+      'src/Button.tsx': button,
+      'src/Button.stories.tsx': `import { Button } from './Button';\nexport default { component: Button };\n`,
+      'src/Other.stories.tsx': `export { default } from './Button.stories';\n`,
+    });
+    const { manifest } = await scanProject({ cwd, cache: false });
+    expect(manifest.storybook).toBeUndefined();
+    expect(manifest.errors.filter((e) => e.code === 'storybook/limitation')).toHaveLength(1);
   });
 
   it('links INFERRED by file name when meta has no component', async () => {
