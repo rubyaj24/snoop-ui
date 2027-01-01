@@ -1,6 +1,6 @@
 // Dashboard end-to-end checks: start a demo dev server, open /ui in headless
 // Chrome and drive it like a user, over raw CDP with the existing `ws`
-// dependency (no Playwright; AGENTS.md section 12).
+// dependency (no Playwright).
 //
 //   Vite (examples/demo-vite):
 //     - the Explorer lists components and the canvas renders the selection

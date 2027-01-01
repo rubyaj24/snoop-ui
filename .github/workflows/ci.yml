@@ -133,7 +133,7 @@ jobs:
       - name: Turbopack production build contains no Snoop code
         run: pnpm next:prod-check:turbo
 
-  # Compatibility leg of the AGENTS.md matrix: the engines floor.
+  # Compatibility leg of the CI matrix: the engines floor.
   node-22:
     name: Node 22 Compatibility
     runs-on: ubuntu-latest

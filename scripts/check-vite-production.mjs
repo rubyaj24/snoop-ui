@@ -1,6 +1,6 @@
 // Builds the Vite demos for production and fails if any Snoop code, source tag
 // or endpoint reaches the output. Covers the newest (demo-vite, Vite 8) and the
-// oldest (demo-legacy, Vite 6.3.1) supported Vite. AGENTS.md: dev-only.
+// oldest (demo-legacy, Vite 6.3.1) supported Vite. Snoop is dev-only.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';

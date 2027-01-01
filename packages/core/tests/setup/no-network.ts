@@ -1,7 +1,7 @@
 import net from 'node:net';
 
 /**
- * Snoop makes no outbound network calls (AGENTS.md principle 3). Every test
+ * Snoop makes no outbound network calls (local-first, no telemetry). Every test
  * worker loads this file, which makes any TCP connection to a non-loopback
  * host throw, so a code path that reaches the network fails its test instead
  * of passing quietly. Local servers, unix sockets and loopback stay allowed.

@@ -4,7 +4,7 @@ Snoop 0.5.0 ships the read-only inspector foundation: the Vite plugin, scanner,
 dashboard, live bridge, runtime agent, style provenance, and rules/diagnostics
 are all in place. The direction is now a component workbench (repo catalog on
 the left, isolated component canvas in the center, properties and edits on the
-right, plus per-component tests); see the [handbook](../handbook.md#1-positioning).
+right, plus per-component tests).
 These pages describe what is implemented today and grow with the workbench.
 Start with the [quickstart](quickstart.md).
 
@@ -50,5 +50,3 @@ Start with the [quickstart](quickstart.md).
 ## Project
 
 - [Contributing](../CONTRIBUTING.md)
-- [Product and strategy handbook](../handbook.md)
-- [Engineering instructions for agents](../AGENTS.md)

@@ -11,7 +11,7 @@ import {
 /**
  * Resolve a configured baseline path. It must be a `.json` file inside the
  * project's `.snoop/` directory, because Snoop only writes under `.snoop/`
- * (AGENTS.md principle 7). Any other path returns undefined, so a config value
+ * (safe writes). Any other path returns undefined, so a config value
  * can never point a write at source code or outside the project.
  */
 export function resolveBaselinePath(

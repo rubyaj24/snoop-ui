@@ -3,7 +3,7 @@ import { CANVAS_ROUTE_FILE, DEFAULT_SNOOP_PORT, NEXT_AGENT_PATH } from './init.j
 
 /**
  * One setup step. `create-config`, `layout-agent` and `canvas-route` are the
- * only changes `snoop init` may make (AGENTS.md, safe writes); everything that
+ * only changes `snoop init` may make (safe writes: Snoop only writes under `.snoop/` by default); everything that
  * touches the project's own build config is shown as a manual step with the
  * exact code.
  */
