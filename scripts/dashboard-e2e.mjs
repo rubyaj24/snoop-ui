@@ -587,7 +587,7 @@ async function nextChecks(chrome) {
     // TrendsPanel throws without ThemeProvider and DataProvider: it renders
     // only because the canvas applied the wrappers from snoop.config.ts.
     await page.waitFor(selectComponent('TrendsPanel'), 'selecting TrendsPanel');
-    const wrapped = await chrome.frame('/snoop-canvas');
+    const wrapped = await sameOriginFrame(page, '/snoop-canvas');
     await wrapped.waitFor(
       `(() => document.querySelector('[data-snoop-canvas-root] [data-theme="light"]') !== null
         && document.body.getAttribute('data-snoop-canvas-providers') === '["ThemeProvider","DataProvider"]'
