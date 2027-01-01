@@ -1,19 +1,16 @@
 import { z } from 'zod';
 
-/** Hard limits for saved scenarios in `.snoop/scenarios/`. */
-export const SCENARIO_LIMITS = {
-  /** Scenarios kept per component. */
-  maxScenarios: 30,
-  /** Characters in a scenario name. */
-  maxNameLength: 60,
-  /** Bytes of one component's scenario file (and of a save request body). */
-  maxFileBytes: 256 * 1024,
-} as const;
+import { findScenarioValueProblem, SCENARIO_LIMITS } from './scenario-limits.js';
+
+export { SCENARIO_LIMITS };
 
 /** A named set of prop overrides, applied on top of fixtures and story args. */
 export const ScenarioSchema = z.strictObject({
   name: z.string().trim().min(1).max(SCENARIO_LIMITS.maxNameLength),
-  overrides: z.record(z.string().min(1).max(200), z.json()),
+  overrides: z.record(z.string().min(1).max(200), z.json()).superRefine((overrides, context) => {
+    const problem = findScenarioValueProblem(overrides);
+    if (problem) context.addIssue({ code: 'custom', message: problem });
+  }),
 });
 export type Scenario = z.infer<typeof ScenarioSchema>;
 

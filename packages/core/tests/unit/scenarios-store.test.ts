@@ -1,9 +1,20 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SCENARIO_LIMITS, ScenarioFileSchema } from '../../src/schema/scenarios.js';
 import {
+  MISSING_REVISION,
+  deleteScenarios,
   readScenarios,
   scenarioFileName,
   stableStringify,
@@ -20,6 +31,12 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
+/** Saves against whatever revision is on disk now. */
+async function write(dir: string, id: string, scenarios: unknown, moveAside = false) {
+  const current = await readScenarios(dir, id);
+  return writeScenarios(dir, id, scenarios, { ifMatch: current.revision, moveAside });
+}
+
 describe('scenario file names', () => {
   it('never contain separators or dot segments, and differ per id', () => {
     for (const id of ['../../x', '..', '.', 'a/b\\c', 'cmp:src/App.tsx#App', '\0']) {
@@ -35,17 +52,17 @@ describe('scenario store', () => {
   it('round-trips and is deterministic', async () => {
     const dir = await root();
     const list = [{ name: 'A', overrides: { z: 1, a: [2, { y: 1, b: 2 }] } }];
-    expect((await writeScenarios(dir, 'c', list)).ok).toBe(true);
-    expect(await readScenarios(dir, 'c')).toEqual(list);
+    expect((await write(dir, 'c', list)).ok).toBe(true);
+    expect((await readScenarios(dir, 'c')).scenarios).toEqual(list);
     expect(stableStringify({ b: 1, a: 2 })).toBe('{\n  "a": 2,\n  "b": 1\n}\n');
   });
 
   it('validates names, duplicates, counts and size', async () => {
     const dir = await root();
-    expect((await writeScenarios(dir, 'c', [{ name: ' ', overrides: {} }])).ok).toBe(false);
+    expect((await write(dir, 'c', [{ name: ' ', overrides: {} }])).ok).toBe(false);
     expect(
       (
-        await writeScenarios(dir, 'c', [
+        await write(dir, 'c', [
           { name: 'A', overrides: {} },
           { name: 'A', overrides: {} },
         ])
@@ -55,20 +72,145 @@ describe('scenario store', () => {
       name: `n${i}`,
       overrides: {},
     }));
-    expect((await writeScenarios(dir, 'c', many)).ok).toBe(false);
-    const big = await writeScenarios(dir, 'c', [
+    expect((await write(dir, 'c', many)).ok).toBe(false);
+    const big = await write(dir, 'c', [
       { name: 'A', overrides: { t: 'x'.repeat(SCENARIO_LIMITS.maxFileBytes) } },
     ]);
     expect(big).toMatchObject({ ok: false, status: 413 });
-    expect(await readScenarios(dir, 'c')).toEqual([]);
+    expect((await readScenarios(dir, 'c')).status).toBe('missing');
   });
 
   it('ignores a tampered file that belongs to another component', async () => {
     const dir = await root();
-    await writeScenarios(dir, 'c', [{ name: 'A', overrides: {} }]);
+    await write(dir, 'c', [{ name: 'A', overrides: {} }]);
     const file = join(dir, '.snoop', 'scenarios', scenarioFileName('c'));
     const parsed = ScenarioFileSchema.parse(JSON.parse(await readFile(file, 'utf8')));
     expect(parsed.componentId).toBe('c');
-    expect(await readScenarios(dir, 'other')).toEqual([]);
+    await writeFile(file, (await readFile(file, 'utf8')).replace('"c"', '"other"'));
+    expect(await readScenarios(dir, 'c')).toMatchObject({
+      status: 'unreadable',
+      reason: 'it belongs to a different component',
+    });
+  });
+});
+
+describe('scenario store safety', () => {
+  const file = (dir: string, id: string) => join(dir, '.snoop', 'scenarios', scenarioFileName(id));
+
+  it('reports each kind of unreadable file and never treats it as empty', async () => {
+    const dir = await root();
+    await write(dir, 'c', [{ name: 'A', overrides: {} }]);
+    const cases: Array<[string, RegExp]> = [
+      ['{ "version": 1, "scenarios": [], }', /not valid JSON/],
+      ['{ "version": 1, "compon', /not valid JSON/],
+      ['{"version":2,"componentId":"c","scenarios":[]}', /newer version/],
+      ['{"version":1,"componentId":"c","scenarios":"no"}', /scenarios format/],
+    ];
+    for (const [text, reason] of cases) {
+      await writeFile(file(dir, 'c'), text);
+      const read = await readScenarios(dir, 'c');
+      expect(read.status).toBe('unreadable');
+      expect(read.status === 'unreadable' && read.reason).toMatch(reason);
+      const refused = await write(dir, 'c', [{ name: 'B', overrides: {} }]);
+      expect(refused).toMatchObject({ ok: false, status: 409 });
+      expect(await readFile(file(dir, 'c'), 'utf8')).toBe(text);
+    }
+  });
+
+  it('moves an unreadable file aside without deleting it', async () => {
+    const dir = await root();
+    await write(dir, 'c', [{ name: 'A', overrides: {} }]);
+    await writeFile(file(dir, 'c'), 'broken');
+    expect((await write(dir, 'c', [{ name: 'B', overrides: {} }], true)).ok).toBe(true);
+    await writeFile(file(dir, 'c'), 'broken again');
+    expect((await write(dir, 'c', [{ name: 'C', overrides: {} }], true)).ok).toBe(true);
+    const name = scenarioFileName('c');
+    expect((await readdir(join(dir, '.snoop', 'scenarios'))).sort()).toEqual(
+      [name, `${name}.invalid-1.json`, `${name}.invalid-2.json`].sort(),
+    );
+    expect(await readFile(`${file(dir, 'c')}.invalid-1.json`, 'utf8')).toBe('broken');
+    expect(await readFile(`${file(dir, 'c')}.invalid-2.json`, 'utf8')).toBe('broken again');
+  });
+
+  it('refuses a stale or missing revision', async () => {
+    const dir = await root();
+    const list = [{ name: 'A', overrides: {} }];
+    expect(await writeScenarios(dir, 'c', list)).toMatchObject({ ok: false, status: 428 });
+    expect(await writeScenarios(dir, 'c', list, { ifMatch: 'abc' })).toMatchObject({
+      ok: false,
+      status: 412,
+    });
+    expect(await writeScenarios(dir, 'c', list, { ifMatch: MISSING_REVISION })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it('serialises parallel writes to one file and leaves no temp files', async () => {
+    const dir = await root();
+    for (let round = 0; round < 15; round += 1) {
+      const revision = (await readScenarios(dir, 'c')).revision;
+      const results = await Promise.all(
+        Array.from({ length: 20 }, (_, i) =>
+          writeScenarios(
+            dir,
+            'c',
+            [{ name: `n${round}-${i}`, overrides: { pad: 'x'.repeat(2000 * i) } }],
+            {
+              ifMatch: revision,
+            },
+          ),
+        ),
+      );
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.filter((result) => !result.ok && result.status === 412)).toHaveLength(19);
+      expect((await readScenarios(dir, 'c')).status).toBe('ok');
+      expect(await readdir(join(dir, '.snoop', 'scenarios'))).toEqual([scenarioFileName('c')]);
+    }
+  });
+
+  it('does not follow symlinks at temp names or at the target', async () => {
+    const dir = await root();
+    const outside = await root();
+    const directory = join(dir, '.snoop', 'scenarios');
+    await mkdir(directory, { recursive: true });
+    const victim = join(outside, 'victim.txt');
+    await writeFile(victim, 'untouched');
+    const name = scenarioFileName('c');
+    await symlink(victim, join(directory, `${name}.tmp`));
+    await symlink(victim, join(directory, name));
+    const read = await readScenarios(dir, 'c');
+    expect(read.status).toBe('unreadable');
+    expect(await write(dir, 'c', [{ name: 'A', overrides: {} }], true)).toMatchObject({ ok: true });
+    expect(await readFile(victim, 'utf8')).toBe('untouched');
+    const real = await realpath(directory);
+    // Only the symlinks planted by the test may point outside; everything Snoop wrote stays inside.
+    expect((await realpath(file(dir, 'c'))).startsWith(`${real}/`)).toBe(true);
+    for (const entry of await readdir(directory)) {
+      if (entry === `${name}.tmp` || entry === `${name}.invalid-1.json`) continue;
+      expect((await realpath(join(directory, entry))).startsWith(`${real}/`)).toBe(true);
+    }
+    expect(await readdir(outside)).toEqual(['victim.txt']);
+  });
+
+  it('rejects __proto__ and deep nesting without throwing', async () => {
+    const dir = await root();
+    const proto = JSON.parse('{"a":{"__proto__":{"x":1}}}');
+    expect(await write(dir, 'c', [{ name: 'A', overrides: proto }])).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    let nested: unknown = 1;
+    for (let i = 0; i < 5000; i += 1) nested = [nested];
+    expect(await write(dir, 'c', [{ name: 'A', overrides: { x: nested } }])).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+  });
+
+  it('deletes only an existing file', async () => {
+    const dir = await root();
+    expect(await deleteScenarios(dir, 'c')).toBe(false);
+    await write(dir, 'c', [{ name: 'A', overrides: {} }]);
+    expect(await deleteScenarios(dir, 'c')).toBe(true);
   });
 });

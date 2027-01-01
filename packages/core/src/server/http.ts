@@ -9,8 +9,8 @@ import { detectCapabilities } from './capabilities.js';
 import { resolveIsolation } from './isolation.js';
 import { createOriginSet, normalizeOrigin } from './origins.js';
 import type { ScanService } from './service.js';
-import { SCENARIO_LIMITS } from '../schema/scenarios.js';
-import { deleteScenarios, readScenarios, writeScenarios } from './scenarios.js';
+import { SCENARIO_LIMITS } from '../schema/scenario-limits.js';
+import { deleteScenarios, readScenarios, unreadableMessage, writeScenarios } from './scenarios.js';
 import { resolveStoryArgs } from './stories.js';
 import { runComponentTests } from './tests.js';
 
@@ -334,21 +334,28 @@ async function handleScenarios(
     return;
   }
 
-  const known = options.service.getSnapshot().manifest.nodes.some((node) => node.id === component);
-  if (!known) {
-    sendJson(res, req, 404, { error: 'Component not found' });
-    return;
-  }
-
   if (!options.root) {
     sendJson(res, req, 501, { error: 'Project root is not configured for saved scenarios.' });
     return;
   }
 
+  // A saved file may outlive its component (renamed or deleted in source), so
+  // DELETE only needs the file to exist. Everything else needs a known component.
+  const known = options.service.getSnapshot().manifest.nodes.some((node) => node.id === component);
+  if (!known && req.method !== 'DELETE') {
+    sendJson(res, req, 404, { error: 'Component not found' });
+    return;
+  }
+
   try {
     if (req.method === 'DELETE') {
-      await deleteScenarios(options.root, component);
-      sendJson(res, req, 200, { scenarios: [] });
+      const removed = await deleteScenarios(options.root, component);
+      if (!removed && !known) {
+        sendJson(res, req, 404, { error: 'Component not found' });
+        return;
+      }
+      res.setHeader('ETag', '"missing"');
+      sendJson(res, req, 200, { scenarios: [], revision: 'missing' });
       return;
     }
 
@@ -379,20 +386,40 @@ async function handleScenarios(
         sendJson(res, req, 400, { error: 'Body must be valid JSON' });
         return;
       }
-      const scenarios =
-        parsed && typeof parsed === 'object'
-          ? (parsed as { scenarios?: unknown }).scenarios
-          : undefined;
-      const result = await writeScenarios(options.root, component, scenarios);
+      const fields =
+        parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+      const ifMatch = req.headers['if-match'];
+      const result = await writeScenarios(options.root, component, fields.scenarios, {
+        ifMatch: typeof ifMatch === 'string' ? ifMatch : undefined,
+        moveAside: fields.moveAside === true,
+      });
       if (!result.ok) {
-        sendJson(res, req, result.status, { error: result.error });
+        sendJson(res, req, result.status, {
+          error: result.error,
+          ...(result.unreadable ? { unreadable: result.unreadable } : {}),
+        });
         return;
       }
-      sendJson(res, req, 200, { scenarios: result.scenarios });
+      res.setHeader('ETag', `"${result.revision}"`);
+      sendJson(res, req, 200, { scenarios: result.scenarios, revision: result.revision });
       return;
     }
 
-    sendJson(res, req, 200, { scenarios: await readScenarios(options.root, component) });
+    const current = await readScenarios(options.root, component);
+    res.setHeader('ETag', `"${current.revision}"`);
+    sendJson(res, req, 200, {
+      scenarios: current.scenarios,
+      revision: current.revision,
+      ...(current.status === 'unreadable'
+        ? {
+            unreadable: {
+              reason: current.reason,
+              file: current.file,
+              message: unreadableMessage(current.file, current.reason),
+            },
+          }
+        : {}),
+    });
   } catch {
     sendJson(res, req, 500, { error: 'Could not read or write .snoop/scenarios.' });
   }

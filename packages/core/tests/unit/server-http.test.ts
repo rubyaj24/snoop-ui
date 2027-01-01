@@ -940,6 +940,15 @@ describe('/__snoop/scenarios', () => {
   const endpoint = (url: string, id = component) =>
     `${url}/__snoop/scenarios?component=${encodeURIComponent(id)}`;
   const body = (scenarios: unknown) => JSON.stringify({ scenarios });
+  const revisionOf = async (url: string, id = component): Promise<string> =>
+    ((await (await fetch(endpoint(url, id), { headers: json })).json()) as { revision: string })
+      .revision;
+  const save = async (url: string, scenarios: unknown, extra: Record<string, unknown> = {}) =>
+    fetch(endpoint(url), {
+      method: 'PUT',
+      headers: { ...json, 'if-match': `"${await revisionOf(url)}"` },
+      body: JSON.stringify({ scenarios, ...extra }),
+    });
 
   async function setup(): Promise<{ url: string; root: string }> {
     clientDir = await createClientDir();
@@ -952,34 +961,33 @@ describe('/__snoop/scenarios', () => {
   it('saves, lists, and deletes scenarios under .snoop/scenarios only', async () => {
     const { url, root } = await setup();
     const scenarios = [{ name: 'Long text', overrides: { title: 'x', liked: true } }];
-    const put = await fetch(endpoint(url), { method: 'PUT', headers: json, body: body(scenarios) });
+    const put = await save(url, scenarios);
     expect(put.status).toBe(200);
     expect(put.headers.get('access-control-allow-origin')).toBeNull();
     const list = await fetch(endpoint(url), { headers: json });
-    expect(await list.json()).toEqual({ scenarios });
+    expect(await list.json()).toMatchObject({ scenarios });
     const { readdir } = await import('node:fs/promises');
     expect(await readdir(join(root, '.snoop'))).toEqual(['scenarios']);
     expect(await readdir(join(root, '.snoop', 'scenarios'))).toHaveLength(1);
     const removed = await fetch(endpoint(url), { method: 'DELETE', headers: json });
     expect(removed.status).toBe(200);
     expect(await readdir(join(root, '.snoop', 'scenarios'))).toEqual([]);
-    expect(await (await fetch(endpoint(url), { headers: json })).json()).toEqual({ scenarios: [] });
+    expect(await (await fetch(endpoint(url), { headers: json })).json()).toMatchObject({
+      scenarios: [],
+      revision: 'missing',
+    });
   });
 
   it('writes identical bytes for the same input, with sorted keys and no timestamps', async () => {
     const { url, root } = await setup();
     const { readdir, readFile } = await import('node:fs/promises');
-    const save = async (overrides: Record<string, unknown>) => {
-      await fetch(endpoint(url), {
-        method: 'PUT',
-        headers: json,
-        body: body([{ name: 'A', overrides }]),
-      });
+    const saveOverrides = async (overrides: Record<string, unknown>) => {
+      await save(url, [{ name: 'A', overrides }]);
       const [file] = await readdir(join(root, '.snoop', 'scenarios'));
       return readFile(join(root, '.snoop', 'scenarios', file ?? ''), 'utf8');
     };
-    const first = await save({ b: 1, a: { d: 1, c: 2 } });
-    const second = await save({ a: { c: 2, d: 1 }, b: 1 });
+    const first = await saveOverrides({ b: 1, a: { d: 1, c: 2 } });
+    const second = await saveOverrides({ a: { c: 2, d: 1 }, b: 1 });
     expect(second).toBe(first);
     expect(first.indexOf('"a"')).toBeLessThan(first.indexOf('"b"'));
     expect(first).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
@@ -1062,5 +1070,120 @@ describe('/__snoop/scenarios', () => {
     expect(big.status).toBe(413);
     const { existsSync } = await import('node:fs');
     expect(existsSync(join(root, '.snoop'))).toBe(false);
+  });
+
+  it('requires If-Match and refuses a stale revision with 412', async () => {
+    const { url } = await setup();
+    const list = [{ name: 'A', overrides: {} }];
+    const none = await fetch(endpoint(url), { method: 'PUT', headers: json, body: body(list) });
+    expect(none.status).toBe(428);
+    const first = await save(url, list);
+    expect(first.status).toBe(200);
+    const stale = await fetch(endpoint(url), {
+      method: 'PUT',
+      headers: { ...json, 'if-match': '"missing"' },
+      body: body([{ name: 'B', overrides: {} }]),
+    });
+    expect(stale.status).toBe(412);
+    expect(await (await fetch(endpoint(url), { headers: json })).json()).toMatchObject({
+      scenarios: list,
+    });
+  });
+
+  it('reports an unreadable file, refuses to overwrite it, and moves it aside on request', async () => {
+    const { url, root } = await setup();
+    const { readdir, readFile, writeFile } = await import('node:fs/promises');
+    await save(url, [{ name: 'A', overrides: {} }]);
+    const directory = join(root, '.snoop', 'scenarios');
+    const [file = ''] = await readdir(directory);
+    const broken = '{ "version": 1, "scenarios": [ ], }';
+    await writeFile(join(directory, file), broken);
+    const state = (await (await fetch(endpoint(url), { headers: json })).json()) as {
+      scenarios: unknown[];
+      unreadable: { reason: string; message: string };
+    };
+    expect(state.scenarios).toEqual([]);
+    expect(state.unreadable.message).toBe(
+      `The saved scenarios file can't be read: ${state.unreadable.reason}. Fix or move .snoop/scenarios/${file} to save new scenarios.`,
+    );
+    const refused = await save(url, [{ name: 'B', overrides: {} }]);
+    expect(refused.status).toBe(409);
+    expect(await readFile(join(directory, file), 'utf8')).toBe(broken);
+    const moved = await save(url, [{ name: 'B', overrides: {} }], { moveAside: true });
+    expect(moved.status).toBe(200);
+    expect((await readdir(directory)).sort()).toEqual([file, `${file}.invalid-1.json`].sort());
+    expect(await readFile(join(directory, `${file}.invalid-1.json`), 'utf8')).toBe(broken);
+  });
+
+  it('deletes a saved file for a component that is no longer in the manifest', async () => {
+    const { url, root } = await setup();
+    const { readdir } = await import('node:fs/promises');
+    const { scenarioFileName, writeScenarios } = await import('../../src/server/scenarios.js');
+    const gone = 'cmp:src/Gone.tsx#Gone';
+    await writeScenarios(root, gone, [{ name: 'A', overrides: {} }], { ifMatch: 'missing' });
+    expect(await readdir(join(root, '.snoop', 'scenarios'))).toEqual([scenarioFileName(gone)]);
+    const missing = await fetch(endpoint(url, 'cmp:src/Never.tsx#Never'), {
+      method: 'DELETE',
+      headers: json,
+    });
+    expect(missing.status).toBe(404);
+    const removed = await fetch(endpoint(url, gone), { method: 'DELETE', headers: json });
+    expect(removed.status).toBe(200);
+    expect(await readdir(join(root, '.snoop', 'scenarios'))).toEqual([]);
+    const traversal = await fetch(endpoint(url, '../../etc/passwd'), {
+      method: 'DELETE',
+      headers: json,
+    });
+    expect(traversal.status).toBe(404);
+  });
+
+  it('answers 400, not 500, for deep nesting and __proto__ keys', async () => {
+    const { url } = await setup();
+    const revision = await revisionOf(url);
+    const put = (text: string) =>
+      fetch(endpoint(url), {
+        method: 'PUT',
+        headers: { ...json, 'if-match': `"${revision}"` },
+        body: text,
+      });
+    const depth = 5000;
+    const nested = `${'['.repeat(depth)}1${']'.repeat(depth)}`;
+    const deep = await put(`{"scenarios":[{"name":"A","overrides":{"x":${nested}}}]}`);
+    expect(deep.status).toBe(400);
+    expect(((await deep.json()) as { error: string }).error).toMatch(/nested/);
+    const proto = await put('{"scenarios":[{"name":"A","overrides":{"a":{"__proto__":{"x":1}}}}]}');
+    expect(proto.status).toBe(400);
+    expect(((await proto.json()) as { error: string }).error).toMatch(/__proto__/);
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
+  });
+
+  it('survives 20 parallel saves for 15 rounds with a valid final file', async () => {
+    const { url, root } = await setup();
+    const { readdir, readFile } = await import('node:fs/promises');
+    const directory = join(root, '.snoop', 'scenarios');
+    for (let round = 0; round < 15; round += 1) {
+      const revision = await revisionOf(url);
+      const results = await Promise.all(
+        Array.from({ length: 20 }, (_, index) =>
+          fetch(endpoint(url), {
+            method: 'PUT',
+            headers: { ...json, 'if-match': `"${revision}"` },
+            body: body([
+              {
+                name: `r${round}-${index}`,
+                overrides: { pad: 'x'.repeat(500 + 3000 * (index % 5)) },
+              },
+            ]),
+          }),
+        ),
+      );
+      const statuses = results.map((response) => response.status);
+      // Exactly one writer wins the revision; the rest are told it changed.
+      expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+      expect(statuses.every((status) => status === 200 || status === 412)).toBe(true);
+      const files = await readdir(directory);
+      expect(files).toHaveLength(1);
+      JSON.parse(await readFile(join(directory, files[0] ?? ''), 'utf8'));
+    }
   });
 });
