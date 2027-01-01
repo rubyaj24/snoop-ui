@@ -214,15 +214,15 @@ The Figma design includes motion demos of key interactions. They predate the 0.6
 
 The Inspector header shows the selected component name, its kinds, and usage once. With nothing selected, or when the component is not rendered, each section shows a short empty state that says so. A segmented control switches sub-views inside a section.
 
-| Section        | Sub-views and content                                                                                                                               |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Properties** | Props (declared props from react-docgen, runtime values), States (pseudo-states and the viewport control) and Providers (wrappers and context)      |
-| **Appearance** | Styles (computed styles with provenance and the box model), Cascade, Impact, and Tokens (design token foundations with the color/typography filter) |
+| Section        | Sub-views and content                                                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Properties** | Props (controls and variants for every declared prop, runtime values), States (pseudo-states and the viewport control) and Providers (wrappers and context) |
+| **Appearance** | Styles (computed styles with provenance and the box model), Cascade, Impact, and Tokens (design token foundations with the color/typography filter)         |
 
 ### States tab
 
 - **Pseudo-states.** Ticking `:hover`, `:focus`, `:active`, `:focus-visible` or `:focus-within` forces that state on the selected element. The agent copies every stylesheet rule that uses the pseudo-class into one agent-owned `<style data-snoop-pseudo-style>`, with the pseudo-class replaced by `[data-snoop-pseudo~="…"]`, and sets the attribute on the element. Computed styles, the box model and matched rules then show the forced state. Cross-origin stylesheets cannot be read and are not forced. Selecting another element clears the forced states.
-- **Detected Variants and Element Classes.** Read-only. Variants are classes starting with `variant-`, `state-`, `mode-` or `theme-`, or a size name such as `size-md`. This is a naming guess: Snoop cannot switch a variant, and classes like `btn-primary` are not detected. Forced pseudo-states apply to the selected element only, so ancestor-dependent selectors such as `.card:has(.btn:hover)` do not react.
+- **Detected Variants and Element Classes.** Read-only. Variants are classes starting with `variant-`, `state-`, `mode-` or `theme-`, or a size name such as `size-md`. This is a naming guess, and classes like `btn-primary` are not detected. To switch a variant, use the Variants card in the Props tab. Forced pseudo-states apply to the selected element only, so ancestor-dependent selectors such as `.card:has(.btn:hover)` do not react.
 - **Responsive Preview.** Fit fills the pane; the presets and the custom width (200 to 3840 px) set the preview width. A preview wider than the pane scrolls. The width is kept when you switch between Canvas and App.
 
 | **Code** | Source location, export kind, Open in editor, and the skeleton block |
@@ -265,10 +265,24 @@ Table of highlighted CSS properties with provenance:
 
 ### Props
 
-| Name      | Type                       | Required | Default     |
-| --------- | -------------------------- | -------- | ----------- |
-| `title`   | `string`                   | Yes      | none        |
-| `variant` | `'primary' \| 'secondary'` | No       | `'primary'` |
+The Props tab shows a **Controls** section with one card per declared prop (from react-docgen): its name, type, `Required` or `Optional`, the default as written in source, and where the current value comes from (`Override`, `Story`, `Fixture`, `Placeholder` or `Default`). Changing a control re-renders the isolated canvas in place, without a reload. Overrides are a preview: they stay in dashboard memory for the session, are never written to disk, and never change source. The line under the title counts them: `2 preview overrides · Source unchanged`. **Reset** on a card drops that override; **Reset overrides** drops all of them for the selected component.
+
+| Prop type                                             | Control                                                                                                                          |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `string`                                              | Text field                                                                                                                       |
+| `number`                                              | Number field; text that is not a number shows an error                                                                           |
+| `boolean`                                             | On/Off switch                                                                                                                    |
+| Literal union (`'sm' \| 'md'`, `1 \| 2`)              | Select, plus a Default entry that clears the override                                                                            |
+| Object, array or a named type (`Post`, `string[]`)    | JSON editor. Invalid JSON or the wrong shape shows a plain error, and the canvas keeps the last valid value                      |
+| Function (`(id: string) => void`, `onClick` handlers) | **Log calls**: the canvas passes a stub that records each call (`onOpen("p9")`) in a Calls card. No code from the dashboard runs |
+| `ReactNode`, `children`                               | Text field (rendered as text)                                                                                                    |
+| Refs, component types, DOM objects, `Date`, generics  | Read-only, with the reason                                                                                                       |
+
+Props layer in this order, the later one winning: placeholders for required props and the component's own defaults, then `isolation` fixtures from `snoop.config.ts` (see [config](config.md)), then the args of the active Storybook story, then the overrides. With a story selected, a control you change therefore replaces only that prop; every other prop keeps the story's value. A fixture that comes from a module is named on the card and resolved inside the canvas.
+
+**Variants** lists one row of chips per variant prop. A union of string literals in the props table (`variant`, `size`, `tone`…) is **Extracted**. A class prefix on the selected element (`variant-danger`) that names a string prop without a literal type is **Inferred**. The chip in use is highlighted and the source default is marked `(default)`. Clicking a chip sets that prop's override.
+
+Overrides only reach the Canvas view; the App view renders the app's own props. Saved scenarios are not part of this release.
 
 ### Geometry
 

@@ -139,8 +139,12 @@ component mounts:
    `.snoop/next-canvas/components.mjs` imports them statically.
 2. Wrappers nest in configured order, the first entry outermost, around the
    component. Each receives its `props` and the component as `children`.
-3. Fixtures supply the component's initial props. Prop overrides from the
-   Properties panel win over a fixture of the same name.
+3. Fixtures supply the component's initial props. Props layer as
+   placeholders and source defaults, then fixtures, then the args of the
+   active Storybook story, then the prop overrides from the Properties panel,
+   which win over a fixture or story arg of the same name.
+   Overrides are a dashboard preview: they are never written to
+   `snoop.config.ts` or to source, so a fixture is the way to keep a value.
 4. A wrapper or fixture that cannot load (missing file, missing export, not a
    component) is skipped and reported; the component still renders, and its own
    error shows in the canvas if it needed that wrapper.
