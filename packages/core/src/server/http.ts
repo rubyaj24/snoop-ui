@@ -54,6 +54,14 @@ export interface SnoopMiddlewareOptions {
   allowedOrigins?: readonly string[];
   /** The host:port the Snoop server is bound to (e.g. '127.0.0.1:4123'). Used for DNS rebinding protection. */
   serverHost?: string;
+  /**
+   * Exact `host:port` values the host app may send in `X-Forwarded-Host` when it
+   * proxies `/ui` and `/__snoop` to this server (Next.js dev rewrites). When set,
+   * a request that carries `X-Forwarded-Host` must match one of them, and the
+   * same-origin check for the POST/tests endpoints compares `Origin` to it.
+   * Without this option the header is ignored and behavior is unchanged.
+   */
+  forwardedHosts?: readonly string[];
 }
 
 const API_PREFIX = '/__snoop';
@@ -86,6 +94,7 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
   const allowedOrigins = createOriginSet(options.allowedOrigins);
   // Default to the standard Snoop server binding.
   const serverHost = options.serverHost ?? '127.0.0.1:4123';
+  const forwardedHosts = options.forwardedHosts ? new Set(options.forwardedHosts) : undefined;
 
   return (req, res, next) => {
     let pathname: string;
@@ -104,6 +113,18 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
     // DNS rebinding protection: validate Host header for all Snoop paths.
     if (!isAllowedHost(req.headers.host, serverHost)) {
       sendJson(res, req, 403, { error: 'Forbidden: invalid Host header' });
+      return;
+    }
+
+    // Behind a proxy the Host header is rewritten to this server, so the check
+    // above always passes. The forwarded host must then be an exact known one.
+    const forwarded = req.headers['x-forwarded-host'];
+    if (
+      forwardedHosts &&
+      forwarded !== undefined &&
+      !(typeof forwarded === 'string' && forwardedHosts.has(forwarded))
+    ) {
+      sendJson(res, req, 403, { error: 'Forbidden: invalid forwarded host' });
       return;
     }
 
@@ -136,7 +157,7 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
     }
 
     if (isMeasured && req.method === 'POST') {
-      void handleMeasured(req, res, options.service);
+      void handleMeasured(req, res, options.service, forwardedHosts);
       return;
     }
 
@@ -262,7 +283,10 @@ async function handleComponentTests(
   options: SnoopMiddlewareOptions,
 ): Promise<void> {
   const origin = req.headers.origin;
-  if (origin !== undefined && !isSameHostOrigin(origin, req.headers.host)) {
+  if (
+    origin !== undefined &&
+    !isSameHostOrigin(origin, effectiveHost(req, options.forwardedHosts))
+  ) {
     sendJson(res, req, 403, { error: 'Cross-origin requests are not allowed' });
     return;
   }
@@ -329,9 +353,10 @@ async function handleMeasured(
   req: IncomingMessage,
   res: ServerResponse,
   service: SnoopMiddlewareOptions['service'],
+  forwardedHosts?: ReadonlySet<string>,
 ): Promise<void> {
   const origin = req.headers.origin;
-  if (origin !== undefined && !isSameHostOrigin(origin, req.headers.host)) {
+  if (origin !== undefined && !isSameHostOrigin(origin, effectiveHost(req, forwardedHosts))) {
     sendJson(res, req, 403, { error: 'Cross-origin requests are not allowed' });
     return;
   }
@@ -387,6 +412,15 @@ async function handleMeasured(
   });
 }
 
+/** The host the browser used: the validated forwarded host behind a proxy, else Host. */
+function effectiveHost(
+  req: IncomingMessage,
+  forwardedHosts?: ReadonlySet<string> | readonly string[],
+): string | undefined {
+  const forwarded = req.headers['x-forwarded-host'];
+  return forwardedHosts && typeof forwarded === 'string' ? forwarded : req.headers.host;
+}
+
 function isSameHostOrigin(origin: string, host: string | undefined): boolean {
   if (!host) return false;
   try {
@@ -440,12 +474,17 @@ function matchesBasePath(pathname: string, basePath: string): boolean {
     return pathname === '/';
   }
 
-  return (
-    pathname === basePath ||
-    pathname === `${basePath}/` ||
-    pathname === `${basePath}/usage` ||
-    pathname === `${basePath}/usage/`
-  );
+  if (pathname === basePath || pathname === `${basePath}/`) {
+    return true;
+  }
+
+  // SPA fallback: any dashboard route (usage, diff, ...) serves the index so a
+  // hard reload works. Paths whose last segment has an extension are assets.
+  if (!pathname.startsWith(`${basePath}/`)) {
+    return false;
+  }
+  const last = pathname.slice(pathname.lastIndexOf('/') + 1);
+  return !last.includes('.');
 }
 
 function allowedCorsOrigin(req: IncomingMessage, allowed: ReadonlySet<string>): string | undefined {

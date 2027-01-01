@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
+import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -573,6 +573,165 @@ describe('POST /__snoop/measured', () => {
 
     const put = await fetch(`${url}/__snoop/measured`, { method: 'PUT', headers, body });
     expect(put.status).toBe(405);
+  });
+});
+
+describe('forwardedHosts (proxied through the host app)', () => {
+  const appHost = 'localhost:3000';
+  const appOrigin = `http://${appHost}`;
+  const rect = { x: 0, y: 0, width: 10, height: 10, top: 0, left: 0, right: 10, bottom: 10 };
+  const body = JSON.stringify({
+    route: '/',
+    elements: [{ src: 'src/App.tsx:3:4', tag: 'div', rect }],
+  });
+  const headers = { 'x-snoop-token': 'session-token', 'content-type': 'application/json' };
+
+  async function boot(forwardedHosts?: readonly string[]): Promise<string> {
+    clientDir = await createClientDir();
+    return start({
+      service: createService(),
+      clientDir,
+      ...(forwardedHosts ? { forwardedHosts } : {}),
+    });
+  }
+
+  it('accepts a proxied same-origin POST with the token', async () => {
+    const url = await boot([appHost]);
+    const response = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers: { ...headers, Origin: appOrigin, 'X-Forwarded-Host': appHost },
+      body,
+    });
+
+    expect(response.status).toBe(200);
+  });
+
+  it('still requires the token through the proxy', async () => {
+    const url = await boot([appHost]);
+    const init = { method: 'POST', body };
+    const missing = await fetch(`${url}/__snoop/measured`, {
+      ...init,
+      headers: {
+        'content-type': 'application/json',
+        Origin: appOrigin,
+        'X-Forwarded-Host': appHost,
+      },
+    });
+    const bad = await fetch(`${url}/__snoop/measured`, {
+      ...init,
+      headers: {
+        ...headers,
+        'x-snoop-token': 'nope',
+        Origin: appOrigin,
+        'X-Forwarded-Host': appHost,
+      },
+    });
+
+    expect(missing.status).toBe(401);
+    expect(bad.status).toBe(401);
+  });
+
+  it('rejects a rebinding host in X-Forwarded-Host on every Snoop path', async () => {
+    const url = await boot([appHost]);
+    for (const path of ['/__snoop/session', '/__snoop/manifest', '/ui', '/ui/diff']) {
+      const response = await fetch(`${url}${path}`, {
+        headers: { 'X-Forwarded-Host': 'evil.test:3000' },
+      });
+      expect(response.status).toBe(403);
+    }
+  });
+
+  it('rejects a forged forwarded host paired with an evil Origin', async () => {
+    const url = await boot([appHost]);
+    const forgedHost = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers: { ...headers, Origin: 'http://evil.test', 'X-Forwarded-Host': 'evil.test' },
+      body,
+    });
+    const evilOrigin = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers: { ...headers, Origin: 'http://evil.test', 'X-Forwarded-Host': appHost },
+      body,
+    });
+
+    expect(forgedHost.status).toBe(403);
+    expect(evilOrigin.status).toBe(403);
+  });
+
+  it('keeps the same-origin check for the tests endpoint on the forwarded host', async () => {
+    const url = await boot([appHost]);
+    const evil = await fetch(`${url}/__snoop/tests?component=x`, {
+      headers: { ...headers, Origin: 'http://evil.test', 'X-Forwarded-Host': appHost },
+    });
+    const proxied = await fetch(`${url}/__snoop/tests?component=x`, {
+      headers: { ...headers, Origin: appOrigin, 'X-Forwarded-Host': appHost },
+    });
+
+    expect(evil.status).toBe(403);
+    expect(proxied.status).toBe(404);
+  });
+
+  it('ignores X-Forwarded-Host when the option is not set', async () => {
+    const url = await boot();
+    const session = await fetch(`${url}/__snoop/session`, {
+      headers: { 'X-Forwarded-Host': 'evil.test' },
+    });
+    const proxiedPost = await fetch(`${url}/__snoop/measured`, {
+      method: 'POST',
+      headers: { ...headers, Origin: appOrigin, 'X-Forwarded-Host': appHost },
+      body,
+    });
+
+    expect(session.status).toBe(200);
+    expect(proxiedPost.status).toBe(403);
+  });
+
+  it('still rejects a bad Host header with forwardedHosts set', async () => {
+    const url = await boot([appHost]);
+    const { port } = new URL(url);
+    const response = await new Promise<number>((resolve, reject) => {
+      const req = httpRequest(
+        { host: '127.0.0.1', port, path: '/__snoop/session', headers: { Host: 'evil.test' } },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+
+    expect(response).toBe(403);
+  });
+});
+
+describe('dashboard SPA fallback', () => {
+  it('serves the dashboard for any sub-route under the base path', async () => {
+    clientDir = await createClientDir();
+    const url = await start();
+
+    for (const path of ['/ui/diff', '/ui/usage', '/ui/usage/', '/ui/some/deep/route']) {
+      const response = await fetch(`${url}${path}`);
+      expect(response.status, path).toBe(200);
+      expect(await response.text()).toContain('<title>Snoop</title>');
+    }
+  });
+
+  it('does not serve the dashboard for asset-like or unrelated paths', async () => {
+    clientDir = await createClientDir();
+    const url = await start();
+
+    expect((await fetch(`${url}/ui/missing.js`)).headers.get('x-snoop-next')).toBe('yes');
+    expect((await fetch(`${url}/uix`)).headers.get('x-snoop-next')).toBe('yes');
+    expect((await fetch(`${url}/api/diff`)).headers.get('x-snoop-next')).toBe('yes');
+  });
+
+  it('only matches the root for a root base path', async () => {
+    clientDir = await createClientDir();
+    const url = await start({ service: createService(), clientDir, basePath: '/' });
+
+    expect((await fetch(`${url}/`)).status).toBe(200);
+    expect((await fetch(`${url}/diff`)).headers.get('x-snoop-next')).toBe('yes');
   });
 });
 

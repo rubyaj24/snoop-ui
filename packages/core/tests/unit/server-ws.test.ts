@@ -295,6 +295,37 @@ describe('createSnoopWebSocket', () => {
     ).resolves.toBe(401);
   });
 
+  it('rejects a forged X-Forwarded-Host from an unlisted origin', async () => {
+    const service = createFakeService();
+    const { url } = await startBridge(service, { allowedOrigins: ['http://localhost:3000'] });
+    const socket = new WebSocket(url, {
+      headers: { Origin: 'http://evil.example', 'X-Forwarded-Host': 'evil.example' },
+    });
+
+    const status = await new Promise<number>((resolve, reject) => {
+      socket.once('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
+      socket.once('open', () => reject(new Error('Upgrade unexpectedly succeeded')));
+      socket.once('error', reject);
+    });
+    expect(status).toBe(403);
+  });
+
+  it('accepts a proxied upgrade from the listed app origin', async () => {
+    const service = createFakeService();
+    const { url } = await startBridge(service, { allowedOrigins: ['http://localhost:3000'] });
+    const socket = new WebSocket(url, {
+      headers: { Origin: 'http://localhost:3000', 'X-Forwarded-Host': 'localhost:3000' },
+    });
+    const inbox = createInbox(socket);
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', () => resolve());
+      socket.once('error', reject);
+    });
+
+    await expect(inbox.next()).resolves.toMatchObject({ type: 'snapshot' });
+    socket.close();
+  });
+
   it('rejects an invalid session token', async () => {
     const service = createFakeService();
     const { url } = await startBridge(service);
