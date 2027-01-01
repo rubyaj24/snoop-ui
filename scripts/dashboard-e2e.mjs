@@ -254,25 +254,44 @@ async function statesChecks(label, page, ev, mode, results) {
     results.push(row);
     await page.waitFor(selectComponent(component), `selecting ${component}`);
     for (let i = 0; i < 60; i += 1) {
-      if (await ev(`return !!d.querySelector('[data-snoop-src*="${component}.tsx"]');`).catch(() => false)) break;
+      if (
+        await ev(`return !!d.querySelector('[data-snoop-src*="${component}.tsx"]');`).catch(
+          () => false,
+        )
+      )
+        break;
       await sleep(500);
     }
     await page.waitFor(toolReady('Inspect'), 'the agent to connect', 60_000);
     await sleep(1_500);
     await page.evaluate(clickButtonIn('.inspector', 'Properties'));
     await sleep(200);
-    await page.evaluate(`(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`);
-    await page.waitFor(`!!document.querySelector('.pseudo-toggle')`, 'the States panel', 15_000).catch(() => undefined);
-    await ev(`window.__snoopProbe = undefined; for (const e of d.querySelectorAll('[data-snoop-pseudo]')) e.removeAttribute('data-snoop-pseudo'); return true;`).catch(() => undefined);
+    await page.evaluate(
+      `(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`,
+    );
+    await page
+      .waitFor(`!!document.querySelector('.pseudo-toggle')`, 'the States panel', 15_000)
+      .catch(() => undefined);
+    await ev(
+      `window.__snoopProbe = undefined; for (const e of d.querySelectorAll('[data-snoop-pseudo]')) e.removeAttribute('data-snoop-pseudo'); return true;`,
+    ).catch(() => undefined);
     if (!(await page.evaluate(clickPseudo(pseudo)))) {
       row.result = 'no checkbox';
-      if (report) console.log('DEBUG', await page.evaluate(`document.querySelector('.inspector')?.innerText.slice(0, 300)`));
+      if (report)
+        console.log(
+          'DEBUG',
+          await page.evaluate(`document.querySelector('.inspector')?.innerText.slice(0, 300)`),
+        );
       continue;
     }
     await sleep(1_200);
     row.checked = await page.evaluate(pseudoCheckbox(pseudo));
-    row.tagged = await ev(`return d.querySelectorAll('[data-snoop-src]').length + ' ' + (d.querySelector('[data-snoop-src*="'+${JSON.stringify(component)}+'"]')?.getAttribute('data-snoop-src') ?? 'none') + ' ' + location.pathname;`);
-    row.attr = await ev(`const e = d.querySelector('[data-snoop-pseudo]'); return e ? e.getAttribute('data-snoop-pseudo') : null;`);
+    row.tagged = await ev(
+      `return d.querySelectorAll('[data-snoop-src]').length + ' ' + (d.querySelector('[data-snoop-src*="'+${JSON.stringify(component)}+'"]')?.getAttribute('data-snoop-src') ?? 'none') + ' ' + location.pathname;`,
+    );
+    row.attr = await ev(
+      `const e = d.querySelector('[data-snoop-pseudo]'); return e ? e.getAttribute('data-snoop-pseudo') : null;`,
+    );
     const on = await ev(STYLE_PROBE);
     await page.evaluate(clickPseudo(pseudo));
     await sleep(1_200);
@@ -291,7 +310,9 @@ async function variantChecks(label, page, mode, results) {
   await sleep(2_500);
   await page.evaluate(clickButtonIn('.inspector', 'Properties'));
   await sleep(200);
-  await page.evaluate(`(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`);
+  await page.evaluate(
+    `(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`,
+  );
   await sleep(500);
   results.push({
     label,
@@ -307,16 +328,22 @@ async function viewportChecks(label, page, mode, results) {
   results.push(row);
   await page.evaluate(clickButtonIn('.inspector', 'Properties'));
   await sleep(200);
-  await page.evaluate(`(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`);
+  await page.evaluate(
+    `(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`,
+  );
   await sleep(300);
   for (const width of [375, 768, 1024, 1440]) {
-    await page.evaluate(`(() => { const b = [...document.querySelectorAll('.viewport-btn')].find((b) => b.textContent.includes('${width}px')); if (b) b.click(); return !!b; })()`);
+    await page.evaluate(
+      `(() => { const b = [...document.querySelectorAll('.viewport-btn')].find((b) => b.textContent.includes('${width}px')); if (b) b.click(); return !!b; })()`,
+    );
     await sleep(400);
     row.viewports[width] = await page.evaluate(
       `Math.round(document.querySelector('iframe').getBoundingClientRect().width)`,
     );
   }
-  await page.evaluate(`(() => { const i = document.getElementById('custom-width'); if (!i) return false; i.value = '600'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await page.evaluate(
+    `(() => { const i = document.getElementById('custom-width'); if (!i) return false; i.value = '600'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`,
+  );
   await sleep(400);
   row.viewports.custom600 = await page.evaluate(
     `Math.round(document.querySelector('iframe').getBoundingClientRect().width)`,
@@ -344,9 +371,12 @@ function finishStates(results) {
     console.log(
       `${r.label} ${r.mode} :${r.pseudo} on ${r.component}: checked=${r.checked} attr=${r.attr} changed=${r.changed} tagged=${r.tagged} reverted=${r.attrOff} variants=[${r.variants}] classes=[${r.classes}]`,
     );
-    if (!r.checked) problems.push(`${r.label} ${r.mode} :${r.pseudo}: checkbox did not stay checked`);
-    if (!r.attr) problems.push(`${r.label} ${r.mode} :${r.pseudo}: no data-snoop-pseudo on the element`);
-    if (!r.changed) problems.push(`${r.label} ${r.mode} :${r.pseudo}: computed style did not change`);
+    if (!r.checked)
+      problems.push(`${r.label} ${r.mode} :${r.pseudo}: checkbox did not stay checked`);
+    if (!r.attr)
+      problems.push(`${r.label} ${r.mode} :${r.pseudo}: no data-snoop-pseudo on the element`);
+    if (!r.changed)
+      problems.push(`${r.label} ${r.mode} :${r.pseudo}: computed style did not change`);
     if (!r.attrOff) problems.push(`${r.label} ${r.mode} :${r.pseudo}: attribute not cleared`);
   }
   if (problems.length > 0 && !report) fail(`States menu:\n  ${problems.join('\n  ')}`);
@@ -435,7 +465,11 @@ async function viteChecks(chrome) {
     results.push({
       label: 'vite',
       mode: 'switch',
-      viewports: { kept: await page.evaluate(`Math.round(document.querySelector('iframe').getBoundingClientRect().width)`) },
+      viewports: {
+        kept: await page.evaluate(
+          `Math.round(document.querySelector('iframe').getBoundingClientRect().width)`,
+        ),
+      },
     });
     finishStates(results);
     page.close();
@@ -486,16 +520,6 @@ async function nextChecks(chrome) {
     if (!canvasText.includes('Card')) fail(`the canvas rendered unexpected content: ${canvasText}`);
     console.log(`next${turbo.length ? ' (turbopack)' : ''}: the isolated canvas renders Card`);
     canvas.close();
-
-    if (turbo.length) {
-      // Known issue: under Turbopack in this pnpm workspace the Snoop server is
-      // bundled (workspace links cannot be external) and cannot load
-      // snoop.config.ts, so a11y/axe stays at its default 'off'. Tracked in
-      // docs/PRODUCT-ROADMAP.md; the webpack run checks axe.
-      console.log('next (turbopack): skipping the a11y/axe check (snoop.config.ts is not loaded)');
-      page.close();
-      return;
-    }
 
     await page.waitFor(showView('App'), 'the App view');
     await page.waitFor("!!document.querySelector('iframe')", 'the app iframe');

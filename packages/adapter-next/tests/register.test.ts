@@ -71,3 +71,20 @@ describe('register', () => {
     await vi.waitFor(() => expect(startSnoopServer).toHaveBeenCalledTimes(2));
   });
 });
+
+// Guards a real regression, not behavior: when `snoop-ui` is a workspace link,
+// Next bundles `register.js` and, without these comments, also bundles the
+// server, which then cannot load snoop.config.ts ("too dynamic"). A bundler
+// or minifier that drops the comments brings the bug back.
+describe('register native import', () => {
+  it.each([
+    ['source', new URL('../src/register.ts', import.meta.url)],
+    ['built output', new URL('../dist/register.js', import.meta.url)],
+  ])('keeps the bundler-ignore comments in the %s', async (_label, url) => {
+    const { existsSync, readFileSync } = await import('node:fs');
+    if (!existsSync(url)) return; // dist is absent before the first build
+    const text = readFileSync(url, 'utf8');
+    expect(text).toContain('webpackIgnore: true');
+    expect(text).toContain('turbopackIgnore: true');
+  });
+});
