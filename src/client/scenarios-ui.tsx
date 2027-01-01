@@ -1,8 +1,40 @@
 import { useState } from 'preact/hooks';
+import { MAX_NAME_LENGTH, renameProblem } from './scenarios-model.js';
 import type { ScenariosApi } from './use-scenarios.js';
 
 export interface ScenariosProps {
   scenarios: ScenariosApi;
+}
+
+/** Unreadable-file message, error and notice shared by both views. */
+function ScenarioStatus({ scenarios }: ScenariosProps) {
+  return (
+    <>
+      {scenarios.unreadable && (
+        <span class="scenario-error" role="alert">
+          {scenarios.unreadable}{' '}
+          <button
+            type="button"
+            class="link-button"
+            disabled={scenarios.saving}
+            onClick={() => void scenarios.moveAside()}
+          >
+            Move aside and start fresh
+          </button>
+        </span>
+      )}
+      {scenarios.error && (
+        <span class="scenario-error" role="alert">
+          {scenarios.error}
+        </span>
+      )}
+      {scenarios.notice && (
+        <span class="muted-note" role="status">
+          {scenarios.notice}
+        </span>
+      )}
+    </>
+  );
 }
 
 /** Canvas sub-bar: Default, one chip per saved scenario, and + Save current. */
@@ -45,14 +77,14 @@ export function ScenarioBar({ scenarios }: ScenariosProps) {
           <input
             type="text"
             value={name}
-            maxLength={60}
+            maxLength={MAX_NAME_LENGTH}
             placeholder="Name (optional)"
             aria-label="Scenario name"
             autoFocus
             onInput={(event) => setName((event.currentTarget as HTMLInputElement).value)}
             onKeyDown={(event) => event.key === 'Escape' && done(false)}
           />
-          <button type="submit" class="btn">
+          <button type="submit" class="btn" disabled={scenarios.saving}>
             Save
           </button>
           <button type="button" class="btn" onClick={() => done(false)}>
@@ -74,11 +106,7 @@ export function ScenarioBar({ scenarios }: ScenariosProps) {
           + Save current
         </button>
       )}
-      {scenarios.error && (
-        <span class="scenario-error" role="alert">
-          {scenarios.error}
-        </span>
-      )}
+      <ScenarioStatus scenarios={scenarios} />
     </div>
   );
 }
@@ -87,9 +115,20 @@ export function ScenarioBar({ scenarios }: ScenariosProps) {
 export function ScenariosCard({ scenarios }: ScenariosProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const commit = () => {
-    if (editing !== null) void scenarios.rename(editing, draft);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const stop = () => {
     setEditing(null);
+    setRenameError(null);
+  };
+  const commit = () => {
+    if (editing === null) return;
+    const problem = renameProblem(scenarios.list, editing, draft);
+    if (problem) {
+      setRenameError(problem);
+      return;
+    }
+    void scenarios.rename(editing, draft);
+    stop();
   };
   return (
     <div class="states-section" data-testid="scenarios-card">
@@ -117,15 +156,24 @@ export function ScenariosCard({ scenarios }: ScenariosProps) {
                   <input
                     type="text"
                     value={draft}
-                    maxLength={60}
+                    maxLength={MAX_NAME_LENGTH}
                     aria-label="New scenario name"
                     autoFocus
-                    onInput={(event) => setDraft((event.currentTarget as HTMLInputElement).value)}
-                    onKeyDown={(event) => event.key === 'Escape' && setEditing(null)}
+                    aria-invalid={renameError ? true : undefined}
+                    onInput={(event) => {
+                      setDraft((event.currentTarget as HTMLInputElement).value);
+                      setRenameError(null);
+                    }}
+                    onKeyDown={(event) => event.key === 'Escape' && stop()}
                   />
-                  <button type="submit" class="btn">
+                  <button type="submit" class="btn" disabled={scenarios.saving}>
                     Rename
                   </button>
+                  {renameError && (
+                    <span class="scenario-error" role="alert">
+                      {renameError}
+                    </span>
+                  )}
                 </form>
               ) : (
                 <>
@@ -144,6 +192,7 @@ export function ScenariosCard({ scenarios }: ScenariosProps) {
                   <button
                     type="button"
                     class="link-button"
+                    disabled={scenarios.saving}
                     onClick={() => {
                       setEditing(entry.name);
                       setDraft(entry.name);
@@ -154,6 +203,7 @@ export function ScenariosCard({ scenarios }: ScenariosProps) {
                   <button
                     type="button"
                     class="link-button"
+                    disabled={scenarios.saving}
                     onClick={() => void scenarios.remove(entry.name)}
                   >
                     Delete
@@ -164,11 +214,9 @@ export function ScenariosCard({ scenarios }: ScenariosProps) {
           ))}
         </ul>
       )}
-      {scenarios.error && (
-        <p class="scenario-error" role="alert">
-          {scenarios.error}
-        </p>
-      )}
+      <div>
+        <ScenarioStatus scenarios={scenarios} />
+      </div>
     </div>
   );
 }

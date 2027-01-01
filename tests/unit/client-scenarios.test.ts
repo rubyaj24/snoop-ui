@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { SCENARIO_LIMITS } from '@snoopui/core/schema/scenario-limits.js';
+import { planControls } from '../../src/client/prop-controls-model.js';
+import { applicableOverrides } from '../../src/client/prop-controls-model.js';
 import {
   activeScenario,
+  applyChange,
+  MAX_NAME_LENGTH,
+  renameProblem,
+  skippedMessage,
   canAddScenario,
   cleanName,
   defaultName,
@@ -45,5 +52,78 @@ describe('scenario model', () => {
     expect(
       canAddScenario(Array.from({ length: 30 }, (_, i) => ({ name: `${i}`, overrides: {} }))),
     ).toBe(false);
+  });
+});
+
+describe('scenario limits', () => {
+  it('uses the shared limits module', () => {
+    expect(MAX_NAME_LENGTH).toBe(SCENARIO_LIMITS.maxNameLength);
+    expect(
+      canAddScenario(
+        Array.from({ length: SCENARIO_LIMITS.maxScenarios }, (_, i) => ({
+          name: `s${i}`,
+          overrides: {},
+        })),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('rename problems', () => {
+  it('flags blank and duplicate names', () => {
+    expect(renameProblem([a, b], 'Liked', '  ')).toBe('Enter a name.');
+    expect(renameProblem([a, b], 'Liked', 'Long text')).toMatch(/already exists/);
+    expect(renameProblem([a, b], 'Liked', 'Liked')).toBeNull();
+    expect(renameProblem([a, b], 'Liked', 'Fresh')).toBeNull();
+  });
+});
+
+describe('replaying a change on a reloaded list (412)', () => {
+  it('re-adds a save by name, with a default name when blank', () => {
+    const result = applyChange([a], { kind: 'save', name: '', overrides: { x: 1 } });
+    expect(result.ok && result.list.map((s) => s.name)).toEqual(['Long text', 'Scenario 2']);
+  });
+
+  it('renames and removes by name on the newer list', () => {
+    const renamed = applyChange([b, a], { kind: 'rename', from: 'Liked', to: 'Mine' });
+    expect(renamed.ok && renamed.list.map((s) => s.name)).toEqual(['Mine', 'Long text']);
+    const removed = applyChange([a], { kind: 'remove', name: 'Liked' });
+    expect(removed.ok && removed.list).toEqual([a]);
+  });
+
+  it('reports a rename whose target vanished or now collides', () => {
+    expect(applyChange([a], { kind: 'rename', from: 'Liked', to: 'X' }).ok).toBe(false);
+    expect(applyChange([a, b], { kind: 'rename', from: 'Liked', to: 'Long text' }).ok).toBe(false);
+  });
+});
+
+describe('applying saved values to current controls', () => {
+  const controls = planControls([
+    { name: 'title', type: 'string', required: false },
+    { name: 'count', type: 'number', required: false },
+    { name: 'size', type: "'sm' | 'lg'", required: false },
+    { name: 'items', type: 'string[]', required: false },
+  ]);
+
+  it('keeps fitting values and skips removed props or wrong types', () => {
+    const { applied, skipped } = applicableOverrides(controls, {
+      title: 'Hi',
+      count: 'three',
+      size: 'xl',
+      items: { not: 'array' },
+      gone: 1,
+    });
+    expect(applied).toEqual({ title: 'Hi' });
+    expect(skipped.sort()).toEqual(['count', 'gone', 'items', 'size']);
+    expect(applicableOverrides(controls, { count: 3, size: 'lg', items: ['a'] }).skipped).toEqual(
+      [],
+    );
+  });
+
+  it('words the message', () => {
+    expect(skippedMessage(['a'])).toBe('1 value not applied: a (prop removed / wrong type)');
+    expect(skippedMessage(['a', 'b'])).toBe(
+      '2 values not applied: a, b (prop removed / wrong type)',
+    );
   });
 });

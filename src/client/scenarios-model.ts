@@ -1,12 +1,12 @@
 import type { Scenario } from '@snoopui/core/schema/scenarios.js';
+import { SCENARIO_LIMITS } from '@snoopui/core/schema/scenario-limits.js';
 import type { Overrides } from './prop-controls-model.js';
 
 export type { Scenario };
 
-// Mirror SCENARIO_LIMITS in core. The client only imports types from core's
-// zod schemas, so the values are repeated here to keep zod out of the bundle.
-const MAX_SCENARIOS = 30;
-const MAX_NAME_LENGTH = 60;
+// The limits live in a dependency-free module, so zod stays out of the bundle.
+const MAX_SCENARIOS = SCENARIO_LIMITS.maxScenarios;
+export const MAX_NAME_LENGTH = SCENARIO_LIMITS.maxNameLength;
 
 /** Key-order independent JSON, so two override sets compare by value. */
 function canonical(value: unknown): string {
@@ -78,4 +78,55 @@ export function renamedScenario(
 
 export function withoutScenario(list: readonly Scenario[], name: string): Scenario[] {
   return list.filter((item) => item.name !== name);
+}
+
+/** Plain-language reason a rename is refused, or null when it is fine. */
+export function renameProblem(list: readonly Scenario[], from: string, to: string): string | null {
+  const name = cleanName(to);
+  if (!name) return 'Enter a name.';
+  if (name !== from && list.some((item) => item.name === name)) {
+    return `A scenario named "${name}" already exists.`;
+  }
+  return null;
+}
+
+/** A change to the saved list (a blank save name gets a default), described by name so it can be replayed on a newer list. */
+export type ScenarioChange =
+  | { kind: 'save'; name: string; overrides: Overrides }
+  | { kind: 'rename'; from: string; to: string }
+  | { kind: 'remove'; name: string };
+
+/**
+ * Applies a change to a list. Returns the new list, or a plain-language
+ * reason the change no longer applies (for example after a reload).
+ */
+export function applyChange(
+  list: readonly Scenario[],
+  change: ScenarioChange,
+): { ok: true; list: Scenario[] } | { ok: false; error: string } {
+  switch (change.kind) {
+    case 'save': {
+      const name = cleanName(change.name) || defaultName(list);
+      const exists = list.some((item) => item.name === name);
+      if (!exists && !canAddScenario(list)) {
+        return { ok: false, error: `You can keep up to ${MAX_SCENARIOS} scenarios per component.` };
+      }
+      return { ok: true, list: withScenario(list, name, change.overrides) };
+    }
+    case 'rename': {
+      if (!list.some((item) => item.name === change.from)) {
+        return { ok: false, error: `"${change.from}" no longer exists.` };
+      }
+      const problem = renameProblem(list, change.from, change.to);
+      const next = problem ? null : renamedScenario(list, change.from, change.to);
+      return next ? { ok: true, list: next } : { ok: false, error: problem ?? 'Cannot rename.' };
+    }
+    case 'remove':
+      return { ok: true, list: withoutScenario(list, change.name) };
+  }
+}
+
+/** Message for overrides skipped because the props changed since they were saved. */
+export function skippedMessage(names: readonly string[]): string {
+  return `${names.length} value${names.length === 1 ? '' : 's'} not applied: ${names.join(', ')} (prop removed / wrong type)`;
 }

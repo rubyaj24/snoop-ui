@@ -87,6 +87,7 @@ import { Drawer } from './drawer.js';
 import { canvasAvailable, selectDrawerTab, type DrawerTab } from './workspace-layout.js';
 import { useCanvasProps } from './use-canvas-props.js';
 import { useCompareStates } from './use-compare-states.js';
+import { planControls } from './prop-controls-model.js';
 import { useScenarios } from './use-scenarios.js';
 import { compareTiles } from './states-detect.js';
 import { canvasPropsNotice, canvasUrlFor, planCanvasProps } from './canvas-props.js';
@@ -751,6 +752,7 @@ export function App() {
     viewMode === 'canvas',
     propOverrides.overrides,
     propOverrides.replaceAll,
+    useMemo(() => planControls(selected?.props), [selected]),
   );
   const compare = useCompareStates(
     selected,

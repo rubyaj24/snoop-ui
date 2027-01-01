@@ -240,6 +240,51 @@ export function parseControlInput(spec: ControlSpec, text: string): ParsedInput 
   }
 }
 
+/** Whether a stored override still fits the prop's current control. */
+export function overrideFitsControl(spec: ControlSpec | undefined, value: unknown): boolean {
+  if (!spec) return false;
+  switch (spec.kind) {
+    case 'string':
+    case 'node':
+      return typeof value === 'string' && parseControlInput(spec, value).ok;
+    case 'number':
+      return typeof value === 'number' && Number.isFinite(value);
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'select':
+      return (
+        (typeof value === 'string' || typeof value === 'number') &&
+        parseControlInput(spec, String(value)).ok
+      );
+    case 'json':
+      return parseControlInput(spec, JSON.stringify(value) ?? '').ok;
+    case 'function':
+      return isFunctionMarker(value);
+    default:
+      return false;
+  }
+}
+
+/** Split saved overrides into those the current controls accept and the names they do not. */
+export function applicableOverrides(
+  specs: readonly ControlSpec[],
+  overrides: Overrides,
+): { applied: Record<string, unknown>; skipped: string[] } {
+  const applied: Record<string, unknown> = {};
+  const skipped: string[] = [];
+  for (const [name, value] of Object.entries(overrides)) {
+    if (
+      overrideFitsControl(
+        specs.find((spec) => spec.name === name),
+        value,
+      )
+    )
+      applied[name] = value;
+    else skipped.push(name);
+  }
+  return { applied, skipped };
+}
+
 function parseJsonInput(text: string, shape: JsonShape): ParsedInput {
   if (text.trim() === '') return { ok: false, error: 'Enter JSON, or reset this prop.' };
   if (text.length > MAX_OVERRIDE_BYTES) return { ok: false, error: 'This value is too large.' };
