@@ -329,7 +329,7 @@ export function propsMessage(
   };
 }
 
-export type ValueSource = 'override' | 'fixture' | 'placeholder' | 'default' | 'none';
+export type ValueSource = 'override' | 'story' | 'fixture' | 'placeholder' | 'default' | 'none';
 
 export interface EffectiveValue {
   source: ValueSource;
@@ -343,16 +343,20 @@ type FixtureLike = { value: unknown } | { module: string; export: string };
 
 /**
  * What the canvas will use for a prop, by precedence:
- * defaults (placeholders, source defaults) < fixtures < overrides.
+ * defaults (placeholders, source defaults) < fixtures < story args < overrides.
  */
 export function effectiveValue(
   spec: ControlSpec,
   overrides: Overrides | undefined,
   fixtures: Readonly<Record<string, FixtureLike>> | undefined,
   placeholders: Readonly<Record<string, unknown>> | undefined,
+  storyArgs?: Readonly<Record<string, unknown>>,
 ): EffectiveValue {
   if (overrides && Object.hasOwn(overrides, spec.name)) {
     return { source: 'override', value: overrides[spec.name] };
+  }
+  if (storyArgs && Object.hasOwn(storyArgs, spec.name)) {
+    return { source: 'story', value: storyArgs[spec.name] };
   }
   const fixture = fixtures?.[spec.name];
   if (fixture) {

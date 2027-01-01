@@ -285,6 +285,46 @@ const clickStoryChip = (name) => `(() => {
   return true;
 })()`;
 
+// Precedence with a story active: a prop control replaces only its own prop;
+// every other prop keeps the story's args (defaults < fixtures < story args <
+// overrides). Reset returns the prop to the story.
+async function storyOverrideChecks(label, page) {
+  const byId = (id) => `document.querySelector('[data-testid="${id}"]')`;
+  await page.waitFor(
+    `!!${byId('prop-size')} && (${byId('prop-source-variant')}?.innerText ?? '') === 'Story'`,
+    'the prop controls with the story source label',
+    15_000,
+  );
+  await page.waitFor(
+    `(() => { const el = ${byId('prop-control-size')}; if (!el) return false;
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, 'sm');
+      el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`,
+    'the size control',
+  );
+  await page.waitFor(
+    inFrame(
+      "return !!d.querySelector('button.variant-secondary.size-sm') && d.body.innerText.includes('Post');",
+    ),
+    'the size override on top of the Secondary story args',
+    30_000,
+  );
+  await page.waitFor(
+    `(${byId('prop-source-size')}?.innerText ?? '') === 'Override' && (${byId('prop-source-variant')}?.innerText ?? '') === 'Story'`,
+    'Override on size and Story on variant',
+    10_000,
+  );
+  await page.waitFor(
+    `(() => { const el = ${byId('prop-reset-all')}; if (!el || el.disabled) return false; el.click(); return true; })()`,
+    'Reset overrides',
+  );
+  await page.waitFor(
+    inFrame("return !!d.querySelector('button.variant-secondary.size-md');"),
+    'the story args after reset',
+    30_000,
+  );
+  console.log(`${label}: a prop override layers over the active story's args`);
+}
+
 // Storybook tab: Button has three stories in examples/demo-vite. Picking one
 // re-renders the canvas from that story's args, with no Storybook installed.
 async function storybookChecks(label, page) {
@@ -326,6 +366,7 @@ async function storybookChecks(label, page) {
     'the Storybook footer counts',
     15_000,
   );
+  await storyOverrideChecks(label, page);
   // A story with a custom render function is listed but needs Storybook.
   await page.waitFor(clickStoryChip('With Icon'), 'the With Icon chip');
   await page.waitFor(

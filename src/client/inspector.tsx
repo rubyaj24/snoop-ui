@@ -30,6 +30,8 @@ const MAX_STYLE_CARDS = 12;
 export interface InspectorProps {
   /** The Storybook tab's panel; replaces the Props view while the tab is open. */
   storybookPanel?: ComponentChildren | null;
+  /** Args of the story the canvas renders; set only while a story is on the canvas. */
+  storyArgs?: Readonly<Record<string, unknown>>;
   snapshot: ScanSnapshot | null;
   styles: StyleIndex | null;
   selected: ComponentNode | null;
@@ -85,6 +87,7 @@ export interface InspectorProps {
 
 export function Inspector({
   storybookPanel,
+  storyArgs,
   snapshot,
   styles,
   selected,
@@ -183,6 +186,21 @@ export function Inspector({
       )}
 
       {inspectorTab === 'props' && storybookPanel}
+
+      {inspectorTab === 'props' && storybookPanel && selected && storyArgs && (
+        <div class="style-declarations">
+          <PropControls
+            key={selected.id}
+            selected={selected}
+            isolation={isolation}
+            placeholders={undefined}
+            storyArgs={storyArgs}
+            classes={activeDetail?.classes ?? []}
+            api={propOverrides}
+            canvasActive={viewMode === 'canvas'}
+          />
+        </div>
+      )}
 
       {inspectorTab === 'props' && !storybookPanel && (
         <div class="style-declarations">

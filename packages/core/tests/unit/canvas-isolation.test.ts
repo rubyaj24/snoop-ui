@@ -30,9 +30,11 @@ const runtime = new Function(
     defaults: Record<string, unknown>,
     load: (specifier: string) => unknown,
     overrides?: Record<string, unknown>,
+    storyArgs?: Record<string, unknown>,
   ) => Promise<{
     element: { type: unknown; props: unknown; children: unknown[] };
     props: Record<string, unknown>;
+    sources: Record<string, string>;
     applied: string[];
     errors: { kind: string; name: string; message: string }[];
   }>;
@@ -101,6 +103,38 @@ describe('canvas isolation runtime', () => {
       { count: 9 },
     );
     expect(result.props).toEqual({ label: 'fixture', count: 9, extra: 'default' });
+  });
+
+  it('layers defaults < fixtures < story args < overrides and reports each source', async () => {
+    const result = await runtime.snoopApplyIsolation(
+      React,
+      plan,
+      Component,
+      { label: 'placeholder', count: 0, extra: 'default', tone: 'default' },
+      load,
+      { count: 9 },
+      { label: 'story', count: 5, tone: 'story' },
+    );
+    expect(result.props).toEqual({ label: 'story', count: 9, extra: 'default', tone: 'story' });
+    expect(result.sources).toEqual({
+      label: 'story',
+      count: 'override',
+      extra: 'default',
+      tone: 'story',
+    });
+  });
+
+  it('keeps story args for props the overrides do not touch', async () => {
+    const result = await runtime.snoopApplyIsolation(
+      React,
+      undefined,
+      Component,
+      {},
+      load,
+      { a: 1 },
+      { a: 0, b: 2 },
+    );
+    expect(result.props).toEqual({ a: 1, b: 2 });
   });
 
   it('skips and reports a wrapper or fixture that cannot load', async () => {

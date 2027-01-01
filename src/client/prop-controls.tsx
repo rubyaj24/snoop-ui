@@ -22,6 +22,8 @@ export interface PropControlsProps {
   isolation: ComponentIsolation | undefined;
   /** Placeholder props the canvas URL carries (the lowest layer). */
   placeholders: Readonly<Record<string, unknown>> | undefined;
+  /** Args of the story the canvas renders, the layer between fixtures and overrides. */
+  storyArgs?: Readonly<Record<string, unknown>>;
   /** Class names on the selected rendered element, for inferred variants. */
   classes: readonly string[];
   api: CanvasPropsApi;
@@ -31,6 +33,7 @@ export interface PropControlsProps {
 
 const SOURCE_LABEL: Record<ValueSource, string | null> = {
   override: 'Override',
+  story: 'Story',
   fixture: 'Fixture',
   placeholder: 'Placeholder',
   default: 'Default',
@@ -42,6 +45,7 @@ export function PropControls({
   selected,
   isolation,
   placeholders,
+  storyArgs,
   classes,
   api,
   canvasActive,
@@ -51,7 +55,7 @@ export function PropControls({
   const fixtures = isolation?.fixtures;
   const current: Record<string, unknown> = {};
   for (const spec of specs) {
-    const value = effectiveValue(spec, api.overrides, fixtures, placeholders).value;
+    const value = effectiveValue(spec, api.overrides, fixtures, placeholders, storyArgs).value;
     if (value !== undefined) current[spec.name] = value;
   }
   const groups = variantGroups(selected.props, classes, current);
@@ -130,7 +134,7 @@ export function PropControls({
         <PropControl
           key={spec.name}
           spec={spec}
-          effective={effectiveValue(spec, api.overrides, fixtures, placeholders)}
+          effective={effectiveValue(spec, api.overrides, fixtures, placeholders, storyArgs)}
           api={api}
           resetToken={resetToken}
         />

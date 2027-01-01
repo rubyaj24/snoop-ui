@@ -3229,7 +3229,6 @@ a.story-source:hover {
   color: var(--text-accent);
 }
 
-
 /* Props and data controls (preview only, source is never written) */
 .prop-controls {
   display: flex;

@@ -1375,6 +1375,7 @@ export function App() {
 
             <div class="panel-host" hidden={!panels.inspector}>
               <Inspector
+                storyArgs={storyCanvasSrc && activeStory ? activeStory.story.args : undefined}
                 storybookPanel={
                   storybookTab && viewMode === 'canvas' ? (
                     <StorybookInspectorPanel

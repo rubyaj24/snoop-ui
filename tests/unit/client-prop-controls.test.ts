@@ -156,6 +156,27 @@ describe('effectiveValue precedence: defaults < fixtures < overrides', () => {
   });
 });
 
+describe('effectiveValue with story args: fixtures < story args < overrides', () => {
+  const spec = controlFor(prop('label', 'string'));
+  const fixtures = { label: { value: 'Fixture' } };
+  const story = { label: 'Story' };
+
+  it('puts story args above fixtures and below overrides', () => {
+    expect(effectiveValue(spec, {}, fixtures, {}, story)).toEqual({
+      source: 'story',
+      value: 'Story',
+    });
+    expect(effectiveValue(spec, { label: 'Mine' }, fixtures, {}, story).source).toBe('override');
+    expect(effectiveValue(spec, {}, fixtures, {}, {}).source).toBe('fixture');
+  });
+
+  it('leaves other props with the story value when one is overridden', () => {
+    const other = controlFor(prop('size', 'string'));
+    expect(effectiveValue(other, {}, {}, {}, { size: 'lg', label: 'Story' }).value).toBe('lg');
+    expect(effectiveValue(spec, { label: 'Mine' }, {}, {}, { label: 'Story' }).value).toBe('Mine');
+  });
+});
+
 describe('overrides store', () => {
   it('sets, resets one prop, resets all, and drops empty components', () => {
     let all = withOverride({}, 'a', 'x', 1);
