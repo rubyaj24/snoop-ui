@@ -363,6 +363,25 @@ export const Demo = () => <div><Button label="x" /></div>;
     });
   });
 
+  it('leaves stories unlinked when two star re-exports export the same name', async () => {
+    const cwd = await project({
+      'src/a/Tag.tsx': `export function Tag() { return <i />; }\n`,
+      'src/b/Tag.tsx': `export function Tag() { return <b />; }\n`,
+      'src/a/index.ts': `export * from './Tag';\n`,
+      'src/b/index.ts': `export * from './Tag';\n`,
+      'src/both/index.ts': `export * from '../a';\nexport * from '../b';\n`,
+      'src/x.stories.tsx': `import { Tag } from './both';\nexport default { component: Tag };\nexport const S = {};\n`,
+      'src/y.stories.tsx': `import { Tag } from './a';\nexport default { component: Tag };\nexport const S = {};\n`,
+    });
+    const { manifest } = await scanProject({ cwd, cache: false });
+    const byFile = Object.fromEntries(
+      (manifest.storybook?.files ?? []).map((f) => [f.file, f] as const),
+    );
+    expect(byFile['src/x.stories.tsx']?.componentId).toBeUndefined();
+    expect(byFile['src/x.stories.tsx']?.confidence).toBeUndefined();
+    expect(byFile['src/y.stories.tsx']?.confidence).toBe('EXTRACTED');
+  });
+
   it('does not list story files without stories', async () => {
     const cwd = await project({
       'src/Button.tsx': button,

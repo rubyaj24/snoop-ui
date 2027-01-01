@@ -271,6 +271,7 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
     exportName: string,
     visited: Set<string> = new Set(),
     trail: Array<{ file: string; name: string }> = [],
+    tracker?: { ambiguous: boolean },
   ): { component: ComponentAnalysis; file: string; trail: typeof trail } | null => {
     const key = `${file}\u0000${exportName}`;
     if (visited.has(key)) {
@@ -290,7 +291,9 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
         continue;
       }
       const sourceFile = resolveImport(file, reExport.source);
-      const found = sourceFile ? resolveExport(sourceFile, reExport.local, visited, here) : null;
+      const found = sourceFile
+        ? resolveExport(sourceFile, reExport.local, visited, here, tracker)
+        : null;
       if (found) {
         return found;
       }
@@ -298,15 +301,36 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
 
     // `export *` never re-exports `default`.
     if (exportName !== 'default') {
+      const starFound: Array<NonNullable<ReturnType<typeof resolveExport>>> = [];
       for (const reExport of fileReExports) {
         if (reExport.exported !== '*') {
           continue;
         }
         const sourceFile = resolveImport(file, reExport.source);
-        const found = sourceFile ? resolveExport(sourceFile, exportName, visited, here) : null;
+        // With a tracker every star is followed on its own path, so two
+        // barrels exporting the same name are seen as the conflict they are.
+        const found = sourceFile
+          ? resolveExport(
+              sourceFile,
+              exportName,
+              tracker ? new Set(visited) : visited,
+              here,
+              tracker,
+            )
+          : null;
         if (found) {
-          return found;
+          if (!tracker) {
+            return found;
+          }
+          starFound.push(found);
         }
+      }
+      if (starFound.length > 0) {
+        if (new Set(starFound.map((entry) => entry.component)).size > 1) {
+          if (tracker) tracker.ambiguous = true;
+          return null;
+        }
+        return starFound[0] ?? null;
       }
     }
 
@@ -334,10 +358,13 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
       exportName: string,
       visited: Set<string>,
       depth: number,
+      tracker: { ambiguous: boolean },
     ): ReturnType<typeof resolveExport> => {
       const target = resolveAnyFile(from, source);
       if (!target || depth > 8) return null;
-      if (fileSet.has(target)) return resolveExport(target, exportName);
+      if (fileSet.has(target)) {
+        return resolveExport(target, exportName, new Set(), [], tracker);
+      }
       const key = `${target}\u0000${exportName}`;
       if (visited.has(key)) return null;
       visited.add(key);
@@ -348,19 +375,34 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
       }
       for (const reExport of list) {
         if (reExport.exported !== exportName) continue;
-        const found = visit(target, reExport.source, reExport.local, visited, depth + 1);
+        const found = visit(target, reExport.source, reExport.local, visited, depth + 1, tracker);
         if (found) return found;
       }
       if (exportName !== 'default') {
+        const starFound: Array<NonNullable<ReturnType<typeof resolveExport>>> = [];
         for (const reExport of list) {
           if (reExport.exported !== '*') continue;
-          const found = visit(target, reExport.source, exportName, visited, depth + 1);
-          if (found) return found;
+          const found = visit(
+            target,
+            reExport.source,
+            exportName,
+            new Set(visited),
+            depth + 1,
+            tracker,
+          );
+          if (found) starFound.push(found);
+        }
+        if (starFound.length > 0) {
+          if (new Set(starFound.map((entry) => entry.component)).size > 1) {
+            tracker.ambiguous = true;
+            return null;
+          }
+          return starFound[0] ?? null;
         }
       }
       return null;
     };
-    return visit(fromFile, binding.source, binding.imported, new Set(), 0);
+    return visit(fromFile, binding.source, binding.imported, new Set(), 0, { ambiguous: false });
   };
 
   const resolveBinding = (targetFile: string, imported: string) => {
@@ -694,7 +736,7 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
     resolveComponent: (storyFile, binding) => {
       const target = resolveImport(storyFile, binding.source);
       const resolved = target
-        ? resolveExport(target, binding.imported)
+        ? resolveExport(target, binding.imported, new Set(), [], { ambiguous: false })
         : resolveThroughUnscannedBarrel(storyFile, binding);
       return resolved ? componentIds.get(resolved.component) : undefined;
     },
