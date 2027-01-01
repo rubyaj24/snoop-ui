@@ -69,6 +69,38 @@ export function planCanvasProps(
   return plan;
 }
 
+/** Layers that can supply a prop after the placeholders, lowest precedence first. */
+export interface PropLayers {
+  /** Props with a literal default in the source. */
+  defaults?: Readonly<Record<string, unknown>> | undefined;
+  /** Configured fixtures for this component, by prop name. */
+  fixtures?: Readonly<Record<string, unknown>> | undefined;
+  /** Args of the story the canvas renders. */
+  storyArgs?: Readonly<Record<string, unknown>> | undefined;
+  /** The user's live prop overrides, scenarios included. */
+  overrides?: Readonly<Record<string, unknown>> | undefined;
+  /** Props of one compare tile's state. */
+  tile?: Readonly<Record<string, unknown>> | undefined;
+}
+
+/**
+ * Required props that still have no value once every layer is applied
+ * (placeholders < defaults < fixtures < story args < overrides < tile state).
+ * A prop counts as supplied when a layer names it, whatever its value.
+ */
+export function missingRequired(unfilled: readonly string[], layers: PropLayers): string[] {
+  const all = [layers.defaults, layers.fixtures, layers.storyArgs, layers.overrides, layers.tile];
+  return unfilled.filter((name) => !all.some((layer) => layer && Object.hasOwn(layer, name)));
+}
+
+/** The plan with `unfilled` reduced to the props no layer supplies. */
+export function withLayers(
+  plan: CanvasPropsPlan | null,
+  layers: PropLayers,
+): CanvasPropsPlan | null {
+  return plan ? { ...plan, unfilled: missingRequired(plan.unfilled, layers) } : null;
+}
+
 /** Canvas URL for a component, with placeholder props when it needs any. */
 export function canvasUrlFor(
   base: string,

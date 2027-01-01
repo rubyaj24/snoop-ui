@@ -87,10 +87,10 @@ import { Drawer } from './drawer.js';
 import { canvasAvailable, selectDrawerTab, type DrawerTab } from './workspace-layout.js';
 import { useCanvasProps } from './use-canvas-props.js';
 import { useCompareStates } from './use-compare-states.js';
-import { planControls } from './prop-controls-model.js';
+import { literalDefault, planControls } from './prop-controls-model.js';
 import { useScenarios } from './use-scenarios.js';
 import { compareTiles } from './states-detect.js';
-import { canvasPropsNotice, canvasUrlFor, planCanvasProps } from './canvas-props.js';
+import { canvasPropsNotice, canvasUrlFor, planCanvasProps, withLayers } from './canvas-props.js';
 import { editorLink } from './editor-link.js';
 import {
   buildCapabilityReport,
@@ -745,6 +745,24 @@ export function App() {
     [selected],
   );
   const propOverrides = useCanvasProps(iframeRef, viewMode === 'canvas', selectedId);
+  // A required prop is only missing when no layer supplies it: source defaults,
+  // fixtures and live overrides all count, not just the placeholders.
+  const propLayers = useMemo(
+    () => ({
+      defaults: Object.fromEntries(
+        (selected?.props ?? [])
+          .filter((prop) => literalDefault(prop.defaultValue) !== undefined)
+          .map((prop) => [prop.name, true]),
+      ),
+      fixtures: selectedId ? isolation?.components[selectedId]?.fixtures : undefined,
+      overrides: propOverrides.overrides,
+    }),
+    [selected, selectedId, isolation, propOverrides.overrides],
+  );
+  const layeredProps = useMemo(
+    () => withLayers(canvasProps, propLayers),
+    [canvasProps, propLayers],
+  );
   const canvasUrl = canvasUrlFor(session?.canvasUrl ?? CANVAS_PATH, selectedId, canvasProps);
   const scenarios = useScenarios(
     session?.token,
@@ -812,7 +830,7 @@ export function App() {
         ? activeStory
           ? skippedArgsNotice(activeStory.story)
           : null
-        : canvasPropsNotice(canvasProps)
+        : canvasPropsNotice(layeredProps)
       : null;
   const workspaceNotice = [canvasNotice, propsNotice].filter(Boolean).join(' ') || null;
 
@@ -1383,7 +1401,7 @@ export function App() {
                       componentId: selectedId,
                       src: canvasUrl,
                       tiles: compareTiles(compare.checked, propOverrides.overrides),
-                      unfilled: canvasProps?.unfilled ?? [],
+                      unfilled: layeredProps?.unfilled ?? [],
                     }
                   : undefined
               }

@@ -851,7 +851,27 @@ async function compareStatesChecks(label, page) {
     `document.querySelectorAll('.compare-tile .compare-selected').length === 1`,
     'exactly one Selected badge',
   );
+  // PostCard's `post` and `author` come from fixtures, so no tile claims they are missing.
+  if (await page.evaluate(`document.querySelectorAll('.compare-missing').length > 0`))
+    fail(`${label}: a Compare tile reports missing props although fixtures supply them`);
   await page.waitFor(showView('Preview one'), 'the Preview one toggle');
+  await sleep(1_500);
+  if (
+    await page.evaluate(
+      `(document.querySelector('.canvas-notice')?.innerText ?? '').includes('Missing required props')`,
+    )
+  )
+    fail(`${label}: Preview one reports missing props although fixtures supply them`);
+  // A required prop with no fixture is still reported.
+  await page.waitFor(selectComponent('CommentList'), 'selecting CommentList');
+  await page.waitFor(
+    `(document.querySelector('.canvas-notice')?.innerText ?? '').includes('Missing required props that need real values: comments')`,
+    'the missing-props notice for a required prop without a fixture',
+    15_000,
+  );
+  console.log(
+    `${label}: missing props are reported only when no fixture, default or override supplies them`,
+  );
   console.log(`${label}: Compare states renders a tile per detected state with its prop overrides`);
 }
 
@@ -1156,6 +1176,29 @@ async function scenarioRobustnessChecks(label, chrome, page, ev, projectDir) {
     await sleep(500);
     if (names().length !== 0) fail(`${label}: delete left ${JSON.stringify(names())}`);
     console.log(`${label}: the Scenarios tab renames, applies and deletes scenarios`);
+
+    // (f) A scenario that names a prop the component no longer has applies what fits
+    // and says what it skipped.
+    await page.waitFor(inspectorTab('Props'), 'the Props tab');
+    await saveAs(page, 'E2E Skip', 'Skip Ada');
+    await page.waitFor(hasChip('E2E Skip'), 'the scenario to save', 15_000);
+    await sleep(500);
+    const skipFile = files().find((f) => f.endsWith('.json') && !/\.invalid-\d+\.json$/.test(f));
+    const skipJson = JSON.parse(read(skipFile));
+    skipJson.scenarios[0].overrides.gonePropForE2e = 1;
+    writeFileSync(join(scenarioDir, skipFile), `${JSON.stringify(skipJson, null, 2)}\n`);
+    await page.evaluate('location.reload()').catch(() => undefined);
+    await sleep(1_500);
+    await prepare(page, 'Scenarios');
+    await page.waitFor(rowButton('E2E Skip', 'Apply'), 'the Apply button for the edited scenario');
+    await page.waitFor(
+      `document.body.innerText.includes('1 value not applied: gonePropForE2e')`,
+      'the "value not applied" notice',
+      15_000,
+    );
+    console.log(
+      `${label}: applying a scenario with a removed prop says which value was not applied`,
+    );
   } finally {
     second?.close();
     clean();

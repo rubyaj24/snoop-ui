@@ -1,3 +1,4 @@
+import { missingRequired } from './canvas-props.js';
 import type { CompareTile } from './states-detect.js';
 
 /** Height of a tile frame before the canvas reports its content height. */
@@ -12,12 +13,16 @@ export function tileFrameHeight(reported: number | undefined): number {
   return Math.min(TILE_MAX_HEIGHT, Math.max(TILE_MIN_HEIGHT, Math.ceil(reported)));
 }
 
-/** Required props the placeholder plan could not fill and this tile's state does not supply. */
+/**
+ * Required props that no layer supplies for this tile. `unfilled` should
+ * already account for defaults, fixtures, story args and overrides; the
+ * tile's own state props are the last layer.
+ */
 export function missingForTile(
   unfilled: readonly string[],
   tile: Pick<CompareTile, 'props'>,
 ): string[] {
-  return unfilled.filter((name) => !Object.hasOwn(tile.props, name));
+  return missingRequired(unfilled, { tile: tile.props });
 }
 
 /** The picked tile when it is still shown, else the first tile. */

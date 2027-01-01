@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   canvasPropsNotice,
   canvasUrlFor,
+  missingRequired,
+  withLayers,
   placeholderFor,
   planCanvasProps,
 } from '../../src/client/canvas-props.js';
@@ -122,5 +124,47 @@ describe('canvasPropsNotice', () => {
     ).toBe(
       'Rendered with placeholder props: title. Missing required props that need real values: onSelect.',
     );
+  });
+});
+
+describe('missingRequired', () => {
+  const unfilled = ['author', 'post'];
+
+  it('keeps a required prop that no layer supplies', () => {
+    expect(missingRequired(unfilled, {})).toEqual(['author', 'post']);
+    expect(missingRequired(unfilled, { fixtures: { other: 1 }, overrides: { x: 1 } })).toEqual([
+      'author',
+      'post',
+    ]);
+  });
+
+  it.each([
+    ['defaults', 'defaults'],
+    ['fixtures', 'fixtures'],
+    ['story args', 'storyArgs'],
+    ['overrides', 'overrides'],
+    ['the tile state', 'tile'],
+  ] as const)('drops a prop that %s supply', (_label, layer) => {
+    expect(missingRequired(unfilled, { [layer]: { author: { name: 'A' } } })).toEqual(['post']);
+  });
+
+  it('counts a layer value of undefined or null as supplied', () => {
+    expect(missingRequired(unfilled, { overrides: { author: undefined, post: null } })).toEqual([]);
+  });
+
+  it('rewrites the plan so the notice disappears when fixtures cover everything', () => {
+    const plan = planCanvasProps(
+      [
+        { name: 'author', type: 'Author', required: true },
+        { name: 'post', type: 'Post', required: true },
+      ],
+      'PostCard',
+    );
+    expect(canvasPropsNotice(plan)).toContain('author, post');
+    const layered = withLayers(plan, { fixtures: { author: {}, post: {} } });
+    expect(layered?.unfilled).toEqual([]);
+    expect(canvasPropsNotice(layered)).toBeNull();
+    expect(canvasPropsNotice(withLayers(plan, { fixtures: { author: {} } }))).toContain('post');
+    expect(withLayers(null, {})).toBeNull();
   });
 });
