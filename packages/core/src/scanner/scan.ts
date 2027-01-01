@@ -940,6 +940,7 @@ async function analyzeStories(input: {
   }
 
   const files = await findStoryFiles(cwd, config);
+  const slowFilters = new Set<string>();
   const results = await mapLimit<string, StoryFileAnalysis | undefined>(
     files,
     READ_CONCURRENCY,
@@ -966,7 +967,7 @@ async function analyzeStories(input: {
         }
         return cached;
       }
-      const analyzed = analyzeStoryFile({ cwd, file, hash, source });
+      const analyzed = analyzeStoryFile({ cwd, file, hash, source, slowFilters });
       if (analyzed.error) {
         errors.push(analyzed.error);
       }

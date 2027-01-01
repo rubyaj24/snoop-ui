@@ -228,6 +228,34 @@ export * from './Other.stories';
     expect(a.warnings.some((w) => /too large/.test(w))).toBe(true);
   });
 
+  it('runs a timed-out story filter once per scan and warns', () => {
+    const name = `${'a'.repeat(34)}_`;
+    const source = `export default { excludeStories: /^(a+)+$/ };\nexport const ${name} = {};\nexport const Ok = {};\n`;
+    const slowFilters = new Set<string>();
+    const run = (file: string) => {
+      const result = analyzeStoryFile({ cwd: '/x', file, hash: HASH, source, slowFilters });
+      if (!result.analysis) throw new Error('no analysis');
+      return result.analysis;
+    };
+    const first = run('a.stories.tsx');
+    expect(slowFilters.size).toBe(1);
+    const started = Date.now();
+    const others = Array.from({ length: 30 }, (_, i) => run(`f${i}.stories.tsx`));
+    expect(Date.now() - started).toBeLessThan(500);
+    for (const analysis of [first, ...others]) {
+      expect(analysis.stories).toHaveLength(2);
+      expect(analysis.warnings.some((w) => /too long to evaluate/.test(w))).toBe(true);
+    }
+  });
+
+  it('warns about a story name too long for a filter', () => {
+    const a = analyze(
+      `export default { excludeStories: /^x/ };\nexport const ${'x'.repeat(300)} = {};\n`,
+    );
+    expect(a.stories).toHaveLength(1);
+    expect(a.warnings.some((w) => /too long to test/.test(w))).toBe(true);
+  });
+
   it('reports a syntax error instead of throwing', () => {
     const result = analyzeStoryFile({
       cwd: '/x',

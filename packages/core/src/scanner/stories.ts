@@ -510,10 +510,19 @@ function safeRegexTest(
   name: string,
   context: AnalysisContext,
 ): boolean | undefined {
-  if (name.length > FILTER_NAME_LIMIT) return undefined;
   const id = `${flags}/${pattern}`;
-  // A pattern that already timed out is not retried for every other export.
-  if (context.slowFilters.has(id)) return undefined;
+  if (name.length > FILTER_NAME_LIMIT) {
+    warn(
+      context,
+      `A story name is too long to test against the filter /${pattern}/; the filter was not applied.`,
+    );
+    return undefined;
+  }
+  // A pattern that already timed out is not retried for every other export or file.
+  if (context.slowFilters.has(id)) {
+    warn(context, `The story filter /${pattern}/ took too long to evaluate and was not applied.`);
+    return undefined;
+  }
   try {
     return runInNewContext(
       'new RegExp(pattern, flags).test(name)',
@@ -524,6 +533,9 @@ function safeRegexTest(
     if ((error as { code?: unknown } | null)?.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') {
       context.slowFilters.add(id);
       warn(context, `The story filter /${pattern}/ took too long to evaluate and was not applied.`);
+    } else if ((error as { name?: unknown } | null)?.name === 'SyntaxError') {
+      context.slowFilters.add(id);
+      warn(context, `The story filter /${pattern}/ is not a valid pattern and was not applied.`);
     }
     return undefined;
   }
@@ -551,6 +563,8 @@ export interface AnalyzeStoryFileOptions {
   file: string;
   hash: string;
   source: string;
+  /** Filters that timed out or were invalid earlier in this scan; shared so each is paid for once. */
+  slowFilters?: Set<string>;
 }
 
 export interface AnalyzeStoryFileResult {
@@ -664,7 +678,7 @@ function analyzeStoryFileUnsafe(options: AnalyzeStoryFileOptions): AnalyzeStoryF
     drafts: new Map(),
     warnings: [],
     expanding: new Set(),
-    slowFilters: new Set(),
+    slowFilters: options.slowFilters ?? new Set(),
     memo: new Map(),
     storyWork: 0,
     fileWork: 0,
