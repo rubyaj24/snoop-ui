@@ -26,6 +26,8 @@ import type { ComponentChildren } from 'preact';
 const MAX_STYLE_CARDS = 12;
 
 export interface InspectorProps {
+  /** The Storybook tab's panel; replaces the Props view while the tab is open. */
+  storybookPanel?: ComponentChildren | null;
   snapshot: ScanSnapshot | null;
   styles: StyleIndex | null;
   selected: ComponentNode | null;
@@ -76,6 +78,7 @@ export interface InspectorProps {
 }
 
 export function Inspector({
+  storybookPanel,
   snapshot,
   styles,
   selected,
@@ -171,7 +174,9 @@ export function Inspector({
         </div>
       )}
 
-      {inspectorTab === 'props' && (
+      {inspectorTab === 'props' && storybookPanel}
+
+      {inspectorTab === 'props' && !storybookPanel && (
         <div class="style-declarations">
           {!selected ? (
             <div class="muted-note">Select a component to see its props.</div>

@@ -63,6 +63,15 @@ import {
 import { Header } from './header.js';
 import { Explorer } from './explorer.js';
 import { Workspace } from './workspace.js';
+import { StorybookHeader, StorybookInspectorPanel, storybookStage } from './stories-panel.js';
+import {
+  canRenderStory,
+  skippedArgsNotice,
+  storiesForComponent,
+  storybookFooter,
+  storybookSummary,
+  storyCanvasUrl,
+} from './stories-model.js';
 import {
   isolationFooter,
   parseCanvasIsolation,
@@ -129,6 +138,8 @@ export function App() {
   const [inspectEnabled, setInspectEnabled] = useState(false);
   const [isolated, setIsolated] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('canvas');
+  const [storybookTab, setStorybookTab] = useState(false);
+  const [storyPick, setStoryPick] = useState<string | null>(null);
   const [canvasNotice, setCanvasNotice] = useState<string | null>(null);
   const [isolation, setIsolation] = useState<IsolationReport | null>(null);
   const [isolationLoaded, setIsolationLoaded] = useState(false);
@@ -648,8 +659,32 @@ export function App() {
     [selected],
   );
   const canvasUrl = canvasUrlFor(session?.canvasUrl ?? CANVAS_PATH, selectedId, canvasProps);
-  const previewSrc = viewMode === 'canvas' ? canvasUrl : iframeUrl || (session?.appUrl ?? '');
-  const propsNotice = viewMode === 'canvas' ? canvasPropsNotice(canvasProps) : null;
+  // The Storybook tab renders the selected story through the same canvas: the
+  // story's literal args travel in the canvas `props` parameter.
+  const storybookActive = storybookTab && viewMode === 'canvas';
+  const storyInfo = snapshot?.manifest.storybook;
+  const linkedStories = useMemo(
+    () => storiesForComponent(storyInfo, selectedId),
+    [storyInfo, selectedId],
+  );
+  const activeStory =
+    linkedStories.find((entry) => entry.story.id === storyPick) ??
+    linkedStories.find((entry) => canRenderStory(entry.story)) ??
+    linkedStories[0];
+  const storyCanvasSrc =
+    storybookActive && selectedId && activeStory && canRenderStory(activeStory.story)
+      ? storyCanvasUrl(session?.canvasUrl ?? CANVAS_PATH, selectedId, activeStory.story)
+      : null;
+  const previewSrc =
+    viewMode === 'canvas' ? (storyCanvasSrc ?? canvasUrl) : iframeUrl || (session?.appUrl ?? '');
+  const propsNotice =
+    viewMode === 'canvas'
+      ? storybookActive
+        ? activeStory
+          ? skippedArgsNotice(activeStory.story)
+          : null
+        : canvasPropsNotice(canvasProps)
+      : null;
   const workspaceNotice = [canvasNotice, propsNotice].filter(Boolean).join(' ') || null;
 
   const selectComponent = useCallback(
@@ -1207,10 +1242,46 @@ export function App() {
               sweepProgress={sweepProgress}
               canvasNotice={workspaceNotice}
               isolation={selectedId ? isolation?.components[selectedId] : undefined}
+              storybook={{
+                active: storybookTab,
+                select: () => setStorybookTab(true),
+                leave: () => setStorybookTab(false),
+                header: (
+                  <StorybookHeader
+                    info={storyInfo}
+                    linked={linkedStories}
+                    active={activeStory}
+                    onPick={setStoryPick}
+                    editorHref={
+                      activeStory
+                        ? editorLink(session?.editor, {
+                            file: activeStory.file,
+                            line: activeStory.story.loc.start.line,
+                            col: activeStory.story.loc.start.col,
+                          })
+                        : null
+                    }
+                  />
+                ),
+                stage: storybookStage(storyInfo, selected, activeStory, () =>
+                  setStorybookTab(false),
+                ),
+              }}
             />
 
             <div class="panel-host" hidden={!panels.inspector}>
               <Inspector
+                storybookPanel={
+                  storybookTab && viewMode === 'canvas' ? (
+                    <StorybookInspectorPanel
+                      info={storyInfo}
+                      nodes={index?.nodes ?? []}
+                      selected={selected}
+                      active={activeStory}
+                      onSelectComponent={selectComponent}
+                    />
+                  ) : null
+                }
                 snapshot={snapshot}
                 styles={styles}
                 selected={selected}
@@ -1292,9 +1363,17 @@ export function App() {
             testsError={testsError}
             runTests={runTests}
           />
-          {isolation && (
+          {(isolation || storybookTab) && (
             <footer class="app-footer" aria-label="Isolation summary">
-              <span data-testid="isolation-footer">{isolationFooter(isolation.summary)}</span>
+              {isolation && (
+                <span data-testid="isolation-footer">{isolationFooter(isolation.summary)}</span>
+              )}
+              {storybookTab && viewMode === 'canvas' && (
+                <span data-testid="storybook-footer">
+                  {isolation ? ' · ' : ''}
+                  {storybookFooter(storybookSummary(storyInfo))}
+                </span>
+              )}
             </footer>
           )}
         </>

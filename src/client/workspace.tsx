@@ -1,11 +1,23 @@
-import type { RefObject } from 'preact';
+import type { ComponentChildren, RefObject } from 'preact';
 import { PREVIEW_FRAME_NAME, type SessionInfo } from './api.js';
 import { Icons } from './icons.js';
 import { canvasAvailable } from './workspace-layout.js';
 import { canvasStatus, type ComponentIsolation } from './providers-model.js';
 import type { SweepProgress, ViewMode } from './types.js';
 
+/** The Storybook tab of the canvas. Absent when the dashboard has no story data. */
+export interface WorkspaceStorybook {
+  active: boolean;
+  select(): void;
+  leave(): void;
+  /** Story chips and stage heading, shown under the toolbar. */
+  header: ComponentChildren;
+  /** Replaces the canvas when there is nothing to render (no Storybook, no stories). */
+  stage: ComponentChildren | null;
+}
+
 export interface WorkspaceProps {
+  storybook?: WorkspaceStorybook | undefined;
   session: SessionInfo | null;
   viewMode: ViewMode;
   setViewMode(mode: ViewMode): void;
@@ -33,6 +45,7 @@ export interface WorkspaceProps {
 }
 
 export function Workspace({
+  storybook,
   session,
   viewMode,
   setViewMode,
@@ -57,6 +70,7 @@ export function Workspace({
   canvasNotice,
   isolation,
 }: WorkspaceProps) {
+  const storybookActive = !!storybook?.active && viewMode === 'canvas';
   const status = viewMode === 'canvas' ? canvasStatus(isolation) : null;
   return (
     <div class="preview-workspace surface-light">
@@ -65,10 +79,15 @@ export function Workspace({
           <button
             type="button"
             role="tab"
-            aria-selected={viewMode === 'canvas'}
-            class={viewMode === 'canvas' ? 'toolbar-tab is-active' : 'toolbar-tab'}
+            aria-selected={viewMode === 'canvas' && !storybookActive}
+            class={
+              viewMode === 'canvas' && !storybookActive ? 'toolbar-tab is-active' : 'toolbar-tab'
+            }
             disabled={!canvasAvailable(session)}
-            onClick={() => setViewMode('canvas')}
+            onClick={() => {
+              storybook?.leave();
+              setViewMode('canvas');
+            }}
             title={
               canvasAvailable(session)
                 ? 'Render the selected component in isolation'
@@ -77,6 +96,22 @@ export function Workspace({
           >
             Canvas
           </button>
+          {storybook && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={storybookActive}
+              class={storybookActive ? 'toolbar-tab is-active' : 'toolbar-tab'}
+              disabled={!canvasAvailable(session)}
+              onClick={() => {
+                storybook.select();
+                setViewMode('canvas');
+              }}
+              title="Render the selected component's existing stories"
+            >
+              Storybook
+            </button>
+          )}
           <button
             type="button"
             role="tab"
@@ -172,6 +207,8 @@ export function Workspace({
         </div>
       </div>
 
+      {storybookActive && storybook?.header}
+
       {status && (
         <div class="canvas-status" role="status" data-tone={status.tone}>
           <span class={status.tone === 'ok' ? 'badge badge-ok' : 'badge badge-warn'}>
@@ -197,7 +234,9 @@ export function Workspace({
 
       <div class="live-canvas">
         {status?.stageBadge && <span class="stage-badge">{status.stageBadge}</span>}
-        {session ? (
+        {storybookActive && storybook?.stage ? (
+          <div class="story-stage">{storybook.stage}</div>
+        ) : session ? (
           <iframe
             key={viewMode}
             ref={iframeRef}
