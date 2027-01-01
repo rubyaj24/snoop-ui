@@ -258,4 +258,87 @@ describe('scenario store safety', () => {
     });
     expect(await readdir(outside)).toEqual([]);
   });
+  async function tree(dir: string): Promise<string[]> {
+    const out: string[] = [];
+    for (const entry of await readdir(dir, { withFileTypes: true, recursive: true })) {
+      const path = join(entry.parentPath, entry.name);
+      out.push(entry.isFile() ? `${path}:${await readFile(path, 'utf8')}` : path);
+    }
+    return out.sort();
+  }
+
+  it('touches nothing outside .snoop when .snoop/scenarios is a symlink, on every path', async () => {
+    const dir = await root();
+    const outside = await root();
+    await mkdir(join(dir, '.snoop'), { recursive: true });
+    const name = scenarioFileName('c');
+    await writeFile(join(outside, name), 'outside data');
+    await writeFile(join(outside, 'other.txt'), 'other');
+    await symlink(outside, join(dir, '.snoop', 'scenarios'));
+    const before = await tree(outside);
+    const read = await readScenarios(dir, 'c');
+    expect(read).toMatchObject({ status: 'unreadable' });
+    expect(read.status === 'unreadable' && read.reason).toContain('symbolic link');
+    const options = { ifMatch: read.revision };
+    const list = [{ name: 'A', overrides: {} }];
+    expect(await writeScenarios(dir, 'c', list, options)).toMatchObject({ ok: false, status: 409 });
+    expect(await writeScenarios(dir, 'c', list, { ...options, moveAside: true })).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    expect(await writeScenarios(dir, 'c', [], { ...options, moveAside: true })).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    expect(await deleteScenarios(dir, 'c', { ...options, moveAside: true })).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    expect(await tree(outside)).toEqual(before);
+  });
+
+  it('touches nothing outside .snoop when .snoop itself is a symlink', async () => {
+    const dir = await root();
+    const outside = await root();
+    await mkdir(join(outside, 'scenarios'));
+    await writeFile(join(outside, 'scenarios', scenarioFileName('c')), 'outside data');
+    await symlink(outside, join(dir, '.snoop'));
+    const before = await tree(outside);
+    const read = await readScenarios(dir, 'c');
+    expect(read.status).toBe('unreadable');
+    expect(
+      await writeScenarios(dir, 'c', [{ name: 'A', overrides: {} }], {
+        ifMatch: read.revision,
+        moveAside: true,
+      }),
+    ).toMatchObject({ ok: false, status: 409 });
+    expect(await tree(outside)).toEqual(before);
+  });
+
+  it('does not read through a symlinked target file', async () => {
+    const dir = await root();
+    const outside = await root();
+    const directory = join(dir, '.snoop', 'scenarios');
+    await mkdir(directory, { recursive: true });
+    const valid = stableStringify({ version: 1, componentId: 'c', scenarios: [] });
+    await writeFile(join(outside, 'real.json'), valid);
+    await symlink(join(outside, 'real.json'), join(directory, scenarioFileName('c')));
+    const read = await readScenarios(dir, 'c');
+    expect(read.status).toBe('unreadable');
+    expect(read.status === 'unreadable' && read.reason).toContain('symbolic link');
+    expect(await readFile(join(outside, 'real.json'), 'utf8')).toBe(valid);
+  });
+
+  it('answers 409 with a clear message when a folder is at the target path', async () => {
+    const dir = await root();
+    await mkdir(file(dir, 'c'), { recursive: true });
+    const read = await readScenarios(dir, 'c');
+    expect(read.status).toBe('unreadable');
+    const list = [{ name: 'A', overrides: {} }];
+    const saved = await writeScenarios(dir, 'c', list, { ifMatch: read.revision, moveAside: true });
+    expect(saved).toMatchObject({ ok: false, status: 409 });
+    expect(!saved.ok && saved.error).toContain('is a folder');
+    const removed = await deleteScenarios(dir, 'c', { ifMatch: read.revision, moveAside: true });
+    expect(removed).toMatchObject({ ok: false, status: 409 });
+  });
 });

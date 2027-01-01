@@ -74,6 +74,8 @@ export async function readScenarios(
 ): Promise<ReadScenariosResult> {
   const target = scenarioPath(root, componentId);
   const file = basename(target);
+  const blocked = await unsafeLocation(root, target);
+  if (blocked) return unreadable(file, blocked.reason, blocked.revision);
   let text: string;
   try {
     text = await readFile(target, 'utf8');
@@ -119,6 +121,31 @@ export async function readScenarios(
     return fail('it belongs to a different component');
   }
   return { status: 'ok', scenarios: parsed.data.scenarios, revision };
+}
+
+/**
+ * Why the scenarios location cannot be used, checked with lstat before any
+ * read or write: a symlinked `.snoop`, `.snoop/scenarios` or target file could
+ * lead outside `.snoop/`, and a directory at the target is not a scenarios file.
+ */
+async function unsafeLocation(
+  root: string,
+  target: string,
+): Promise<{ reason: string; revision: string } | null> {
+  const linked = await symlinkedDirectory(root);
+  if (linked) return { reason: linked.replace(/\.$/, ''), revision: 'symlink-dir' };
+  try {
+    const info = await lstat(target);
+    if (info.isSymbolicLink()) {
+      return { reason: 'it is a symbolic link and Snoop does not follow links', revision: 'symlink' };
+    }
+    if (info.isDirectory()) {
+      return { reason: 'a folder with this name is in the way', revision: 'directory' };
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  return null;
 }
 
 function unreadable(file: string, reason: string, revision: string): ReadScenariosResult {
@@ -177,7 +204,10 @@ async function atomicWrite(target: string, text: string): Promise<void> {
 }
 
 /** Renames a file that cannot be read to `<file>.invalid-<n>.json`; never overwrites one. */
-async function moveAsideFile(target: string): Promise<void> {
+async function moveAsideFile(target: string): Promise<string | null> {
+  if ((await lstat(target)).isDirectory()) {
+    return `${basename(target)} is a folder, not a file. Move or remove it yourself, then save again.`;
+  }
   for (let n = 1; n < 1000; n += 1) {
     try {
       await link(target, `${target}.invalid-${n}.json`);
@@ -186,7 +216,7 @@ async function moveAsideFile(target: string): Promise<void> {
       throw error;
     }
     await unlink(target);
-    return;
+    return null;
   }
   throw new Error('Too many moved-aside scenario files');
 }
@@ -229,6 +259,8 @@ export async function writeScenarios(
   const target = scenarioPath(root, componentId);
 
   return serialize(target, async () => {
+    const linked = await symlinkedDirectory(root);
+    if (linked) return { ok: false as const, status: 409 as const, error: linked };
     const current = await readScenarios(root, componentId);
     if (current.revision !== expected) {
       return {
@@ -246,10 +278,9 @@ export async function writeScenarios(
           unreadable: { reason: current.reason, file: current.file, revision: current.revision },
         };
       }
-      await moveAsideFile(target);
+      const blocked = await moveAsideFile(target);
+      if (blocked) return { ok: false as const, status: 409 as const, error: blocked };
     }
-    const linked = await symlinkedDirectory(root);
-    if (linked) return { ok: false as const, status: 409 as const, error: linked };
     if (parsed.data.scenarios.length === 0) {
       await rm(target, { force: true });
       return { ok: true as const, scenarios: [], revision: MISSING_REVISION };
@@ -310,6 +341,8 @@ export async function deleteScenarios(
   const expected = normalizeRevision(options.ifMatch);
   const target = scenarioPath(root, componentId);
   return serialize(target, async (): Promise<DeleteScenariosResult> => {
+    const linked = await symlinkedDirectory(root);
+    if (linked) return { ok: false, status: 409, error: linked };
     const current = await readScenarios(root, componentId);
     if (current.revision !== expected) {
       return {
@@ -319,8 +352,6 @@ export async function deleteScenarios(
       };
     }
     if (current.status === 'missing') return { ok: true, removed: false };
-    const linked = await symlinkedDirectory(root);
-    if (linked) return { ok: false, status: 409, error: linked };
     if (current.status === 'unreadable') {
       if (!options.moveAside) {
         return {
@@ -330,7 +361,8 @@ export async function deleteScenarios(
           unreadable: { reason: current.reason, file: current.file, revision: current.revision },
         };
       }
-      await moveAsideFile(target);
+      const blocked = await moveAsideFile(target);
+      if (blocked) return { ok: false, status: 409, error: blocked };
       return { ok: true, removed: true };
     }
     await unlink(target);
