@@ -174,7 +174,7 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
       return;
     }
 
-    if (isStories && req.method === 'GET') {
+    if (isStories && (req.method === 'GET' || req.method === 'HEAD')) {
       handleStoryArgs(req, res, options, forwardedHosts);
       return;
     }

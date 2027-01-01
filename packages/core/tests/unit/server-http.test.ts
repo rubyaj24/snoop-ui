@@ -905,6 +905,21 @@ describe('GET /__snoop/stories', () => {
     expect(post.headers.get('allow')).toBe('GET, HEAD');
   });
 
+  it('answers HEAD like GET without a body', async () => {
+    clientDir = await createClientDir();
+    const url = await start({ service: storyService(), clientDir });
+    const get = await fetch(endpoint(url), { headers });
+    const head = await fetch(endpoint(url), { method: 'HEAD', headers });
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-type')).toBe(get.headers.get('content-type'));
+    expect(head.headers.get('content-length')).toBe(get.headers.get('content-length'));
+    expect(await head.text()).toBe('');
+    expect((await fetch(endpoint(url, 'story:nope#X'), { method: 'HEAD', headers })).status).toBe(
+      404,
+    );
+    expect((await fetch(endpoint(url), { method: 'HEAD' })).status).toBe(401);
+  });
+
   it('serves 50 KB args and refuses args over the limit with a clear message', async () => {
     clientDir = await createClientDir();
     const url = await start({ service: storyService(50_000), clientDir });
