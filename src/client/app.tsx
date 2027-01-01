@@ -690,6 +690,23 @@ export function App() {
     };
   }, [session, scanStamp]);
 
+  // The isolation report is resolved against the manifest, so a report fetched
+  // before the first scan finished lists no components. Refetch after each scan.
+  useEffect(() => {
+    if (!session || !scanStamp) return;
+    let cancelled = false;
+    fetchIsolation()
+      .then((report) => {
+        if (!cancelled) setIsolation(report);
+      })
+      .catch(() => {
+        // Keep the last report.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, scanStamp]);
+
   const selectedSources = useMemo(() => {
     if (!selected || !containment) return [];
     return elements.filter((el) => containment.contains(selected.id, el.src)).map((el) => el.src);
