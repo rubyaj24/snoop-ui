@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 import { ConfigSchema } from '../../src/schema/config.js';
 import { WriteJournalSchema } from '../../src/schema/edits.js';
+import { ScenarioFileSchema } from '../../src/schema/scenarios.js';
 import { DiagnosticsFileSchema, sortDiagnostics } from '../../src/schema/diagnostics.js';
 import { ManifestSchema, sortManifest, type Manifest } from '../../src/schema/manifest.js';
 
@@ -215,6 +216,7 @@ describe('generated JSON schemas', () => {
       ['diagnostics.v1.json', DiagnosticsFileSchema],
       ['config.v1.json', ConfigSchema],
       ['write-journal.v1.json', WriteJournalSchema],
+      ['scenarios.v1.json', ScenarioFileSchema],
     ] as const;
 
     for (const [fileName, schema] of entries) {

@@ -10,6 +10,7 @@ files live in `schemas/` and are shipped with the package.
 | Config           | 1       | `schemas/config.v1.json`        |
 | Style index      | 1       | `schemas/styles.v1.json`        |
 | Write journal    | 1       | `schemas/write-journal.v1.json` |
+| Saved scenarios  | 1       | `schemas/scenarios.v1.json`     |
 
 ## Manifest
 
@@ -197,6 +198,27 @@ the file.
 snapshot on the WebSocket and `GET /__snoop/status` carry the same
 `baselinedCount`. The baseline file itself is `{ "version": 1, "fingerprints":
 [...] }`, with fingerprints sorted and unique.
+
+## Saved scenarios
+
+Scenarios are named sets of prop overrides saved from the workbench canvas. One
+file per component lives at `.snoop/scenarios/<safe-id>.json`. It has no
+timestamps, sorted keys, and at most 30 scenarios and 256 KB. Mock data stays
+local in `.snoop/`.
+
+```json
+{
+  "version": 1,
+  "componentId": "cmp:src/PostCard.tsx#PostCard",
+  "scenarios": [{ "name": "Long text", "overrides": { "title": "A very long title" } }]
+}
+```
+
+Scenarios are saved overrides. They apply on top of fixtures (`snoop.config.ts`)
+and story args, and replace the current overrides when applied. Stories stay
+read-only. `GET`, `PUT` and `DELETE /__snoop/scenarios?component=<id>` read, save
+and remove them. The endpoint needs the session token, refuses cross-origin
+requests, and only writes under `.snoop/scenarios/`.
 
 ## Versioning
 

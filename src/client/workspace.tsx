@@ -8,6 +8,13 @@ import type { SweepProgress, ViewMode } from './types.js';
 import { lazyView } from './lazy-view.js';
 import type { CompareGridProps } from './compare-grid.js';
 import type { PreviewMode } from './use-compare-states.js';
+import type { ScenariosProps } from './scenarios-ui.js';
+import type { ScenariosApi } from './use-scenarios.js';
+
+const ScenarioBar = lazyView<ScenariosProps>(
+  () => import('./scenarios-ui.js').then((m) => m.ScenarioBar),
+  'scenarios',
+);
 
 const CompareGrid = lazyView<CompareGridProps>(
   () => import('./compare-grid.js').then((m) => m.CompareGrid),
@@ -63,6 +70,8 @@ export interface WorkspaceProps {
   isolation: ComponentIsolation | undefined;
   /** Present when the selected component has reproducible states. */
   compare?: WorkspaceCompare | undefined;
+  /** Saved scenarios of the selected component. */
+  scenarios?: ScenariosApi | undefined;
 }
 
 export function Workspace({
@@ -94,6 +103,7 @@ export function Workspace({
   showApp,
   isolation,
   compare,
+  scenarios,
 }: WorkspaceProps) {
   const storybookActive = !!storybook?.active && viewMode === 'canvas';
   const status = viewMode === 'canvas' ? canvasStatus(isolation) : null;
@@ -258,6 +268,10 @@ export function Workspace({
             {compare.tiles.length - 1} selected · Default available in Preview one
           </span>
         </div>
+      )}
+
+      {scenarios && viewMode === 'canvas' && !storybookActive && (
+        <ScenarioBar scenarios={scenarios} />
       )}
 
       {status && (

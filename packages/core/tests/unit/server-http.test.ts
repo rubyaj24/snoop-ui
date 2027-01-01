@@ -933,3 +933,134 @@ describe('GET /__snoop/stories', () => {
     expect(((await refused.json()) as { error: string }).error).toMatch(/preview limit/);
   });
 });
+
+describe('/__snoop/scenarios', () => {
+  const component = 'cmp:src/App.tsx#App';
+  const json = { 'x-snoop-token': 'session-token', 'content-type': 'application/json' };
+  const endpoint = (url: string, id = component) =>
+    `${url}/__snoop/scenarios?component=${encodeURIComponent(id)}`;
+  const body = (scenarios: unknown) => JSON.stringify({ scenarios });
+
+  async function setup(): Promise<{ url: string; root: string }> {
+    clientDir = await createClientDir();
+    const root = await mkdtemp(join(tmpdir(), 'snoop-scenarios-'));
+    temporaryDirectories.push(root);
+    const url = await start({ service: createService(), clientDir, root });
+    return { url, root };
+  }
+
+  it('saves, lists, and deletes scenarios under .snoop/scenarios only', async () => {
+    const { url, root } = await setup();
+    const scenarios = [{ name: 'Long text', overrides: { title: 'x', liked: true } }];
+    const put = await fetch(endpoint(url), { method: 'PUT', headers: json, body: body(scenarios) });
+    expect(put.status).toBe(200);
+    expect(put.headers.get('access-control-allow-origin')).toBeNull();
+    const list = await fetch(endpoint(url), { headers: json });
+    expect(await list.json()).toEqual({ scenarios });
+    const { readdir } = await import('node:fs/promises');
+    expect(await readdir(join(root, '.snoop'))).toEqual(['scenarios']);
+    expect(await readdir(join(root, '.snoop', 'scenarios'))).toHaveLength(1);
+    const removed = await fetch(endpoint(url), { method: 'DELETE', headers: json });
+    expect(removed.status).toBe(200);
+    expect(await readdir(join(root, '.snoop', 'scenarios'))).toEqual([]);
+    expect(await (await fetch(endpoint(url), { headers: json })).json()).toEqual({ scenarios: [] });
+  });
+
+  it('writes identical bytes for the same input, with sorted keys and no timestamps', async () => {
+    const { url, root } = await setup();
+    const { readdir, readFile } = await import('node:fs/promises');
+    const save = async (overrides: Record<string, unknown>) => {
+      await fetch(endpoint(url), {
+        method: 'PUT',
+        headers: json,
+        body: body([{ name: 'A', overrides }]),
+      });
+      const [file] = await readdir(join(root, '.snoop', 'scenarios'));
+      return readFile(join(root, '.snoop', 'scenarios', file ?? ''), 'utf8');
+    };
+    const first = await save({ b: 1, a: { d: 1, c: 2 } });
+    const second = await save({ a: { c: 2, d: 1 }, b: 1 });
+    expect(second).toBe(first);
+    expect(first.indexOf('"a"')).toBeLessThan(first.indexOf('"b"'));
+    expect(first).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it('requires the token and refuses foreign Origin, foreign Host and wrong methods', async () => {
+    const { url } = await setup();
+    const headers = { 'content-type': 'application/json' };
+    expect((await fetch(endpoint(url), { headers })).status).toBe(401);
+    expect((await fetch(endpoint(url), { method: 'PUT', headers, body: body([]) })).status).toBe(
+      401,
+    );
+    expect((await fetch(endpoint(url), { method: 'DELETE' })).status).toBe(401);
+    expect(
+      (await fetch(endpoint(url), { headers: { ...json, Origin: 'http://evil.local' } })).status,
+    ).toBe(403);
+    expect(
+      (
+        await fetch(endpoint(url), {
+          method: 'PUT',
+          headers: { ...json, Origin: 'http://evil.local' },
+          body: body([]),
+        })
+      ).status,
+    ).toBe(403);
+    expect((await fetch(endpoint(url), { method: 'OPTIONS' })).status).toBe(403);
+    const post = await fetch(endpoint(url), { method: 'POST', headers: json, body: '{}' });
+    expect(post.status).toBe(405);
+    expect(post.headers.get('allow')).toBe('GET, HEAD, PUT, DELETE');
+    const rebound = await new Promise<number>((resolve, reject) => {
+      const { port, pathname, search } = new URL(endpoint(url));
+      httpRequest(
+        {
+          host: '127.0.0.1',
+          port,
+          path: pathname + search,
+          headers: { ...json, Host: 'evil.test' },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      )
+        .on('error', reject)
+        .end();
+    });
+    expect(rebound).toBe(403);
+  });
+
+  it('refuses traversal ids, unknown components, bad bodies and oversize bodies', async () => {
+    const { url, root } = await setup();
+    for (const id of ['../../etc/passwd', '..', 'cmp:src/App.tsx#Nope']) {
+      const response = await fetch(endpoint(url, id), {
+        method: 'PUT',
+        headers: json,
+        body: body([{ name: 'A', overrides: {} }]),
+      });
+      expect(response.status).toBe(404);
+    }
+    expect((await fetch(`${url}/__snoop/scenarios`, { headers: json })).status).toBe(400);
+    const text = await fetch(endpoint(url), {
+      method: 'PUT',
+      headers: { 'x-snoop-token': 'session-token', 'content-type': 'text/plain' },
+      body: body([]),
+    });
+    expect(text.status).toBe(415);
+    const bad = await fetch(endpoint(url), { method: 'PUT', headers: json, body: '{nope' });
+    expect(bad.status).toBe(400);
+    const invalid = await fetch(endpoint(url), {
+      method: 'PUT',
+      headers: json,
+      body: body([{ name: '', overrides: {} }]),
+    });
+    expect(invalid.status).toBe(400);
+    const big = await fetch(endpoint(url), {
+      method: 'PUT',
+      headers: json,
+      body: body([{ name: 'Big', overrides: { text: 'x'.repeat(300 * 1024) } }]),
+    });
+    expect(big.status).toBe(413);
+    const { existsSync } = await import('node:fs');
+    expect(existsSync(join(root, '.snoop'))).toBe(false);
+  });
+});

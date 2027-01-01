@@ -26,6 +26,8 @@ export interface CanvasPropsApi {
   setOverride(name: string, value: unknown): void;
   resetOverride(name: string): void;
   resetAll(): void;
+  /** Replaces every override of the selected component (applying a scenario). */
+  replaceAll(next: Overrides): void;
   clearCalls(): void;
 }
 
@@ -88,6 +90,7 @@ export function useCanvasProps(
     setOverride: (name, value) => setAll((current) => withOverride(current, id, name, value)),
     resetOverride: (name) => setAll((current) => withoutOverride(current, id, name)),
     resetAll: () => setAll((current) => withOverrides(current, id, {})),
+    replaceAll: (next) => setAll((current) => withOverrides(current, id, next)),
     clearCalls: () => setCalls((current) => ({ ...current, [id]: [] })),
   };
 }

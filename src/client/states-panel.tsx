@@ -14,6 +14,14 @@ import {
 } from './states-model.js';
 import { MAX_COMPARE_STATES, sourceLabelOf } from './states-detect.js';
 import type { CompareStatesApi } from './use-compare-states.js';
+import type { ScenariosProps } from './scenarios-ui.js';
+import { lazyView } from './lazy-view.js';
+import type { ScenariosApi } from './use-scenarios.js';
+
+const ScenariosCard = lazyView<ScenariosProps>(
+  () => import('./scenarios-ui.js').then((m) => m.ScenariosCard),
+  'saved scenarios',
+);
 
 const PSEUDO_LABELS: Record<PseudoState, string> = {
   hover: ':hover',
@@ -41,6 +49,8 @@ interface StatesPanelProps {
   currentViewport: number;
   /** Reproducible states of the selected component. */
   compare?: CompareStatesApi;
+  /** Saved scenarios of the selected component (canvas view only). */
+  scenarios?: ScenariosApi | undefined;
 }
 
 export function StatesPanel({
@@ -50,6 +60,7 @@ export function StatesPanel({
   onViewportChange,
   currentViewport,
   compare,
+  scenarios,
 }: StatesPanelProps) {
   const [forced, setForced] = useState<ForcedStates>({});
   const [customWidth, setCustomWidth] = useState<string>('');
@@ -83,7 +94,12 @@ export function StatesPanel({
     [onViewportChange],
   );
 
-  const reproducible = compare ? <ReproducibleStates compare={compare} /> : null;
+  const reproducible = (
+    <>
+      {compare ? <ReproducibleStates compare={compare} /> : null}
+      {scenarios ? <ScenariosCard scenarios={scenarios} /> : null}
+    </>
+  );
 
   if (!firstSrc) {
     return (

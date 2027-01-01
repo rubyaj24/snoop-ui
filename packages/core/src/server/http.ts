@@ -9,6 +9,8 @@ import { detectCapabilities } from './capabilities.js';
 import { resolveIsolation } from './isolation.js';
 import { createOriginSet, normalizeOrigin } from './origins.js';
 import type { ScanService } from './service.js';
+import { SCENARIO_LIMITS } from '../schema/scenarios.js';
+import { deleteScenarios, readScenarios, writeScenarios } from './scenarios.js';
 import { resolveStoryArgs } from './stories.js';
 import { runComponentTests } from './tests.js';
 
@@ -70,6 +72,7 @@ const API_PREFIX = '/__snoop';
 const MEASURED_PATH = `${API_PREFIX}/measured`;
 const TESTS_PATH = `${API_PREFIX}/tests`;
 const STORIES_PATH = `${API_PREFIX}/stories`;
+const SCENARIOS_PATH = `${API_PREFIX}/scenarios`;
 const StoriesQuerySchema = z.object({
   component: z.string().min(1).max(2048),
   story: z.string().min(1).max(2048),
@@ -141,7 +144,8 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
     const isMeasured = pathname === MEASURED_PATH;
     const isTests = pathname === TESTS_PATH;
     const isStories = pathname === STORIES_PATH;
-    const isLocalOnly = isMeasured || isTests || isStories;
+    const isScenarios = pathname === SCENARIOS_PATH;
+    const isLocalOnly = isMeasured || isTests || isStories || isScenarios;
     const corsOrigin = isLocalOnly ? undefined : allowedCorsOrigin(req, allowedOrigins);
     if (isApiPath(pathname) && corsOrigin) {
       res.setHeader('Access-Control-Allow-Origin', corsOrigin);
@@ -176,6 +180,17 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
 
     if (isStories && (req.method === 'GET' || req.method === 'HEAD')) {
       handleStoryArgs(req, res, options, forwardedHosts);
+      return;
+    }
+
+    if (isScenarios) {
+      const method = req.method ?? 'GET';
+      if (['GET', 'HEAD', 'PUT', 'DELETE'].includes(method)) {
+        void handleScenarios(req, res, options, forwardedHosts);
+      } else {
+        res.setHeader('Allow', 'GET, HEAD, PUT, DELETE');
+        sendJson(res, req, 405, { error: 'Method not allowed' });
+      }
       return;
     }
 
@@ -288,6 +303,99 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
 
     sendJson(res, req, 404, { error: 'Not found' });
   };
+}
+
+/**
+ * `GET|PUT|DELETE /__snoop/scenarios?component=<id>`: saved prop-override
+ * scenarios of one component. Same-origin only, session token required, and
+ * the only thing it writes is `.snoop/scenarios/<safe-id>.json`.
+ */
+async function handleScenarios(
+  req: IncomingMessage,
+  res: ServerResponse,
+  options: SnoopMiddlewareOptions,
+  forwardedHosts?: ReadonlySet<string>,
+): Promise<void> {
+  const origin = req.headers.origin;
+  if (origin !== undefined && !isSameHostOrigin(origin, effectiveHost(req, forwardedHosts))) {
+    sendJson(res, req, 403, { error: 'Cross-origin requests are not allowed' });
+    return;
+  }
+
+  const token = req.headers['x-snoop-token'];
+  if (typeof token !== 'string' || token !== options.service.token) {
+    sendJson(res, req, 401, { error: 'Missing or invalid session token' });
+    return;
+  }
+
+  const component = new URL(req.url ?? '/', 'http://snoop.local').searchParams.get('component');
+  if (!component || component.length > 2048) {
+    sendJson(res, req, 400, { error: 'Query must be ?component=<id>' });
+    return;
+  }
+
+  const known = options.service.getSnapshot().manifest.nodes.some((node) => node.id === component);
+  if (!known) {
+    sendJson(res, req, 404, { error: 'Component not found' });
+    return;
+  }
+
+  if (!options.root) {
+    sendJson(res, req, 501, { error: 'Project root is not configured for saved scenarios.' });
+    return;
+  }
+
+  try {
+    if (req.method === 'DELETE') {
+      await deleteScenarios(options.root, component);
+      sendJson(res, req, 200, { scenarios: [] });
+      return;
+    }
+
+    if (req.method === 'PUT') {
+      const contentType = req.headers['content-type'];
+      if (
+        typeof contentType !== 'string' ||
+        !/^application\/json(\s*;|$)/i.test(contentType.trim())
+      ) {
+        sendJson(res, req, 415, { error: 'Content-Type must be application/json' });
+        return;
+      }
+      const limit = SCENARIO_LIMITS.maxFileBytes;
+      const declared = Number(req.headers['content-length']);
+      const body =
+        Number.isFinite(declared) && declared > limit
+          ? undefined
+          : await readLimitedBody(req, limit);
+      if (body === undefined) {
+        res.setHeader('Connection', 'close');
+        sendJson(res, req, 413, { error: 'Request body too large' });
+        return;
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        sendJson(res, req, 400, { error: 'Body must be valid JSON' });
+        return;
+      }
+      const scenarios =
+        parsed && typeof parsed === 'object'
+          ? (parsed as { scenarios?: unknown }).scenarios
+          : undefined;
+      const result = await writeScenarios(options.root, component, scenarios);
+      if (!result.ok) {
+        sendJson(res, req, result.status, { error: result.error });
+        return;
+      }
+      sendJson(res, req, 200, { scenarios: result.scenarios });
+      return;
+    }
+
+    sendJson(res, req, 200, { scenarios: await readScenarios(options.root, component) });
+  } catch {
+    sendJson(res, req, 500, { error: 'Could not read or write .snoop/scenarios.' });
+  }
 }
 
 /** `GET /__snoop/stories?component=<id>&story=<id>`: the literal args of one story. */

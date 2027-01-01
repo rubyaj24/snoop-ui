@@ -3482,3 +3482,54 @@ textarea.prop-input {
   margin: 12px 0 4px;
   font-size: 13px;
 }
+
+.scenario-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-card);
+  flex: none;
+}
+
+.scenario-save:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.scenario-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scenario-name input {
+  min-width: 0;
+  width: 160px;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+}
+
+.scenario-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.scenario-row .state-name {
+  margin-right: auto;
+}
+
+.scenario-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--danger, #b42318);
+}

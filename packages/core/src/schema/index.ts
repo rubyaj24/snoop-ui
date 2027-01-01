@@ -3,6 +3,7 @@ export * from './config.js';
 export * from './diagnostics.js';
 export * from './edits.js';
 export * from './manifest.js';
+export * from './scenarios.js';
 export * from './session.js';
 export * from './stories.js';
 export * from './styles.js';

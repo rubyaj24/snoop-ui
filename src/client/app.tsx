@@ -87,6 +87,7 @@ import { Drawer } from './drawer.js';
 import { canvasAvailable, selectDrawerTab, type DrawerTab } from './workspace-layout.js';
 import { useCanvasProps } from './use-canvas-props.js';
 import { useCompareStates } from './use-compare-states.js';
+import { useScenarios } from './use-scenarios.js';
 import { compareTiles } from './states-detect.js';
 import { canvasPropsNotice, canvasUrlFor, planCanvasProps } from './canvas-props.js';
 import { editorLink } from './editor-link.js';
@@ -744,6 +745,13 @@ export function App() {
   );
   const propOverrides = useCanvasProps(iframeRef, viewMode === 'canvas', selectedId);
   const canvasUrl = canvasUrlFor(session?.canvasUrl ?? CANVAS_PATH, selectedId, canvasProps);
+  const scenarios = useScenarios(
+    session?.token,
+    selectedId,
+    viewMode === 'canvas',
+    propOverrides.overrides,
+    propOverrides.replaceAll,
+  );
   const compare = useCompareStates(
     selected,
     selectedId ? isolation?.components[selectedId]?.needs : undefined,
@@ -1358,6 +1366,7 @@ export function App() {
               retryCanvas={refreshIframe}
               showApp={() => setViewMode('inspector')}
               isolation={selectedId ? isolation?.components[selectedId] : undefined}
+              scenarios={selectedId && viewMode === 'canvas' ? scenarios : undefined}
               compare={
                 selectedId && compare.detection.states.length > 0
                   ? {
@@ -1460,6 +1469,7 @@ export function App() {
                 onUseAppView={() => setViewMode('inspector')}
                 propOverrides={propOverrides}
                 compare={compare}
+                scenarios={selectedId && viewMode === 'canvas' ? scenarios : undefined}
                 canvasPlaceholders={canvasProps?.props}
               />
             </div>

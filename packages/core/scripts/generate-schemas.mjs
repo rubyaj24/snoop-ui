@@ -11,6 +11,7 @@ const {
   ConfigSchema,
   StyleIndexSchema,
   WriteJournalSchema,
+  ScenarioFileSchema,
 } = await jiti.import(resolve(root, 'src/schema/index.ts'));
 
 const outDir = resolve(root, 'schemas');
@@ -22,6 +23,7 @@ const entries = [
   ['config.v1.json', ConfigSchema],
   ['styles.v1.json', StyleIndexSchema],
   ['write-journal.v1.json', WriteJournalSchema],
+  ['scenarios.v1.json', ScenarioFileSchema],
 ];
 
 for (const [fileName, schema] of entries) {

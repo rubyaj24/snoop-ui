@@ -18,6 +18,7 @@ import { StatesPanel } from './states-panel.js';
 import { PropControls } from './prop-controls.js';
 import type { CanvasPropsApi } from './use-canvas-props.js';
 import type { CompareStatesApi } from './use-compare-states.js';
+import type { ScenariosApi } from './use-scenarios.js';
 import { lazyView } from './lazy-view.js';
 import type { ViewMode } from './types.js';
 import type { CallSite } from './component-usages.js';
@@ -93,6 +94,8 @@ export interface InspectorProps {
   propOverrides: CanvasPropsApi;
   /** Reproducible states of the selected component and the compare selection. */
   compare: CompareStatesApi;
+  /** Saved scenarios of the selected component; absent outside the canvas view. */
+  scenarios?: ScenariosApi | undefined;
   /** Placeholder props the canvas URL already carries. */
   canvasPlaceholders: Readonly<Record<string, unknown>> | undefined;
 }
@@ -148,6 +151,7 @@ export function Inspector({
   onUseAppView,
   propOverrides,
   compare,
+  scenarios,
   canvasPlaceholders,
 }: InspectorProps) {
   const state = selectionState(selected !== null, activeDetail !== null);
@@ -588,6 +592,7 @@ export function Inspector({
           onViewportChange={handleViewportChange}
           currentViewport={viewportWidth}
           compare={compare}
+          scenarios={scenarios}
         />
       )}
 
