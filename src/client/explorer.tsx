@@ -29,6 +29,7 @@ export interface ExplorerProps {
   toggleCollapsed(id: string): void;
   diagnosticCounts: Map<string, DiagnosticCounts>;
   deadIds: ReadonlySet<string>;
+  limitedIds: ReadonlySet<string>;
   discoveredRoutes: readonly string[];
   routeResults: ReadonlyMap<string, RouteResult>;
   currentRoute: string | undefined;
@@ -51,6 +52,7 @@ export function Explorer({
   toggleCollapsed,
   diagnosticCounts,
   deadIds,
+  limitedIds,
   discoveredRoutes,
   routeResults,
   currentRoute,
@@ -193,6 +195,7 @@ export function Explorer({
                 onSelect={selectComponent}
                 diagnosticCounts={diagnosticCounts}
                 deadIds={deadIds}
+                limitedIds={limitedIds}
               />
             ) : (
               <Tree
@@ -203,6 +206,7 @@ export function Explorer({
                 onToggle={toggleCollapsed}
                 diagnosticCounts={diagnosticCounts}
                 deadIds={deadIds}
+                limitedIds={limitedIds}
               />
             )}
           </section>
@@ -221,6 +225,7 @@ interface TreeProps {
   onToggle: (id: string) => void;
   diagnosticCounts: Map<string, DiagnosticCounts>;
   deadIds: ReadonlySet<string>;
+  limitedIds: ReadonlySet<string>;
 }
 
 function Tree({
@@ -231,6 +236,7 @@ function Tree({
   onToggle,
   diagnosticCounts,
   deadIds,
+  limitedIds,
 }: TreeProps) {
   return (
     <ul class="tree" role="tree">
@@ -245,6 +251,7 @@ function Tree({
           onToggle={onToggle}
           diagnosticCounts={diagnosticCounts}
           deadIds={deadIds}
+          limitedIds={limitedIds}
         />
       ))}
     </ul>
@@ -265,6 +272,7 @@ function TreeBranch({
   onToggle,
   diagnosticCounts,
   deadIds,
+  limitedIds,
 }: TreeBranchProps) {
   const hasChildren = item.children.length > 0;
   const isCollapsed = collapsed.has(item.node.id);
@@ -280,6 +288,7 @@ function TreeBranch({
         onToggle={onToggle}
         diagnosticCounts={diagnosticCounts}
         deadIds={deadIds}
+        limitedIds={limitedIds}
       />
       {hasChildren && !isCollapsed && (
         <ul class="tree" role="group">
@@ -294,6 +303,7 @@ function TreeBranch({
               onToggle={onToggle}
               diagnosticCounts={diagnosticCounts}
               deadIds={deadIds}
+              limitedIds={limitedIds}
             />
           ))}
         </ul>
@@ -308,9 +318,17 @@ interface FlatTreeProps {
   onSelect: (id: string) => void;
   diagnosticCounts: Map<string, DiagnosticCounts>;
   deadIds: ReadonlySet<string>;
+  limitedIds: ReadonlySet<string>;
 }
 
-function FlatTree({ nodes, selectedId, onSelect, diagnosticCounts, deadIds }: FlatTreeProps) {
+function FlatTree({
+  nodes,
+  selectedId,
+  onSelect,
+  diagnosticCounts,
+  deadIds,
+  limitedIds,
+}: FlatTreeProps) {
   if (!nodes.length) return <p class="muted-note">No components match that filter.</p>;
   return (
     <ul class="tree" role="tree" aria-label="Filtered components">
@@ -326,6 +344,7 @@ function FlatTree({ nodes, selectedId, onSelect, diagnosticCounts, deadIds }: Fl
             onToggle={() => {}}
             diagnosticCounts={diagnosticCounts}
             deadIds={deadIds}
+            limitedIds={limitedIds}
           />
         </li>
       ))}
@@ -343,6 +362,7 @@ interface NodeRowProps {
   onToggle: (id: string) => void;
   diagnosticCounts: Map<string, DiagnosticCounts>;
   deadIds: ReadonlySet<string>;
+  limitedIds: ReadonlySet<string>;
 }
 
 function NodeRow({
@@ -355,6 +375,7 @@ function NodeRow({
   onToggle,
   diagnosticCounts,
   deadIds,
+  limitedIds,
 }: NodeRowProps) {
   const total = diagnosticCounts.get(node.id)?.total ?? 0;
   const isDead = deadIds.has(node.id);
@@ -385,6 +406,16 @@ function NodeRow({
         <span class="tree-item-text" title={node.name}>
           {node.name}
         </span>
+        {limitedIds.has(node.id) && (
+          <span
+            class="tree-item-limited"
+            role="img"
+            aria-label="Cannot be isolated"
+            title="Cannot be isolated in Canvas"
+          >
+            ⚠
+          </span>
+        )}
         <span
           class="tree-item-status"
           title={

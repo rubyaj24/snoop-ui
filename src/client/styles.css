@@ -2945,3 +2945,110 @@ button.chip:disabled {
   justify-content: flex-end;
   margin-bottom: 8px;
 }
+
+/* Providers and isolation status ------------------------------------------ */
+
+.badge-ok {
+  background: var(--status-success-surface);
+  color: var(--status-success);
+}
+
+.badge-warn {
+  background: var(--status-warning-surface);
+  color: var(--status-warning);
+}
+
+.canvas-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.canvas-chain {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+.stage-badge {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 1;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  background: var(--status-success-surface);
+  color: var(--status-success);
+  pointer-events: none;
+}
+
+.provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+
+.provider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.provider-evidence,
+.provider-eyebrow {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+.provider-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.limitation-card {
+  border-left: 3px solid var(--status-warning);
+  align-items: flex-start;
+}
+
+.provider-config-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tree-item-limited {
+  flex: none;
+  margin-left: auto;
+  color: var(--status-warning);
+  font-size: 12px;
+}
+
+.app-footer {
+  flex: none;
+  padding: 4px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}

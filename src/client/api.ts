@@ -1,3 +1,4 @@
+import type { IsolationReport } from '@snoopui/core/server/isolation.js';
 import type { Manifest } from '@snoopui/core/schema/manifest.js';
 import type { ProjectCapabilities } from '@snoopui/core/schema/session.js';
 import type { StyleIndex } from '@snoopui/core/schema/styles.js';
@@ -166,6 +167,10 @@ async function fetchJson<T>(path: string): Promise<T> {
 
 export function fetchSession(): Promise<SessionInfo> {
   return fetchJson<SessionInfo>(`${API_PREFIX}/session`);
+}
+
+export function fetchIsolation(): Promise<IsolationReport> {
+  return fetchJson<IsolationReport>(`${API_PREFIX}/isolation`);
 }
 
 export function fetchManifest(): Promise<Manifest> {

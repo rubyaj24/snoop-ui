@@ -2,6 +2,7 @@ import type { RefObject } from 'preact';
 import { PREVIEW_FRAME_NAME, type SessionInfo } from './api.js';
 import { Icons } from './icons.js';
 import { canvasAvailable } from './workspace-layout.js';
+import { canvasStatus, type ComponentIsolation } from './providers-model.js';
 import type { SweepProgress, ViewMode } from './types.js';
 
 export interface WorkspaceProps {
@@ -28,6 +29,7 @@ export interface WorkspaceProps {
   agentConnected: boolean;
   sweepProgress: SweepProgress;
   canvasNotice: string | null;
+  isolation: ComponentIsolation | undefined;
 }
 
 export function Workspace({
@@ -53,7 +55,9 @@ export function Workspace({
   agentConnected,
   sweepProgress,
   canvasNotice,
+  isolation,
 }: WorkspaceProps) {
+  const status = viewMode === 'canvas' ? canvasStatus(isolation) : null;
   return (
     <div class="preview-workspace surface-light">
       <div class="preview-toolbar">
@@ -168,6 +172,16 @@ export function Workspace({
         </div>
       </div>
 
+      {status && (
+        <div class="canvas-status" role="status" data-tone={status.tone}>
+          <span class={status.tone === 'ok' ? 'badge badge-ok' : 'badge badge-warn'}>
+            {status.tone === 'ok' ? '✓ ' : '⚠ '}
+            {status.label}
+          </span>
+          {status.chain.length > 0 && <span class="canvas-chain">{status.chain.join(' → ')}</span>}
+        </div>
+      )}
+
       {canvasNotice && (
         <div class="canvas-notice" role="status">
           {canvasNotice}
@@ -182,6 +196,7 @@ export function Workspace({
       )}
 
       <div class="live-canvas">
+        {status?.stageBadge && <span class="stage-badge">{status.stageBadge}</span>}
         {session ? (
           <iframe
             key={viewMode}

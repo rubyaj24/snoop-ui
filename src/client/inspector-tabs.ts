@@ -1,10 +1,20 @@
 /** Inspector sub-views. Each belongs to exactly one section (see workspace-layout.ts). */
 export type InspectorTab =
-  'props' | 'states' | 'styles' | 'cascade' | 'impact' | 'tokens' | 'code' | 'usages' | 'issues';
+  | 'props'
+  | 'states'
+  | 'providers'
+  | 'styles'
+  | 'cascade'
+  | 'impact'
+  | 'tokens'
+  | 'code'
+  | 'usages'
+  | 'issues';
 
 const LABELS: Record<InspectorTab, string> = {
   props: 'Props',
   states: 'States',
+  providers: 'Providers',
   styles: 'Styles',
   cascade: 'Cascade',
   impact: 'Impact',

@@ -2,6 +2,7 @@ import type { InspectorTab } from './inspector-tabs.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   connectSocket,
+  fetchIsolation,
   fetchManifest,
   fetchSession,
   fetchStatus,
@@ -62,6 +63,12 @@ import {
 import { Header } from './header.js';
 import { Explorer } from './explorer.js';
 import { Workspace } from './workspace.js';
+import {
+  isolationFooter,
+  parseCanvasIsolation,
+  type CanvasIsolationResult,
+  type IsolationReport,
+} from './providers-model.js';
 import { Inspector } from './inspector.js';
 import { Drawer } from './drawer.js';
 import { canvasAvailable, selectDrawerTab, type DrawerTab } from './workspace-layout.js';
@@ -123,6 +130,9 @@ export function App() {
   const [isolated, setIsolated] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('canvas');
   const [canvasNotice, setCanvasNotice] = useState<string | null>(null);
+  const [isolation, setIsolation] = useState<IsolationReport | null>(null);
+  const [isolationLoaded, setIsolationLoaded] = useState(false);
+  const [canvasResult, setCanvasResult] = useState<CanvasIsolationResult | null>(null);
   const [elements, setElements] = useState<MeasuredElement[]>([]);
   const [detail, setDetail] = useState<ElementDetail | null>(null);
   // Source the agent reported as not rendered, so the panel stops saying "Reading…".
@@ -318,6 +328,15 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const result = parseCanvasIsolation(event.data);
+      if (result) setCanvasResult(result);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  useEffect(() => {
     const onPop = () => setPathname(window.location.pathname);
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -337,6 +356,14 @@ export function App() {
             'Isolated canvas is not set up for this app. With Next.js, run snoop init to add the dev-only canvas route. Showing the live app inspector instead.',
           );
         }
+        void fetchIsolation()
+          .then((report) => {
+            if (!cancelled) setIsolation(report);
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            if (!cancelled) setIsolationLoaded(true);
+          });
         await loadHttp();
       } catch (error) {
         if (!cancelled) setFatal(errorMessage(error));
@@ -1028,6 +1055,15 @@ export function App() {
   const sourceKinds = [...new Set(styleCards.map((card) => sourceLabel(card.source)))];
   const host = window.location.host;
   const basePath = session?.basePath ?? '/ui';
+  const limitedIds = useMemo(
+    () =>
+      new Set(
+        Object.entries(isolation?.components ?? {})
+          .filter(([, item]) => item.status === 'limited')
+          .map(([id]) => id),
+      ),
+    [isolation],
+  );
   const usagePage = isUsagePath(pathname, basePath);
   const diffPage = isDiffPath(pathname, basePath);
   const goTo = (target: string) => {
@@ -1126,6 +1162,7 @@ export function App() {
                 viewMode={viewMode}
                 setViewMode={setViewMode}
                 navigateIframe={navigateIframe}
+                limitedIds={limitedIds}
               />
             </div>
 
@@ -1152,6 +1189,7 @@ export function App() {
               agentConnected={agentConnected}
               sweepProgress={sweepProgress}
               canvasNotice={workspaceNotice}
+              isolation={selectedId ? isolation?.components[selectedId] : undefined}
             />
 
             <div class="panel-host" hidden={!panels.inspector}>
@@ -1198,6 +1236,12 @@ export function App() {
                 tokenList={tokenList}
                 tokenFilter={tokenFilter}
                 setTokenFilter={setTokenFilter}
+                isolation={selectedId ? isolation?.components[selectedId] : undefined}
+                isolationLoaded={isolationLoaded}
+                canvasResult={
+                  canvasResult && canvasResult.component === selectedId ? canvasResult : null
+                }
+                onUseAppView={() => setViewMode('inspector')}
               />
             </div>
             <PanelRail
@@ -1231,6 +1275,11 @@ export function App() {
             testsError={testsError}
             runTests={runTests}
           />
+          {isolation && (
+            <footer class="app-footer" aria-label="Isolation summary">
+              <span data-testid="isolation-footer">{isolationFooter(isolation.summary)}</span>
+            </footer>
+          )}
         </>
       )}
     </div>

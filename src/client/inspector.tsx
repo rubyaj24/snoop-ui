@@ -3,6 +3,8 @@ import type { ComponentNode } from '@snoopui/core/schema/manifest.js';
 import type { Diagnostic } from '@snoopui/core/schema/diagnostics.js';
 import type { StyleIndex } from '@snoopui/core/schema/styles.js';
 import type { ElementDetail, MeasuredElement } from '@snoopui/core/runtime/protocol.js';
+import { ProvidersPanel } from './providers-panel.js';
+import type { CanvasIsolationResult, ComponentIsolation } from './providers-model.js';
 import { selectionState, tabLabel, type InspectorTab } from './inspector-tabs.js';
 import { INSPECTOR_SECTIONS, sectionForTab, sectionLabel } from './workspace-layout.js';
 import type { DrawerTab } from './workspace-layout.js';
@@ -67,6 +69,10 @@ export interface InspectorProps {
   tokenList: TokenStat[];
   tokenFilter: TokenCategory | null;
   setTokenFilter: Dispatch<StateUpdater<TokenCategory | null>>;
+  isolation: ComponentIsolation | undefined;
+  isolationLoaded: boolean;
+  canvasResult: CanvasIsolationResult | null;
+  onUseAppView(): void;
 }
 
 export function Inspector({
@@ -112,6 +118,10 @@ export function Inspector({
   tokenList,
   tokenFilter,
   setTokenFilter,
+  isolation,
+  isolationLoaded,
+  canvasResult,
+  onUseAppView,
 }: InspectorProps) {
   const state = selectionState(selected !== null, activeDetail !== null);
   const section = sectionForTab(inspectorTab) ?? 'properties';
@@ -215,6 +225,16 @@ export function Inspector({
             </>
           )}
         </div>
+      )}
+
+      {inspectorTab === 'providers' && (
+        <ProvidersPanel
+          selected={selected}
+          isolation={isolation}
+          result={canvasResult}
+          loaded={isolationLoaded}
+          onUseAppView={onUseAppView}
+        />
       )}
 
       {inspectorTab === 'tokens' && (

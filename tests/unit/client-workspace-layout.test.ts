@@ -13,6 +13,7 @@ describe('workspace layout helpers', () => {
     const all = [
       'props',
       'states',
+      'providers',
       'styles',
       'cascade',
       'impact',
