@@ -11,6 +11,7 @@ import type {
 } from '@babel/types';
 import { readFile } from 'node:fs/promises';
 import { posix, resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { glob } from 'tinyglobby';
 import type { ComponentNode } from '../schema/manifest.js';
 import type { Story, StoryFile, StoryLimitation } from '../schema/stories.js';
@@ -284,6 +285,8 @@ interface AnalysisContext {
   warnings: string[];
   /** Nodes being expanded by `applyArgs`, to stop self-referencing spreads. */
   expanding: Set<Node>;
+  /** Filter regexes that timed out, so they are evaluated at most once. */
+  slowFilters: Set<string>;
 }
 
 const MAX_ARGS_DEPTH = 16;
@@ -448,15 +451,44 @@ function applyObject(
   }
 }
 
-function matchesFilter(name: string, filter: Node | null | undefined): boolean | undefined {
+const FILTER_TIMEOUT_MS = 50;
+const FILTER_NAME_LIMIT = 256;
+
+/** Test a user regex in a throwaway context with a time limit, so a catastrophic pattern cannot hang the scan. */
+function safeRegexTest(
+  pattern: string,
+  flags: string,
+  name: string,
+  context: AnalysisContext,
+): boolean | undefined {
+  if (name.length > FILTER_NAME_LIMIT) return undefined;
+  const id = `${flags}/${pattern}`;
+  // A pattern that already timed out is not retried for every other export.
+  if (context.slowFilters.has(id)) return undefined;
+  try {
+    return runInNewContext(
+      'new RegExp(pattern, flags).test(name)',
+      { pattern, flags, name },
+      { timeout: FILTER_TIMEOUT_MS },
+    ) as boolean;
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') {
+      context.slowFilters.add(id);
+      warn(context, `The story filter /${pattern}/ took too long to evaluate and was not applied.`);
+    }
+    return undefined;
+  }
+}
+
+function matchesFilter(
+  name: string,
+  filter: Node | null | undefined,
+  context: AnalysisContext,
+): boolean | undefined {
   const node = unwrap(filter);
   if (!node) return undefined;
   if (node.type === 'RegExpLiteral') {
-    try {
-      return new RegExp(node.pattern, node.flags).test(name);
-    } catch {
-      return undefined;
-    }
+    return safeRegexTest(node.pattern, node.flags, name, context);
   }
   const literal = literalValue(node);
   if (Array.isArray(literal) && literal.every((item) => typeof item === 'string')) {
@@ -573,6 +605,7 @@ function analyzeStoryFileUnsafe(options: AnalyzeStoryFileOptions): AnalyzeStoryF
     drafts: new Map(),
     warnings: [],
     expanding: new Set(),
+    slowFilters: new Set(),
   };
 
   const metaDraft = emptyDraft();
@@ -643,8 +676,8 @@ function analyzeStoryFileUnsafe(options: AnalyzeStoryFileOptions): AnalyzeStoryF
   for (const candidate of candidates) {
     const { exportName } = candidate;
     if (exportName === '__namedExportsOrder' || exportName === 'default') continue;
-    const included = matchesFilter(exportName, includeFilter);
-    const excluded = matchesFilter(exportName, excludeFilter);
+    const included = matchesFilter(exportName, includeFilter, context);
+    const excluded = matchesFilter(exportName, excludeFilter, context);
     if (included === false || excluded === true) continue;
 
     const draft = emptyDraft();

@@ -150,6 +150,21 @@ export const N = { args: a };
     expect(mutual.analysis?.warnings.length).toBeGreaterThan(0);
   });
 
+  it('does not hang on a catastrophic story filter regex', () => {
+    const started = Date.now();
+    const a = analyze(`
+export default { excludeStories: /^(a+)+$/ };
+export const aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab = {};
+export const Fine = {};
+`);
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(a.stories.map((s) => s.exportName)).toEqual([
+      'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab',
+      'Fine',
+    ]);
+    expect(a.warnings.some((w) => /took too long/.test(w))).toBe(true);
+  });
+
   it('derives a display name from the export name', () => {
     const a = analyze(`export default {}; export const LongLabelButton = {};`);
     expect(a.stories[0]?.name).toBe('Long Label Button');
