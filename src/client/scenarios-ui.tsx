@@ -111,7 +111,7 @@ export function ScenarioBar({ scenarios }: ScenariosProps) {
   );
 }
 
-/** "Saved scenarios" card of the States tab: apply, rename, delete. */
+/** "Saved scenarios" card of the Scenarios tab: apply, rename, delete. */
 export function ScenariosCard({ scenarios }: ScenariosProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -132,7 +132,12 @@ export function ScenariosCard({ scenarios }: ScenariosProps) {
   };
   return (
     <div class="states-section" data-testid="scenarios-card">
-      <h3>Saved scenarios</h3>
+      <div class="scenario-card-head">
+        <h3>Saved scenarios</h3>
+        <span class="scenario-count" data-testid="scenarios-count">
+          {scenarios.list.length} saved
+        </span>
+      </div>
       <p class="states-description">
         Named sets of prop overrides, applied on top of fixtures and story args. Mock data stays
         local in .snoop/.
@@ -188,6 +193,9 @@ export function ScenariosCard({ scenarios }: ScenariosProps) {
                     onClick={() => scenarios.apply(entry.name)}
                   >
                     {scenarios.active === entry.name ? 'Applied' : 'Apply'}
+                    <span class="scenario-chevron" aria-hidden="true">
+                      {' ›'}
+                    </span>
                   </button>
                   <button
                     type="button"

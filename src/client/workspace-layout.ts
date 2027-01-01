@@ -8,7 +8,7 @@ export const INSPECTOR_SECTIONS: readonly {
   label: string;
   tabs: readonly InspectorTab[];
 }[] = [
-  { id: 'properties', label: 'Properties', tabs: ['props', 'states', 'providers'] },
+  { id: 'properties', label: 'Properties', tabs: ['props', 'states', 'scenarios', 'providers'] },
   { id: 'appearance', label: 'Appearance', tabs: ['styles', 'cascade', 'impact', 'tokens'] },
   { id: 'code', label: 'Code', tabs: ['code', 'usages'] },
   { id: 'quality', label: 'Quality', tabs: ['issues'] },

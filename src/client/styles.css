@@ -3393,9 +3393,28 @@ textarea.prop-input {
   margin: 0;
 }
 
+.chip-count {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--action-tint);
+  color: var(--text-accent);
+}
+
+.compare-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stage-badge.is-inline {
+  position: static;
+}
+
 .compare-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -3403,6 +3422,7 @@ textarea.prop-input {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -3416,7 +3436,18 @@ textarea.prop-input {
 .compare-tile-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.compare-tile-head strong {
+  margin-right: auto;
 }
 
 .compare-source {
@@ -3424,24 +3455,28 @@ textarea.prop-input {
   color: var(--text-secondary);
 }
 
+.compare-selected {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--action-tint);
+  color: var(--text-accent);
+}
+
+.compare-missing {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 .compare-frame {
+  display: block;
   width: 100%;
-  height: 220px;
   border: 0;
   border-radius: 6px;
   background: var(--canvas);
-}
-
-.compare-pick {
-  align-self: flex-start;
-  padding: 2px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-accent);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
+  overflow: hidden;
 }
 
 .state-list {
@@ -3532,4 +3567,19 @@ textarea.prop-input {
   margin: 0;
   font-size: 12px;
   color: var(--danger, #b42318);
+}
+
+.scenario-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.scenario-count {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.scenario-chevron {
+  color: var(--text-secondary);
 }

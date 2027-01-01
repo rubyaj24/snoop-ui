@@ -2,6 +2,7 @@
 export type InspectorTab =
   | 'props'
   | 'states'
+  | 'scenarios'
   | 'providers'
   | 'styles'
   | 'cascade'
@@ -14,6 +15,7 @@ export type InspectorTab =
 const LABELS: Record<InspectorTab, string> = {
   props: 'Props',
   states: 'States',
+  scenarios: 'Scenarios',
   providers: 'Providers',
   styles: 'Styles',
   cascade: 'Cascade',

@@ -15,6 +15,7 @@ import { findingKey } from './sweep.js';
 import { detailWaitMessage, waitingForPreview, type DetailWait } from './stuck.js';
 import { RouteChips } from './drawer.js';
 import { StatesPanel } from './states-panel.js';
+import type { ScenariosProps } from './scenarios-ui.js';
 import { PropControls } from './prop-controls.js';
 import type { CanvasPropsApi } from './use-canvas-props.js';
 import type { CompareStatesApi } from './use-compare-states.js';
@@ -27,6 +28,11 @@ import { Icons } from './icons.js';
 import type { ComponentChildren } from 'preact';
 
 // The Cascade and Impact tabs are separate chunks, fetched when first opened.
+const ScenariosCard = lazyView<ScenariosProps>(
+  () => import('./scenarios-ui.js').then((m) => m.ScenariosCard),
+  'saved scenarios',
+);
+
 const CascadeView = lazyView(
   () => import('./cascade-view.js').then((m) => m.CascadeView),
   'the cascade',
@@ -592,9 +598,19 @@ export function Inspector({
           onViewportChange={handleViewportChange}
           currentViewport={viewportWidth}
           compare={compare}
-          scenarios={scenarios}
         />
       )}
+
+      {inspectorTab === 'scenarios' &&
+        (scenarios ? (
+          <div class="states-panel">
+            <ScenariosCard scenarios={scenarios} />
+          </div>
+        ) : (
+          <div class="muted-note">
+            Saved scenarios are available for a selected component in the Canvas view.
+          </div>
+        ))}
 
       {inspectorTab === 'cascade' && (
         <CascadeView

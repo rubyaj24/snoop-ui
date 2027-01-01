@@ -825,8 +825,8 @@ async function compareStatesChecks(label, page) {
   );
   await page.waitFor(showView('Compare states'), 'the Compare states toggle');
   await page.waitFor(
-    `document.querySelectorAll('[data-testid="compare-tile"]').length === 5`,
-    'the default tile plus four state tiles',
+    `document.querySelectorAll('[data-testid="compare-tile"]').length === 4`,
+    'the four state tiles',
     30_000,
   );
   const tileText = (state) =>
@@ -841,10 +841,15 @@ async function compareStatesChecks(label, page) {
     'the Empty tile rendering the empty state',
     60_000,
   );
+  // Each tile frame fits its content: no inner scrollbar.
   await page.waitFor(
-    `${tileText('default')}.includes('Share') && !${tileText('default')}.includes('Loading post')`,
-    'the Default tile rendering the component as is',
-    60_000,
+    `[...document.querySelectorAll('[data-testid="compare-tile"] iframe')].every((f) => { try { const d = f.contentDocument.documentElement; return d.scrollHeight <= f.clientHeight + 1; } catch { return false; } })`,
+    'every tile frame fitting its content',
+    30_000,
+  );
+  await page.waitFor(
+    `document.querySelectorAll('.compare-tile .compare-selected').length === 1`,
+    'exactly one Selected badge',
   );
   await page.waitFor(showView('Preview one'), 'the Preview one toggle');
   console.log(`${label}: Compare states renders a tile per detected state with its prop overrides`);
@@ -950,11 +955,11 @@ async function scenarioChecks(label, page, ev, projectDir) {
   );
   console.log(`${label}: the scenario survives a reload and the canvas reflects it when applied`);
 
-  // Delete it from the States tab.
+  // Delete it from the Scenarios tab.
   await page.waitFor(clickButtonIn('.inspector', 'Properties'), 'the Properties section');
   await page.waitFor(
-    `(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`,
-    'the States tab',
+    `(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'Scenarios'); if (b) b.click(); return !!b; })()`,
+    'the Scenarios tab',
   );
   await page.waitFor(
     `!!document.querySelector('[data-testid="scenarios-card"]')`,
