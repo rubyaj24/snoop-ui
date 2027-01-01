@@ -322,9 +322,39 @@ async function lazyChunkChecks(label, chrome, url) {
     clickButtonIn('.inspector', 'Impact'),
     "!!document.querySelector('.impact-view')",
   );
+  await page.send('Page.navigate', { url });
+  await page.waitFor(
+    "document.querySelectorAll('.tree-item-select').length > 3",
+    'the component tree after reload',
+    60_000,
+  );
+  await staleChunkChecks(label, page, openNav);
   page.close();
   console.log(
     `${label}: the Diff, Usage, Cascade and Impact chunks load only when their view opens`,
+  );
+}
+
+// A chunk that fails to load (here: blocked, as after a rebuild renames it) must say Snoop was
+// updated, offer Reload and Retry, and recover on Retry once the chunk loads again.
+async function staleChunkChecks(label, page, openNav) {
+  const errorText = "document.querySelector('.lazy-view.is-error')?.innerText ?? ''";
+  await page.send('Network.setBlockedURLs', { urls: ['*diff-page-*.js*'] });
+  await page.waitFor(openNav('Diff'), 'the Diff link');
+  await page.waitFor(`${errorText}.includes('Snoop was updated')`, 'the stale chunk error');
+  const text = await page.evaluate(errorText);
+  if (text.includes('dev server'))
+    fail(`${label}: stale chunk error still blames the dev server: ${text}`);
+  const buttons = await page.evaluate(
+    "[...document.querySelectorAll('.lazy-view.is-error button')].map((b) => b.textContent.trim()).join(',')",
+  );
+  if (buttons !== 'Retry,Reload')
+    fail(`${label}: expected Retry and Reload buttons, got "${buttons}"`);
+  await page.send('Network.setBlockedURLs', { urls: [] });
+  await page.waitFor(clickButtonIn('.lazy-view.is-error', 'Retry'), 'the Retry button');
+  await page.waitFor("!!document.querySelector('.diff-page')", 'the Diff view after Retry', 30_000);
+  console.log(
+    `${label}: a failed chunk says Snoop was updated, with Reload and Retry; Retry recovers`,
   );
 }
 

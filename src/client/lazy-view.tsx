@@ -37,6 +37,11 @@ export function lazyView<P extends object>(
           <button type="button" class="btn" onClick={() => loader.retry()}>
             Retry
           </button>
+          {state.stale && (
+            <button type="button" class="btn" onClick={() => location.reload()}>
+              Reload
+            </button>
+          )}
         </div>
       );
     }

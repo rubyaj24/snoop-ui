@@ -9,7 +9,7 @@ export type LazyState<T> =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'ready'; value: T }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; stale: boolean };
 
 export interface LazyLoader<T> {
   state(): LazyState<T>;
@@ -36,12 +36,17 @@ export function createLazyLoader<T>(load: () => Promise<T>): LazyLoader<T> {
     try {
       pending = load();
     } catch (error) {
-      set({ status: 'error', message: describeLoadError(error) });
+      set({ status: 'error', message: describeLoadError(error), stale: isStaleChunkError(error) });
       return;
     }
     pending.then(
       (value) => set({ status: 'ready', value }),
-      (error: unknown) => set({ status: 'error', message: describeLoadError(error) }),
+      (error: unknown) =>
+        set({
+          status: 'error',
+          message: describeLoadError(error),
+          stale: isStaleChunkError(error),
+        }),
     );
   };
 
@@ -62,7 +67,20 @@ export function createLazyLoader<T>(load: () => Promise<T>): LazyLoader<T> {
   };
 }
 
+const STALE_CHUNK = /dynamically imported module|importing a module script failed|\b404\b/i;
+
+/**
+ * True when a chunk could not be fetched because the dashboard was rebuilt while
+ * the tab was open: the old hashed file name now answers 404. Browsers word this
+ * differently (Chrome and Firefox: "dynamically imported module"; Safari:
+ * "Importing a module script failed").
+ */
+export function isStaleChunkError(error: unknown): boolean {
+  return error instanceof Error && STALE_CHUNK.test(error.message);
+}
+
 export function describeLoadError(error: unknown): string {
+  if (isStaleChunkError(error)) return 'Snoop was updated. Reload the page to load this view.';
   const detail = error instanceof Error && error.message ? ` (${error.message})` : '';
   return `This view could not be loaded${detail}. Is the dev server still running?`;
 }

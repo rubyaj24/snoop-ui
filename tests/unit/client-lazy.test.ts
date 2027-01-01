@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createLazyLoader, describeLoadError } from '../../src/client/lazy-model.js';
+import {
+  createLazyLoader,
+  describeLoadError,
+  isStaleChunkError,
+} from '../../src/client/lazy-model.js';
 
 const flush = () => new Promise((done) => setTimeout(done, 0));
 
@@ -67,5 +71,23 @@ describe('createLazyLoader', () => {
     expect(describeLoadError('nope')).toBe(
       'This view could not be loaded. Is the dev server still running?',
     );
+  });
+
+  it('says Snoop was updated when a chunk is gone after a rebuild', async () => {
+    const gone = new TypeError(
+      'Failed to fetch dynamically imported module: http://localhost/ui/assets/diff-page-abc.js',
+    );
+    expect(isStaleChunkError(gone)).toBe(true);
+    expect(isStaleChunkError(new Error('Importing a module script failed.'))).toBe(true);
+    expect(isStaleChunkError(new Error('boom'))).toBe(false);
+    expect(isStaleChunkError('nope')).toBe(false);
+    expect(describeLoadError(gone)).toBe('Snoop was updated. Reload the page to load this view.');
+
+    const loader = createLazyLoader(() => Promise.reject(gone));
+    loader.start();
+    await flush();
+    const state = loader.state();
+    expect(state.status === 'error' && state.stale).toBe(true);
+    expect(state.status === 'error' && state.message).not.toContain('dev server');
   });
 });
