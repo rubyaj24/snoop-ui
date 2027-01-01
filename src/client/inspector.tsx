@@ -191,6 +191,7 @@ export function Inspector({
           ) : (
             <>
               <PropControls
+                key={selected.id}
                 selected={selected}
                 isolation={isolation}
                 placeholders={canvasPlaceholders}
