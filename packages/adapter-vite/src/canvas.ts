@@ -2,6 +2,13 @@ import { posix, resolve, sep } from 'node:path';
 import type { Plugin, ViteDevServer } from 'vite';
 import type { Manifest, ComponentNode } from '@snoopui/core/schema/manifest.js';
 import type { StyleIndex } from '@snoopui/core/schema/styles.js';
+import type { IsolationReport } from '@snoopui/core/server/isolation.js';
+import {
+  CANVAS_ISOLATION_RUNTIME_SOURCE,
+  buildCanvasIsolationPlan,
+  canvasPlanModules,
+  type CanvasIsolationPlan,
+} from '@snoopui/core/server/canvas-isolation.js';
 
 export const CANVAS_PATH = '/__snoop/canvas.html';
 export const VIRTUAL_CANVAS_ID = 'virtual:snoop-canvas';
@@ -12,6 +19,50 @@ export interface CanvasState {
   root: string;
   manifest: Manifest;
   styles: StyleIndex;
+  /** Resolved `isolation` config: wrappers and fixtures applied around each component. */
+  isolation?: IsolationReport;
+}
+
+/** How one configured module specifier loads in the canvas. */
+export type CanvasModuleEntry = { url: string } | { error: string };
+
+/** The isolation payload the canvas reads from `data-snoop-canvas-isolation`. */
+export interface CanvasIsolationPayload {
+  plan: CanvasIsolationPlan;
+  modules: Record<string, CanvasModuleEntry>;
+}
+
+/**
+ * Turn the plan's module specifiers into `/@fs` URLs using Vite's own resolver,
+ * so aliases, extensions and packages behave as they do in the app.
+ */
+export async function resolveCanvasIsolation(
+  plan: CanvasIsolationPlan | undefined,
+  root: string,
+  resolveId: (specifier: string, importer: string) => Promise<string | undefined>,
+): Promise<CanvasIsolationPayload | undefined> {
+  if (!plan) return undefined;
+  const modules: Record<string, CanvasModuleEntry> = {};
+  const base = resolve(root).split(sep).join('/');
+  for (const specifier of canvasPlanModules(plan)) {
+    try {
+      const id = await resolveId(specifier, resolve(root, 'index.html'));
+      const file = id?.split('?')[0]?.split(sep).join('/');
+      if (!file || !posix.isAbsolute(file)) {
+        modules[specifier] = { error: `Could not resolve "${specifier}" from the project root.` };
+        continue;
+      }
+      // Files inside the root must load under their root-relative URL, the one
+      // the component's own imports use. A different URL is a second module
+      // instance, so a React context created there would not match.
+      modules[specifier] = {
+        url: file.startsWith(`${base}/`) ? file.slice(base.length) : `/@fs${file}`,
+      };
+    } catch (cause) {
+      modules[specifier] = { error: `Could not resolve "${specifier}": ${String(cause)}` };
+    }
+  }
+  return { plan, modules };
 }
 
 /**
@@ -84,6 +135,25 @@ export interface CanvasAttributes {
   exportName?: string;
   cssUrls?: string[];
   error?: string;
+  isolation?: CanvasIsolationPayload;
+}
+
+/** Inline script that defines one literal `import()` per wrapper or fixture module. */
+function isolationModulesScript(isolation: CanvasIsolationPayload | undefined): string {
+  if (!isolation) return '';
+  const entries = Object.entries(isolation.modules).map(([specifier, entry]) => {
+    const load =
+      'url' in entry
+        ? `() => import(${JSON.stringify(entry.url)})`
+        : `() => Promise.reject(new Error(${JSON.stringify(entry.error)}))`;
+    return `${JSON.stringify(specifier)}: ${load}`;
+  });
+  // `<` is escaped so no value can close the script element.
+  const body = `window.__SNOOP_CANVAS_MODULES__ = { ${entries.join(', ')} };`.replace(
+    /</g,
+    '\\u003c',
+  );
+  return `<script type="module">${body}</script>\n    `;
 }
 
 /**
@@ -100,6 +170,10 @@ export function buildCanvasHtml(attributes: CanvasAttributes): string {
     ['data-snoop-canvas-export', attributes.exportName ?? 'default'],
     ['data-snoop-canvas-css', (attributes.cssUrls ?? []).join(',')],
     ['data-snoop-canvas-load-error', attributes.error ?? ''],
+    [
+      'data-snoop-canvas-isolation',
+      attributes.isolation ? JSON.stringify(attributes.isolation) : '',
+    ],
   ]
     .map(([key, value]) => {
       const valueStr = value !== undefined ? value : '';
@@ -138,7 +212,7 @@ export function buildCanvasHtml(attributes: CanvasAttributes): string {
   </head>
   <body ${attrs}>
     <div id="root"></div>
-    <script type="module">import '${VIRTUAL_CANVAS_ID}';</script>
+    ${isolationModulesScript(attributes.isolation)}<script type="module">import '${VIRTUAL_CANVAS_ID}';</script>
   </body>
 </html>
 `;
@@ -151,6 +225,25 @@ export function buildCanvasHtml(attributes: CanvasAttributes): string {
  */
 export const CANVAS_ENTRY_SOURCE = `import React from 'react';
 import { createRoot } from 'react-dom/client';
+${CANVAS_ISOLATION_RUNTIME_SOURCE}
+function readIsolationPlan() {
+  const raw = document.body.getAttribute('data-snoop-canvas-isolation');
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw).plan;
+  } catch {
+    return undefined;
+  }
+}
+
+// The canvas page lists wrapper and fixture modules as literal import() calls,
+// so Vite rewrites them to the same URLs the component's own imports use and a
+// React context created there is the one the component reads.
+function loadIsolationModule(specifier) {
+  const load = (window.__SNOOP_CANVAS_MODULES__ || {})[specifier];
+  if (!load) throw new Error('Unknown module "' + specifier + '"');
+  return load();
+}
 
 class CanvasErrorBoundary extends React.Component {
   constructor(props) {
@@ -223,10 +316,15 @@ async function mount() {
       showError('Export "' + exportName + '" is not a React component.');
       return;
     }
-    createRoot(root).render(
-      React.createElement(CanvasErrorBoundary, null,
-        React.createElement(Component, readProps())),
+    const result = await snoopApplyIsolation(
+      React,
+      readIsolationPlan(),
+      Component,
+      readProps(),
+      loadIsolationModule,
     );
+    snoopReportIsolation(body.getAttribute('data-snoop-canvas-component'), result);
+    createRoot(root).render(React.createElement(CanvasErrorBoundary, null, result.element));
   } catch (cause) {
     showError('Could not load the component: ' + String(cause));
   }
@@ -296,6 +394,12 @@ export function createCanvasPlugin(getState: () => CanvasState): Plugin {
               attributes.url = resolved.url;
               attributes.exportName = resolved.exportName;
               attributes.cssUrls = resolveCanvasStyles(state.styles, state.root);
+              attributes.isolation = await resolveCanvasIsolation(
+                buildCanvasIsolationPlan(state.isolation?.components[node.id]),
+                state.root,
+                async (specifier, importer) =>
+                  (await server.pluginContainer.resolveId(specifier, importer))?.id,
+              );
             }
           }
 

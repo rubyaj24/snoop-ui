@@ -3,6 +3,7 @@ import { Layout } from '@/components/Layout';
 import { PostCard } from '@/components/PostCard';
 import { ProfileHeader } from '@/components/ProfileHeader';
 import { TrendsPanel } from '@/components/TrendsPanel';
+import { AppProviders } from '@/context';
 import { currentUser, posts, users } from '@/data';
 
 export function generateStaticParams() {
@@ -19,7 +20,11 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
     <Layout
       page={handle === currentUser.handle ? 'profile' : 'home'}
       me={currentUser.handle}
-      aside={<TrendsPanel />}
+      aside={
+        <AppProviders>
+          <TrendsPanel />
+        </AppProviders>
+      }
     >
       <ProfileHeader user={user} posts={feed.length} />
       {feed.map((post) => (

@@ -10,9 +10,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { IsolationReport } from '@snoopui/core/server/isolation.js';
 import {
   CANVAS_MAP,
   CANVAS_MODULE,
+  CANVAS_MODULE_SOURCE,
   buildComponentMap,
   canvasExclusion,
   devPageExtensions,
@@ -106,6 +108,45 @@ describe('Next.js canvas map', () => {
     const src = project({ 'src/app/snoop-canvas/page.snoop.tsx': '' });
     expect(findCanvasRoute(src)).toBe(join(src, 'src/app/snoop-canvas/page.snoop.tsx'));
     expect(findCanvasRoute(project({ 'app/__snoop/canvas/page.tsx': '' }))).toBeUndefined();
+  });
+
+  it('imports wrapper and fixture modules statically and lists a plan per component', () => {
+    const isolation = {
+      providers: [],
+      summary: { supported: 1, wrappers: 0, limited: 0 },
+      unmatchedKeys: [],
+      components: {
+        [card.id]: {
+          status: 'supported',
+          needs: [],
+          fixtures: { title: { value: 'Hello' } },
+          providers: [
+            {
+              module: './src/context.tsx',
+              export: 'ThemeProvider',
+              name: 'ThemeProvider',
+              props: { theme: 'light' },
+            },
+            { module: 'my-pkg/providers', export: 'default', name: 'providers', props: {} },
+          ],
+        },
+      },
+    } as unknown as IsolationReport;
+    const map = buildComponentMap('/repo', [card], () => '', isolation);
+    expect(map).toContain('import * as isolation0 from "../../src/context.tsx";');
+    expect(map).toContain('import * as isolation1 from "my-pkg/providers";');
+    expect(map).toContain('"./src/context.tsx": isolation0,');
+    expect(map).toContain(`"${card.id}": {"providers":[{"name":"ThemeProvider"`);
+    expect(map).toContain('"fixtures":{"title":{"value":"Hello"}}');
+    // Without isolation config the map has no imports and no plans.
+    const bare = buildComponentMap('/repo', [card], () => '');
+    expect(bare).not.toContain('import * as');
+    expect(bare).toContain('export const isolationPlans = {\n\n};');
+  });
+
+  it('applies the wrappers in the generated canvas module', () => {
+    expect(CANVAS_MODULE_SOURCE).toContain('snoopApplyIsolation(React, isolationPlans[id]');
+    expect(CANVAS_MODULE_SOURCE).toContain('snoopReportIsolation(id, result)');
   });
 
   it('writes only under .snoop/ and skips unchanged maps', () => {

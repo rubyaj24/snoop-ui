@@ -9,6 +9,7 @@ import {
   createCanvasPlugin,
   escapeHtmlAttribute,
   resolveCanvasComponent,
+  resolveCanvasIsolation,
   resolveCanvasStyles,
   type CanvasState,
 } from '../src/canvas';
@@ -50,6 +51,26 @@ function setup(state: CanvasState) {
   const handler = handlers[0];
   if (!handler) throw new Error('the canvas middleware was not registered');
   return { plugin, handler, transformIndexHtml, error };
+}
+
+function setupWithResolver(
+  state: CanvasState,
+  resolveId: (id: string) => Promise<string | undefined>,
+) {
+  const handlers: Handler[] = [];
+  const server = {
+    middlewares: { use: (handler: Handler) => handlers.push(handler) },
+    transformIndexHtml: async (_url: string, html: string) => html,
+    pluginContainer: { resolveId: async (id: string) => ({ id: await resolveId(id) }) },
+    config: { logger: { error: vi.fn() } },
+  } as unknown as ViteDevServer;
+  const plugin = createCanvasPlugin(() => state) as unknown as {
+    configureServer: (server: ViteDevServer) => void;
+  };
+  plugin.configureServer(server);
+  const handler = handlers[0];
+  if (!handler) throw new Error('the canvas middleware was not registered');
+  return { handler };
 }
 
 function respond() {
@@ -98,6 +119,74 @@ describe('canvas plugin module', () => {
     expect(plugin.load(`\0${VIRTUAL_CANVAS_ID}`)).toBe(CANVAS_ENTRY_SOURCE);
     expect(plugin.load(VIRTUAL_CANVAS_ID)).toBeUndefined();
     expect(plugin.load('/src/main.tsx')).toBeUndefined();
+  });
+});
+
+describe('canvas providers and fixtures', () => {
+  const plan = {
+    providers: [
+      { name: 'ThemeProvider', module: './src/context.tsx', export: 'ThemeProvider', props: {} },
+    ],
+    fixtures: { user: { module: '@app/data', export: 'user' } },
+  };
+
+  it('loads root files under their root-relative URL and others through /@fs', async () => {
+    const payload = await resolveCanvasIsolation(plan, ROOT, async (specifier) =>
+      specifier === './src/context.tsx' ? `${ROOT}/src/context.tsx?v=1` : '/opt/lib/data.js',
+    );
+    expect(payload?.modules).toEqual({
+      './src/context.tsx': { url: '/src/context.tsx' },
+      '@app/data': { url: '/@fs/opt/lib/data.js' },
+    });
+  });
+
+  it('reports a module that does not resolve instead of failing', async () => {
+    const payload = await resolveCanvasIsolation(plan, ROOT, async () => undefined);
+    expect(payload?.modules['./src/context.tsx']).toEqual({
+      error: 'Could not resolve "./src/context.tsx" from the project root.',
+    });
+    expect(await resolveCanvasIsolation(undefined, ROOT, async () => undefined)).toBeUndefined();
+  });
+
+  it('writes literal import() calls and the plan into the canvas page', () => {
+    const html = buildCanvasHtml({
+      componentId: 'c1',
+      isolation: {
+        plan,
+        modules: {
+          './src/context.tsx': { url: '/src/context.tsx' },
+          '@app/data': { error: 'bad </script>' },
+        },
+      },
+    });
+    expect(html).toContain('"./src/context.tsx": () => import("/src/context.tsx")');
+    expect(html).toContain('Promise.reject');
+    expect(html).not.toContain('bad </script>');
+    expect(html).toContain('data-snoop-canvas-isolation="');
+    expect(buildCanvasHtml({ componentId: 'c1' })).not.toContain('__SNOOP_CANVAS_MODULES__');
+  });
+
+  it('applies the wrappers in the entry module', () => {
+    expect(CANVAS_ENTRY_SOURCE).toContain('snoopApplyIsolation(');
+    expect(CANVAS_ENTRY_SOURCE).toContain('snoopReportIsolation(');
+  });
+
+  it('serves the plan for a component with configured providers', async () => {
+    const state = {
+      ...stateWith([node()]),
+      isolation: {
+        providers: [],
+        summary: { supported: 1, wrappers: 0, limited: 0 },
+        unmatchedKeys: [],
+        components: {
+          c1: { status: 'supported', needs: [], fixtures: {}, providers: plan.providers },
+        },
+      },
+    } as unknown as CanvasState;
+    const { handler } = setupWithResolver(state, async () => `${ROOT}/src/context.tsx`);
+    const { res } = await request(handler, `${CANVAS_PATH}?component=c1`);
+    expect(res.body).toContain('__SNOOP_CANVAS_MODULES__');
+    expect(res.body).toContain('import(&quot;/src/context.tsx&quot;)'.replace(/&quot;/g, '"'));
   });
 });
 

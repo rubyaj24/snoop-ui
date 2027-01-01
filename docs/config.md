@@ -126,6 +126,30 @@ needs nothing and has no limitation:
 when an applied wrapper's name equals the `provider` hint, `false` when none
 does, and `null` when there is no hint.
 
+### How the canvas applies them
+
+Both canvases (Vite and the Next.js `snoop-canvas` route) use one protocol. When a
+component mounts:
+
+1. Wrapper modules are imported from the config paths, with your bundler, so
+   aliases and CSS work as in the app. In Vite the canvas page lists them as
+   literal `import()` calls, which keeps one module instance (and so one React
+   context) shared with the component. In Next.js the generated
+   `.snoop/next-canvas/components.mjs` imports them statically.
+2. Wrappers nest in configured order, the first entry outermost, around the
+   component. Each receives its `props` and the component as `children`.
+3. Fixtures supply the component's initial props. Prop overrides from the
+   Properties panel win over a fixture of the same name.
+4. A wrapper or fixture that cannot load (missing file, missing export, not a
+   component) is skipped and reported; the component still renders, and its own
+   error shows in the canvas if it needed that wrapper.
+
+The canvas reports what it applied: `data-snoop-canvas-providers` (JSON list of
+applied wrapper names) and `data-snoop-canvas-provider-errors` on the canvas
+`<body>`, and a `postMessage` of
+`{ source: 'snoop-canvas', type: 'isolation', component, applied, errors }` to the
+dashboard. In Vite, a bare package name resolves through Vite's own resolver.
+
 ## Editor links
 
 `editor` turns the dashboard's **Open source** action into a deep link. Use the

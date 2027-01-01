@@ -501,6 +501,7 @@ async function launchSnoopServer(opts: {
   const port = resolveSnoopPort(opts.port);
   const allowedOrigins = resolveAppOrigins(opts.allowedOrigins);
   const { createScanService } = await import('@snoopui/core/server/service.js');
+  const { resolveIsolation } = await import('@snoopui/core/server/isolation.js');
   const { createSnoopMiddleware } = await import('@snoopui/core/server/http.js');
   const { createSnoopWebSocket } = await import('@snoopui/core/server/ws.js');
   const { createServer } = await import('node:http');
@@ -531,7 +532,11 @@ async function launchSnoopServer(opts: {
     ? scanService.subscribe((snapshot) => {
         if (snapshot.status !== 'ready') return;
         try {
-          writeComponentMap(cwd, snapshot.manifest.nodes);
+          writeComponentMap(
+            cwd,
+            snapshot.manifest.nodes,
+            resolveIsolation(snapshot.manifest, config.isolation),
+          );
         } catch (error) {
           console.warn(
             `[snoop] Could not update the canvas component map: ${error instanceof Error ? error.message : String(error)}`,

@@ -1,6 +1,13 @@
 import { defineConfig } from 'snoop-ui';
 
 export default defineConfig({
+  // Wrappers for the isolated canvas, outermost first. TrendsPanel reads both contexts.
+  isolation: {
+    providers: [
+      { module: './src/context.tsx', export: 'ThemeProvider', props: { theme: 'light' } },
+      { module: './src/context.tsx', export: 'DataProvider' },
+    ],
+  },
   include: ['src/**/*.{tsx,ts,jsx,js}'],
   exclude: ['node_modules', 'dist', 'build'],
 

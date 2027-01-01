@@ -4,6 +4,7 @@ import { CommentList } from '@/components/CommentList';
 import { Layout } from '@/components/Layout';
 import { PostCard } from '@/components/PostCard';
 import { TrendsPanel } from '@/components/TrendsPanel';
+import { AppProviders } from '@/context';
 import { currentUser, posts, users } from '@/data';
 
 export function generateStaticParams() {
@@ -16,7 +17,15 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   if (!post) notFound();
 
   return (
-    <Layout page="home" me={currentUser.handle} aside={<TrendsPanel />}>
+    <Layout
+      page="home"
+      me={currentUser.handle}
+      aside={
+        <AppProviders>
+          <TrendsPanel />
+        </AppProviders>
+      }
+    >
       <PostCard post={post} author={users[post.author]!} />
       <Card title="Replies">
         <CommentList comments={post.comments} />

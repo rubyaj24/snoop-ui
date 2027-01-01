@@ -44,6 +44,16 @@
       "import": "./dist/server/service.js",
       "default": "./dist/server/service.js"
     },
+    "./server/canvas-isolation.js": {
+      "types": "./dist/server/canvas-isolation.d.ts",
+      "import": "./dist/server/canvas-isolation.js",
+      "default": "./dist/server/canvas-isolation.js"
+    },
+    "./server/isolation.js": {
+      "types": "./dist/server/isolation.d.ts",
+      "import": "./dist/server/isolation.js",
+      "default": "./dist/server/isolation.js"
+    },
     "./runtime/tagging.js": {
       "types": "./dist/runtime/tagging.d.ts",
       "import": "./dist/runtime/tagging.js",

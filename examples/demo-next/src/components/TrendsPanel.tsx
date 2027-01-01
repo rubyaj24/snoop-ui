@@ -2,8 +2,11 @@
 
 import { useEffect } from 'react';
 import { Card } from './Card';
+import { useDataContext, useTheme } from '../context';
 
 export function TrendsPanel() {
+  const theme = useTheme();
+  const { region } = useDataContext();
   useEffect(() => {
     // INTENTIONAL: a console error while this panel is on screen (console/error).
     console.error('[snoop demo] trends could not be refreshed; showing cached trends');
@@ -11,8 +14,8 @@ export function TrendsPanel() {
 
   // INTENTIONAL: the same markup written out three times (component/extract-candidate).
   return (
-    <Card title="Trends for you">
-      <ul className="stack-sm">
+    <Card title={`Trends for ${region}`}>
+      <ul data-theme={theme} className="stack-sm">
         <li className="row row-between">
           <div>
             <p className="muted-sm">Trending in Tech</p>

@@ -8,6 +8,8 @@ export default defineConfig({
     'src/server/http.ts',
     'src/server/ws.ts',
     'src/server/service.ts',
+    'src/server/canvas-isolation.ts',
+    'src/server/isolation.ts',
     'src/runtime/tagging.ts',
     'src/runtime/measure.ts',
     'src/runtime/overlay.ts',

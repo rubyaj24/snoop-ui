@@ -6,6 +6,8 @@ import type { Plugin, ViteDevServer } from 'vite';
 import { loadConfig } from '@snoopui/core/config.js';
 import { createSnoopMiddleware, normalizeBasePath } from '@snoopui/core/server/http.js';
 import { createScanService, emptyManifest, emptyStyleIndex } from '@snoopui/core/server/service.js';
+import { resolveIsolation } from '@snoopui/core/server/isolation.js';
+import type { IsolationConfig } from '@snoopui/core/schema/config.js';
 import { createSnoopWebSocket } from '@snoopui/core/server/ws.js';
 import { shouldTagFile, tagSource } from '@snoopui/core/runtime/tagging.js';
 import { toPosixPath } from '@snoopui/core/utils/paths.js';
@@ -111,11 +113,17 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
   let root = process.cwd();
   let service: ReturnType<typeof createScanService> | undefined;
 
-  const canvasPlugin = createCanvasPlugin(() => ({
-    root,
-    manifest: service?.getSnapshot().manifest ?? emptyManifest(),
-    styles: service?.getStyles() ?? emptyStyleIndex(),
-  }));
+  let isolationConfig: IsolationConfig | undefined;
+
+  const canvasPlugin = createCanvasPlugin(() => {
+    const manifest = service?.getSnapshot().manifest ?? emptyManifest();
+    return {
+      root,
+      manifest,
+      styles: service?.getStyles() ?? emptyStyleIndex(),
+      ...(isolationConfig ? { isolation: resolveIsolation(manifest, isolationConfig) } : {}),
+    };
+  });
   const axeCorePlugin = createAxeCorePlugin();
 
   return [
@@ -179,6 +187,7 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
       async configureServer(server) {
         const cwd = server.config.root;
         const config = await loadConfig({ cwd });
+        isolationConfig = config.isolation;
         const basePath = normalizeBasePath(options.basePath ?? config.basePath);
         const appUrl = options.appUrl ?? config.appUrl;
         const clientDir = options.clientDir ?? findClientDir();

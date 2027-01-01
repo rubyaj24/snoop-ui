@@ -452,6 +452,19 @@ async function viteChecks(chrome) {
     const results = [];
     const viteEv = (body) => page.evaluate(inFrame(body));
     await page.waitFor(showView('Canvas'), 'the Canvas view');
+
+    // TrendsPanel throws without ThemeProvider and DataProvider: it renders
+    // only because the canvas applied the wrappers from snoop.config.ts.
+    await page.waitFor(selectComponent('TrendsPanel'), 'selecting TrendsPanel');
+    await page.waitFor(
+      inFrame(
+        "return !!d.querySelector('[data-theme=\"light\"]') && d.body.getAttribute('data-snoop-canvas-providers') === '[\"ThemeProvider\",\"DataProvider\"]' && d.body.getAttribute('data-snoop-canvas-provider-errors') === '[]' && d.body.innerText.includes('Trends for you');",
+      ),
+      'TrendsPanel in the canvas with its wrappers applied',
+      30_000,
+    );
+    console.log('vite: the canvas applies the configured providers (ThemeProvider, DataProvider)');
+
     await statesChecks('vite', page, viteEv, 'canvas', results);
     await variantChecks('vite', page, 'canvas', results);
     await viewportChecks('vite', page, 'canvas', results);
@@ -520,6 +533,23 @@ async function nextChecks(chrome) {
     if (!canvasText.includes('Card')) fail(`the canvas rendered unexpected content: ${canvasText}`);
     console.log(`next${turbo.length ? ' (turbopack)' : ''}: the isolated canvas renders Card`);
     canvas.close();
+
+    // TrendsPanel throws without ThemeProvider and DataProvider: it renders
+    // only because the canvas applied the wrappers from snoop.config.ts.
+    await page.waitFor(selectComponent('TrendsPanel'), 'selecting TrendsPanel');
+    const wrapped = await chrome.frame('/snoop-canvas');
+    await wrapped.waitFor(
+      `(() => document.querySelector('[data-snoop-canvas-root] [data-theme="light"]') !== null
+        && document.body.getAttribute('data-snoop-canvas-providers') === '["ThemeProvider","DataProvider"]'
+        && document.body.getAttribute('data-snoop-canvas-provider-errors') === '[]'
+        && document.querySelector('[data-snoop-canvas-root]').innerText.includes('Trends for you'))()`,
+      'TrendsPanel in the canvas with its wrappers applied',
+      90_000,
+    );
+    console.log(
+      `next${turbo.length ? ' (turbopack)' : ''}: the canvas applies the configured providers (ThemeProvider, DataProvider)`,
+    );
+    wrapped.close();
 
     await page.waitFor(showView('App'), 'the App view');
     await page.waitFor("!!document.querySelector('iframe')", 'the app iframe');
