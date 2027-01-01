@@ -179,6 +179,21 @@ the port, or set a different port with the `port` option of `withSnoop()` or the
 `SNOOP_PORT` environment variable. The dashboard and the agent script tag use the
 app origin (`/ui`, `/__snoop/agent.js`), so nothing else needs to change.
 
+## Next.js: the dashboard fails with “invalid forwarded host”
+
+The app-origin proxy accepts only the hosts Snoop knows: `localhost` and
+`127.0.0.1` on port 3000 or on the `PORT` environment variable. If you start
+Next.js with `next dev -p 3001`, Snoop does not see that port and answers 403.
+Set `PORT=3001` when you run `next dev`, or pass the origins to `withSnoop()`
+with the `allowedOrigins` option.
+
+## Next.js: the dashboard fails behind a tunnel or reverse proxy
+
+A proxy in front of `next dev` adds its own `X-Forwarded-Host`, so Snoop sees a
+value such as `a.example,localhost:3000`. Snoop requires an exact match and
+rejects it with 403. This is deliberate. Open the app on `http://localhost:<port>`
+directly instead.
+
 ## Related
 
 - [Quickstart](quickstart.md)

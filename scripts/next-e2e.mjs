@@ -75,9 +75,9 @@ try {
 
   // A foreign Host must not be proxied to the Snoop server.
   // fetch() cannot override Host, so use a raw request.
-  for (const path of ['/__snoop/session', '/ui/']) {
+  for (const path of ['/__snoop/session', '/ui']) {
     const status = await rawStatus(appPort, path, 'evil.example');
-    assert.notEqual(status, 200, `A foreign Host reached ${path} on the Snoop server`);
+    assert.equal(status, 404, `A foreign Host got ${status} for ${path}, expected 404 from Next`);
   }
 
   const dashboard = await fetch(`${snoopBase}/ui/`);
