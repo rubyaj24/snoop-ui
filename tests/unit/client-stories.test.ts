@@ -11,6 +11,7 @@ import {
   argsTooLargeKb,
   MAX_STORY_ARGS_BYTES,
   canvasFailureNotice,
+  CANVAS_SLOW_NOTICE,
   classifyCanvasLoad,
   isCanvasReadyMessage,
   limitationText,
@@ -118,7 +119,8 @@ describe('stories model', () => {
     // A same-origin frame the browser replaced with an error page cannot be read.
     expect(load({ doc: null })).toBe('load-failed');
     expect(load({ doc: null, sameOrigin: false })).toBe('pending');
-    expect(load({ doc: null, sameOrigin: false, phase: 'timeout' })).toBe('load-failed');
+    expect(load({ doc: null, sameOrigin: false, phase: 'timeout' })).toBe('slow');
+    expect(load({ doc: null, phase: 'timeout' })).toBe('load-failed');
     // A JSON error body from an old plugin.
     expect(
       load({ doc: { contentType: 'application/json', text: '{"error":"no"}', hasContent: true } }),
@@ -130,9 +132,13 @@ describe('stories model', () => {
     expect(load({ doc: { contentType: 'text/html', text: '', hasContent: false } })).toBe(
       'load-failed',
     );
-    // A normal document is pending until ready, then a failure at the timeout.
+    // A normal document is pending until ready. The timeout alone is never a
+    // failure: it is `slow` (keep waiting), and a late ready still wins.
     expect(load({})).toBe('pending');
-    expect(load({ phase: 'timeout' })).toBe('load-failed');
+    expect(load({ phase: 'timeout' })).toBe('slow');
+    expect(load({ phase: 'timeout', ready: true })).toBe('ok');
+    expect(CANVAS_SLOW_NOTICE).toMatch(/Still loading/);
+    expect(canvasFailureNotice('load-failed')).not.toBe(CANVAS_SLOW_NOTICE);
     // HTML whose text looks like a JSON error is only stale after the timeout.
     const lookalike = { contentType: 'text/html', text: '{"error":"x"}', hasContent: true };
     expect(load({ doc: lookalike })).toBe('pending');

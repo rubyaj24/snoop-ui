@@ -43,6 +43,20 @@ The tree comes from the last scan. Press **Refresh** to rescan, and check
 may not see your files: check the `include` and `exclude` patterns and whether
 the project sits outside the Vite root.
 
+## The canvas says “Still loading the canvas…”
+
+The canvas reports to the dashboard when its document has run. A component that
+takes longer than 10 seconds (a slow module, or the first compile of a large
+Next.js app) shows **Still loading the canvas…** with **Switch to App** and
+**Retry**. This is a status, not an error: the view stays on Canvas, the frame
+is not replaced, and the message clears as soon as the canvas reports in.
+Snoop does not give up on a slow canvas. Only a positive error counts as a
+failure: a rejected request (for example HTTP 431 from oversized cookies), an
+adapter without canvas support, or an error the canvas reports. Those switch to
+the App view with an explanation; open Canvas again to retry. An older adapter
+that never sends the ready signal shows the status after 10 seconds, but its
+canvas stays usable.
+
 ## The dashboard says a component is not rendered
 
 Snoop measures the app that is actually running. If a component is not on the

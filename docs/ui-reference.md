@@ -156,6 +156,11 @@ found` when there is no `.storybook/main.*`). A story with a custom
   `render`, `decorators`, `loaders` or `play` shows **needs Storybook to
   render** with the reason instead of the canvas. A component without stories
   shows **No stories for Card** and **Use Canvas**.
+- **Slow canvas:** if the canvas has not reported ready after 10 seconds, a
+  calm **Still loading the canvas…** status appears with **Switch to App** and
+  **Retry**. It never switches views or replaces the frame by itself and
+  clears when the canvas is ready. See
+  [troubleshooting](troubleshooting.md#the-canvas-says-still-loading-the-canvas).
 - **Inspector, Properties:** while the tab is open, the Props view shows
   **Current story** (`Button / Primary`, the story file, and whether the link
   is Extracted or Inferred), **Args** (each literal arg as JSON, plus the args

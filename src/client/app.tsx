@@ -207,6 +207,8 @@ export function App() {
   const canvasTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // True while `canvasNotice` is a load-failure notice, which recovery clears.
   const failureNoticeRef = useRef(false);
+  // True while the canvas has not reported ready within the timeout. Not a failure.
+  const [canvasSlow, setCanvasSlow] = useState(false);
   const activeStoryIdRef = useRef<string | null>(null);
   // Set by a tree click so the next `select` also recentres the preview.
   const pendingReveal = useRef(false);
@@ -264,6 +266,7 @@ export function App() {
     const iframe = iframeRef.current;
     if (iframe?.contentWindow) {
       canvasReadyRef.current = false;
+      setCanvasSlow(false);
       iframe.contentWindow.location.reload();
     }
   }, []);
@@ -279,6 +282,7 @@ export function App() {
   const failCanvas = useCallback(
     (state: 'stale-plugin' | 'load-failed') => {
       clearCanvasTimer();
+      setCanvasSlow(false);
       failureNoticeRef.current = true;
       setCanvasNotice(canvasFailureNotice(state));
       setFailedStory(activeStoryIdRef.current);
@@ -326,6 +330,7 @@ export function App() {
           if (viewModeRef.current !== 'canvas') return;
           const final = evaluate('timeout');
           if (final === 'stale-plugin' || final === 'load-failed') failCanvas(final);
+          else if (final === 'slow') setCanvasSlow(true);
         }, CANVAS_READY_TIMEOUT_MS);
       }
       return;
@@ -402,6 +407,7 @@ export function App() {
       if (result) setCanvasResult(result);
       if (isCanvasReadyMessage(event.data) && event.source === iframeRef.current?.contentWindow) {
         canvasReadyRef.current = true;
+        setCanvasSlow(false);
         if (canvasTimerRef.current !== null) clearTimeout(canvasTimerRef.current);
         canvasTimerRef.current = null;
         // Recovery: a canvas that loaded clears an earlier failure notice.
@@ -757,6 +763,7 @@ export function App() {
   // to the previous document.
   useEffect(() => {
     canvasReadyRef.current = false;
+    setCanvasSlow(false);
     clearCanvasTimer();
   }, [previewSrc, viewMode, clearCanvasTimer]);
   useEffect(() => clearCanvasTimer, [clearCanvasTimer]);
@@ -1333,6 +1340,9 @@ export function App() {
               agentConnected={agentConnected}
               sweepProgress={sweepProgress}
               canvasNotice={workspaceNotice}
+              canvasSlow={viewMode === 'canvas' && canvasSlow}
+              retryCanvas={refreshIframe}
+              showApp={() => setViewMode('inspector')}
               isolation={selectedId ? isolation?.components[selectedId] : undefined}
               storybook={{
                 active: storybookTab,

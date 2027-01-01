@@ -1,6 +1,7 @@
 import type { ComponentChildren, RefObject } from 'preact';
 import { PREVIEW_FRAME_NAME, type SessionInfo } from './api.js';
 import { Icons } from './icons.js';
+import { CANVAS_SLOW_NOTICE } from './stories-model.js';
 import { canvasAvailable } from './workspace-layout.js';
 import { canvasStatus, type ComponentIsolation } from './providers-model.js';
 import type { SweepProgress, ViewMode } from './types.js';
@@ -41,6 +42,10 @@ export interface WorkspaceProps {
   agentConnected: boolean;
   sweepProgress: SweepProgress;
   canvasNotice: string | null;
+  /** The canvas has not reported ready yet; a calm status, not a failure. */
+  canvasSlow: boolean;
+  retryCanvas(): void;
+  showApp(): void;
   isolation: ComponentIsolation | undefined;
 }
 
@@ -68,6 +73,9 @@ export function Workspace({
   agentConnected,
   sweepProgress,
   canvasNotice,
+  canvasSlow,
+  retryCanvas,
+  showApp,
   isolation,
 }: WorkspaceProps) {
   const storybookActive = !!storybook?.active && viewMode === 'canvas';
@@ -222,6 +230,18 @@ export function Workspace({
       {canvasNotice && (
         <div class="canvas-notice" role="status">
           {canvasNotice}
+        </div>
+      )}
+
+      {canvasSlow && (
+        <div class="canvas-notice" role="status" data-testid="canvas-slow">
+          {CANVAS_SLOW_NOTICE}{' '}
+          <button type="button" class="link-button" onClick={showApp}>
+            Switch to App
+          </button>{' '}
+          <button type="button" class="link-button" onClick={retryCanvas}>
+            Retry
+          </button>
         </div>
       )}
 

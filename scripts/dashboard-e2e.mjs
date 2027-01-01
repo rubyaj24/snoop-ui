@@ -9,11 +9,13 @@
 //     - the Storybook tab lists Button's stories and renders the one picked, with no Storybook installed
 //     - 5999-byte and 50 KB args stories render with cookies set; a canvas request the server rejects (431)
 //       shows the generic failure message, Storybook can be re-entered, and the notice clears
+//     - a 13 s component shows "Still loading the canvas" (no failure, no view switch) and then renders
 //   Next.js (examples/demo-next):
 //     - the isolated canvas (dev-only snoop-canvas route) renders the selection
 //     - Inspect + a click on a button with no name shows a11y/axe in Quality
 //     - with no Storybook, the Storybook tab shows the setup command to copy
 //     - the same story-args, 431 and recovery checks through the Next /__snoop proxy
+//     - the same slow-canvas check (a 13 s component) on the Next canvas route
 //
 // Run after `pnpm build`. Without Chrome it skips locally and fails in CI.
 // `--only vite` or `--only next` runs one part; `--turbo` runs Next with Turbopack.
@@ -338,6 +340,9 @@ async function storybookChecks(label, page) {
     chipCount: 6,
   });
   await page.waitFor(showView('Canvas'), 'the Canvas view');
+  await slowCanvasChecks(label, page, {
+    file: join(root, 'examples/demo-vite/src/components/SlowBox.tsx'),
+  });
   console.log(
     `${label}: the Storybook tab lists stories, renders the picked one and flags custom render`,
   );
@@ -429,6 +434,57 @@ async function storyArgsChecks(
     'the temporary stories to go away',
     30_000,
   );
+}
+
+// A canvas that takes longer than the ready timeout (a slow module, a cold
+// compile) is not a failure: the view stays on Canvas, the iframe is not
+// replaced, a calm "Still loading" status shows, and the component renders
+// once it is done. The component file is temporary.
+async function slowCanvasChecks(label, page, { file, clientDirective = '', manualRescan = false }) {
+  const marker = 'SLOWBOX-E2E-RENDERED';
+  writeFileSync(
+    file,
+    `${clientDirective}await new Promise((r) => setTimeout(r, 13000));\nexport function SlowBox() { return <div>${marker}</div>; }\n`,
+  );
+  const canvasFrameSrc = `document.querySelector('iframe')?.getAttribute('src') ?? ''`;
+  try {
+    if (manualRescan) await page.waitFor(rescan, 'the rescan button');
+    await page.waitFor(selectComponent('SlowBox'), 'selecting SlowBox', 60_000);
+    await page.waitFor(showView('Canvas'), 'the Canvas view');
+    await page.evaluate(`window.__e2eFrame = document.querySelector('iframe')`);
+    await page.waitFor(
+      `!!document.querySelector('[data-testid="canvas-slow"]')`,
+      'the still-loading status',
+      45_000,
+    );
+    const shown = await page.evaluate(
+      `document.querySelector('.canvas-notice')?.innerText ?? ''`,
+    );
+    const src = await page.evaluate(canvasFrameSrc);
+    const kept = await page.evaluate(`window.__e2eFrame === document.querySelector('iframe')`);
+    if (/failed to load|Rebuild the Snoop/.test(shown)) fail(`${label}: slow canvas reported a failure: ${shown}`);
+    if (!/canvas/.test(src)) fail(`${label}: slow canvas switched views (iframe src ${src})`);
+    if (!kept) fail(`${label}: slow canvas replaced the iframe`);
+    await page.waitFor(
+      `(document.querySelector('iframe')?.contentDocument?.body?.innerText ?? '').includes(${JSON.stringify(marker)})`,
+      'the slow component to render',
+      60_000,
+    );
+    await page.waitFor(
+      `!document.querySelector('[data-testid="canvas-slow"]')`,
+      'the still-loading status to clear',
+      15_000,
+    );
+    if (!(await page.evaluate(`window.__e2eFrame === document.querySelector('iframe')`))) {
+      fail(`${label}: the slow canvas iframe was replaced`);
+    }
+    console.log(
+      `${label}: a canvas slower than the ready timeout shows "Still loading", no failure, no view switch, and renders`,
+    );
+  } finally {
+    rmSync(file, { force: true });
+  }
+  if (manualRescan) await page.waitFor(rescan, 'the rescan button');
 }
 
 async function statesChecks(label, page, ev, mode, results) {
@@ -787,6 +843,11 @@ async function nextChecks(chrome) {
       manualRescan: true,
     });
     await page.waitFor(showView('Canvas'), 'the Canvas view');
+    await slowCanvasChecks(`next${turbo.length ? ' (turbopack)' : ''}`, page, {
+      file: join(root, 'examples/demo-next/src/components/SlowBox.tsx'),
+      clientDirective: "'use client';\n",
+      manualRescan: true,
+    });
 
     await page.waitFor(showView('App'), 'the App view');
     await page.waitFor("!!document.querySelector('iframe')", 'the app iframe');

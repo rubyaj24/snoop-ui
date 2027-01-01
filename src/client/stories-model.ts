@@ -75,7 +75,7 @@ export interface CanvasDocumentInfo {
   hasContent: boolean;
 }
 
-export type CanvasLoadState = 'ok' | 'pending' | 'stale-plugin' | 'load-failed';
+export type CanvasLoadState = 'ok' | 'pending' | 'slow' | 'stale-plugin' | 'load-failed';
 
 /**
  * Decide what a loaded canvas iframe is, from positive signals only (never from
@@ -88,8 +88,11 @@ export type CanvasLoadState = 'ok' | 'pending' | 'stale-plugin' | 'load-failed';
  *   canvas support (a stale plugin build).
  * - a non-HTML or empty document is a failed load.
  * - anything else is `pending` until the canvas reports ready. At
- *   `CANVAS_READY_TIMEOUT_MS` the caller asks again with `phase: 'timeout'`,
- *   and a canvas that never reported ready is a failed load.
+ *   `CANVAS_READY_TIMEOUT_MS` the caller asks again with `phase: 'timeout'`
+ *   and gets `slow`: a timeout alone is never a failure, because a slow module
+ *   or a cold compile legitimately takes longer. The caller shows a calm status
+ *   and keeps waiting. Older adapters never send `ready`; their canvas stays
+ *   usable and only shows that status.
  */
 export function classifyCanvasLoad(input: {
   ready: boolean;
@@ -99,13 +102,16 @@ export function classifyCanvasLoad(input: {
 }): CanvasLoadState {
   if (input.ready) return 'ok';
   const { doc } = input;
-  if (!doc) return input.sameOrigin || input.phase === 'timeout' ? 'load-failed' : 'pending';
+  if (!doc) return input.sameOrigin ? 'load-failed' : input.phase === 'timeout' ? 'slow' : 'pending';
   const html = doc.contentType.includes('text/html');
   const jsonError = /^\{"error":/.test(doc.text);
   if (jsonError && (!html || input.phase === 'timeout')) return 'stale-plugin';
   if (!html || !doc.hasContent) return 'load-failed';
-  return input.phase === 'timeout' ? 'load-failed' : 'pending';
+  return input.phase === 'timeout' ? 'slow' : 'pending';
 }
+
+/** The status shown, without switching views, when the canvas has not reported ready in time. */
+export const CANVAS_SLOW_NOTICE = 'Still loading the canvas…';
 
 /** The message for a canvas that failed to load. */
 export function canvasFailureNotice(state: 'stale-plugin' | 'load-failed'): string {
