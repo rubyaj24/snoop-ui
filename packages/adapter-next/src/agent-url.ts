@@ -13,25 +13,30 @@ export interface AgentEndpoints {
 }
 
 /**
- * Builds absolute endpoints on 127.0.0.1. The port comes from the agent
- * script's own `src` (the tag injected by `snoop init` is absolute), and falls
- * back to the default port when the script URL is unknown or has no port.
+ * Builds the session and WebSocket endpoints from the agent script's own URL
+ * (`import.meta.url`). A same-origin tag (`/__snoop/agent.js`) keeps everything
+ * on the app origin; an absolute tag (`http://127.0.0.1:4123/__snoop/agent.js`)
+ * points at that server, as before. Falls back to 127.0.0.1 on the default port
+ * when the URL is unknown, malformed, or not http(s).
  */
 export function resolveAgentEndpoints(scriptSrc?: string | null): AgentEndpoints {
-  let port = DEFAULT_SNOOP_PORT;
-
   if (scriptSrc) {
     try {
-      const parsed = Number(new URL(scriptSrc).port);
-      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
-        port = parsed;
+      const url = new URL(scriptSrc);
+      if (url.protocol === 'http:' || url.protocol === 'https:') {
+        const wsProtocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+        return {
+          origin: url.origin,
+          session: `${url.origin}/__snoop/session`,
+          ws: `${wsProtocol}//${url.host}/__snoop/ws`,
+        };
       }
     } catch {
-      // Keep the default port for a relative or malformed script URL.
+      // Fall through to the default for a relative or malformed script URL.
     }
   }
 
-  const authority = `${SNOOP_HOST}:${port}`;
+  const authority = `${SNOOP_HOST}:${DEFAULT_SNOOP_PORT}`;
   return {
     origin: `http://${authority}`,
     session: `http://${authority}/__snoop/session`,

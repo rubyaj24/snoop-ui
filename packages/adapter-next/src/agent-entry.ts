@@ -67,9 +67,7 @@ export function startAgent(_options?: Record<string, unknown>): void {
 }
 
 async function run(_options: Record<string, unknown>): Promise<void> {
-  const endpoints = resolveAgentEndpoints(
-    (document.currentScript as HTMLScriptElement | null)?.src,
-  );
+  const endpoints = resolveAgentEndpoints(import.meta.url);
   // Inside the dashboard preview the iframe's name carries its frame id; the
   // same app open in another tab has no id and ignores the dashboard's commands.
   const ownFrame = previewFrameFromName(window.name);
