@@ -148,7 +148,11 @@ component mounts:
    `snoop.config.ts` or to source, so a fixture is the way to keep a value.
 4. A wrapper or fixture that cannot load (missing file, missing export, not a
    component) is skipped and reported; the component still renders, and its own
-   error shows in the canvas if it needed that wrapper.
+   error shows in the canvas if it needed that wrapper. In Next.js, Snoop checks
+   each configured path when it writes the component map and leaves out a module
+   that does not exist or a package that is not installed, so one bad path does
+   not break the whole canvas; the Providers panel shows that wrapper as Failed
+   with the reason.
 
 The canvas reports what it applied: `data-snoop-canvas-providers` (JSON list of
 applied wrapper names) and `data-snoop-canvas-provider-errors` on the canvas

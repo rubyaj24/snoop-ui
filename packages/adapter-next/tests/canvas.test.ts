@@ -133,16 +133,50 @@ describe('Next.js canvas map', () => {
         },
       },
     } as unknown as IsolationReport;
-    const map = buildComponentMap('/repo', [card], () => '', isolation);
+    const root = project({
+      'src/context.tsx': 'export const ThemeProvider = () => null;',
+      'node_modules/my-pkg/providers.js': 'export default () => null;',
+    });
+    const map = buildComponentMap(root, [card], () => '', isolation);
     expect(map).toContain('import * as isolation0 from "../../src/context.tsx";');
     expect(map).toContain('import * as isolation1 from "my-pkg/providers";');
     expect(map).toContain('"./src/context.tsx": isolation0,');
     expect(map).toContain(`"${card.id}": {"providers":[{"name":"ThemeProvider"`);
     expect(map).toContain('"fixtures":{"title":{"value":"Hello"}}');
     // Without isolation config the map has no imports and no plans.
-    const bare = buildComponentMap('/repo', [card], () => '');
+    const bare = buildComponentMap(root, [card], () => '');
     expect(bare).not.toContain('import * as');
     expect(bare).toContain('export const isolationPlans = {\n\n};');
+  });
+
+  it('skips a wrapper or fixture module that does not resolve and reports it', () => {
+    const root = project({ 'src/context.tsx': 'export const ThemeProvider = () => null;' });
+    const isolation = {
+      providers: [],
+      summary: { supported: 1, wrappers: 0, limited: 0 },
+      unmatchedKeys: [],
+      components: {
+        [card.id]: {
+          status: 'supported',
+          needs: [],
+          fixtures: { user: { module: './src/nope-fixture', export: 'user' } },
+          providers: [
+            { module: './src/context', export: 'ThemeProvider', name: 'ThemeProvider', props: {} },
+            { module: './src/typo.tsx', export: 'Gone', name: 'Gone', props: {} },
+            { module: 'not-installed-pkg/x', export: 'default', name: 'x', props: {} },
+          ],
+        },
+      },
+    } as unknown as IsolationReport;
+    const map = buildComponentMap(root, [card], () => '', isolation);
+    expect(map).toContain('import * as isolation0 from "../../src/context";');
+    expect(map).not.toMatch(/import \* as isolation\d+ from "[^"]*(nope-fixture|not-installed)/);
+    expect(map).toMatch(/isolationMissing = \{[^}]*"\.\/src\/typo\.tsx": "Module/);
+    expect(map).toContain('"./src/nope-fixture": "Module');
+    expect(map).toContain('"not-installed-pkg/x": "Package');
+    // The plan keeps the wrapper, so the canvas reports it as failed instead of dropping it.
+    expect(map).toContain('"name":"Gone"');
+    expect(CANVAS_MODULE_SOURCE).toContain('isolationMissing[specifier]');
   });
 
   it('applies the wrappers in the generated canvas module', () => {
