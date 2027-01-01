@@ -192,6 +192,42 @@ export * from './Other.stories';
     expect(a.stories[0]?.name).toBe('Long Label Button');
   });
 
+  it('reads exponentially shared spreads once', () => {
+    const lines = ['const d0 = { a: 1 };'];
+    for (let level = 1; level <= 9; level += 1) {
+      lines.push(
+        `const d${level} = { ${Array(10)
+          .fill(`...d${level - 1}`)
+          .join(', ')} };`,
+      );
+    }
+    const started = Date.now();
+    const a = analyze(
+      `export default {};\n${lines.join('\n')}\nexport const D = { args: { ...d9 } };`,
+    );
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(a.stories[0]?.args).toEqual({ a: 1 });
+  });
+
+  it('stops reading args that exceed the work budget', () => {
+    const width = 40;
+    const lines: string[] = [];
+    for (let i = 0; i < width; i += 1) lines.push(`const l0_${i} = { k${i}: ${i} };`);
+    for (let level = 1; level <= 6; level += 1) {
+      for (let i = 0; i < width; i += 1) {
+        const spreads = Array.from({ length: width }, (_, j) => `...l${level - 1}_${j}`);
+        lines.push(`const l${level}_${i} = { own${level}_${i}: 1, ${spreads.join(', ')} };`);
+      }
+    }
+    const started = Date.now();
+    const a = analyze(
+      `export default {};\n${lines.join('\n')}\nexport const D = { args: { ...l6_0 } };`,
+    );
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(a.stories[0]?.skippedArgs).toContain('...');
+    expect(a.warnings.some((w) => /too large/.test(w))).toBe(true);
+  });
+
   it('reports a syntax error instead of throwing', () => {
     const result = analyzeStoryFile({
       cwd: '/x',

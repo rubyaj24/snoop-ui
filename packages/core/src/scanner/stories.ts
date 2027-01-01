@@ -290,9 +290,20 @@ interface AnalysisContext {
   expanding: Set<Node>;
   /** Filter regexes that timed out, so they are evaluated at most once. */
   slowFilters: Set<string>;
+  /** Resolved args per object node, so a shared spread is read once. */
+  memo: Map<Node, Draft>;
+  /** Property visits for the story being read, and for the whole file. */
+  storyWork: number;
+  fileWork: number;
+  /** Set once the story or file budget is spent; cleared when the next story starts. */
+  overBudget: boolean;
 }
 
 const MAX_ARGS_DEPTH = 16;
+/** Property visits one story may spend resolving args. */
+export const MAX_STORY_ARGS_WORK = 5000;
+/** Property visits one story file may spend resolving args. */
+export const MAX_FILE_ARGS_WORK = 50000;
 
 function warn(context: AnalysisContext, message: string): void {
   if (!context.warnings.includes(message)) context.warnings.push(message);
@@ -325,12 +336,37 @@ function applyArgs(
     warn(context, 'Args spread in a cycle or nest too deeply; the spread was skipped.');
     return;
   }
+  if (
+    context.overBudget ||
+    context.storyWork >= MAX_STORY_ARGS_WORK ||
+    context.fileWork >= MAX_FILE_ARGS_WORK
+  ) {
+    context.overBudget = true;
+    draft.skipped.add('...');
+    addLimitation(draft, {
+      kind: 'unsupported',
+      reason: 'The args are too large for Snoop to read statically.',
+    });
+    warn(context, 'Story args are too large to read statically; the rest was skipped.');
+    return;
+  }
+  const known = context.memo.get(node);
+  if (known) {
+    mergeArgs(draft, known);
+    for (const limitation of known.limitations) addLimitation(draft, limitation);
+    return;
+  }
   context.expanding.add(node);
+  const fresh = emptyDraft();
   try {
-    applyArgProperties(draft, node, context, depth);
+    applyArgProperties(fresh, node, context, depth);
   } finally {
     context.expanding.delete(node);
   }
+  // A result cut short by the budget is not reused.
+  if (!context.overBudget) context.memo.set(node, fresh);
+  mergeArgs(draft, fresh);
+  for (const limitation of fresh.limitations) addLimitation(draft, limitation);
 }
 
 function applyArgProperties(
@@ -340,6 +376,8 @@ function applyArgProperties(
   depth: number,
 ): void {
   for (const property of node.properties) {
+    context.storyWork += 1;
+    context.fileWork += 1;
     if (property.type === 'SpreadElement') {
       const target = unwrap(property.argument);
       if (
@@ -627,6 +665,10 @@ function analyzeStoryFileUnsafe(options: AnalyzeStoryFileOptions): AnalyzeStoryF
     warnings: [],
     expanding: new Set(),
     slowFilters: new Set(),
+    memo: new Map(),
+    storyWork: 0,
+    fileWork: 0,
+    overBudget: false,
   };
 
   const metaDraft = emptyDraft();
@@ -716,6 +758,8 @@ function analyzeStoryFileUnsafe(options: AnalyzeStoryFileOptions): AnalyzeStoryF
     const excluded = matchesFilter(exportName, excludeFilter, context);
     if (included === false || excluded === true) continue;
 
+    context.storyWork = 0;
+    context.overBudget = false;
     const draft = emptyDraft();
     mergeArgs(draft, metaDraft);
     for (const limitation of metaDraft.limitations) addLimitation(draft, limitation);
@@ -774,6 +818,7 @@ function analyzeStoryFileUnsafe(options: AnalyzeStoryFileOptions): AnalyzeStoryF
     }
 
     context.drafts.set(exportName, draft);
+    context.memo.clear();
 
     stories.push({
       id: `story:${file}#${exportName}`,
