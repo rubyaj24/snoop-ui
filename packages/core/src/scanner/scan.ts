@@ -860,10 +860,18 @@ async function analyzeStories(input: {
       }
       const hash = hashSource(source);
       const cached = cache?.stories[file];
-      if (cached && cached.hash === hash) return cached;
+      if (cached && cached.hash === hash) {
+        for (const message of cached.warnings) {
+          errors.push({ code: 'storybook/limitation', file, message });
+        }
+        return cached;
+      }
       const analyzed = analyzeStoryFile({ cwd, file, hash, source });
       if (analyzed.error) {
         errors.push(analyzed.error);
+      }
+      for (const message of analyzed.analysis?.warnings ?? []) {
+        errors.push({ code: 'storybook/limitation', file, message });
       }
       return analyzed.analysis;
     },

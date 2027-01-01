@@ -125,10 +125,12 @@ export const StoryFileAnalysisSchema = z.object({
   imports: z.array(ImportBindingSchema),
   argTypes: z.record(z.string(), z.json()).default({}),
   stories: z.array(StorySchema),
+  /** Plain-language notes about things Snoop could not read in this file. */
+  warnings: z.array(z.string()).default([]),
 });
 export type StoryFileAnalysis = z.infer<typeof StoryFileAnalysisSchema>;
 
-export const SCANNER_CACHE_VERSION = 8 as const;
+export const SCANNER_CACHE_VERSION = 9 as const;
 
 export const ScannerCacheSchema = z.object({
   version: z.literal(SCANNER_CACHE_VERSION),

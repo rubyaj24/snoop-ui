@@ -280,6 +280,16 @@ interface AnalysisContext {
   component: string | undefined;
   /** Stories analyzed so far, for `{...Primary}` and `...Primary.args`. */
   drafts: Map<string, Draft>;
+  /** Per-file notes for the scan's warnings, in the order found. */
+  warnings: string[];
+  /** Nodes being expanded by `applyArgs`, to stop self-referencing spreads. */
+  expanding: Set<Node>;
+}
+
+const MAX_ARGS_DEPTH = 16;
+
+function warn(context: AnalysisContext, message: string): void {
+  if (!context.warnings.includes(message)) context.warnings.push(message);
 }
 
 const CUSTOM_KEYS: Record<string, { kind: StoryLimitation['kind']; label: string }> = {
@@ -289,12 +299,40 @@ const CUSTOM_KEYS: Record<string, { kind: StoryLimitation['kind']; label: string
 };
 
 /** Merge the entries of an `args` object into a draft, recording non-literal ones. */
-function applyArgs(draft: Draft, input: Node | null | undefined, context: AnalysisContext): void {
+function applyArgs(
+  draft: Draft,
+  input: Node | null | undefined,
+  context: AnalysisContext,
+  depth = 0,
+): void {
   const node = resolveNode(input, context.scope);
   if (node?.type !== 'ObjectExpression') {
     draft.skipped.add('...');
     return;
   }
+  if (context.expanding.has(node) || depth >= MAX_ARGS_DEPTH) {
+    draft.skipped.add('...');
+    addLimitation(draft, {
+      kind: 'unsupported',
+      reason: 'The args spread themselves or nest too deeply for Snoop to read statically.',
+    });
+    warn(context, 'Args spread in a cycle or nest too deeply; the spread was skipped.');
+    return;
+  }
+  context.expanding.add(node);
+  try {
+    applyArgProperties(draft, node, context, depth);
+  } finally {
+    context.expanding.delete(node);
+  }
+}
+
+function applyArgProperties(
+  draft: Draft,
+  node: ObjectExpression,
+  context: AnalysisContext,
+  depth: number,
+): void {
   for (const property of node.properties) {
     if (property.type === 'SpreadElement') {
       const target = unwrap(property.argument);
@@ -309,7 +347,7 @@ function applyArgs(draft: Draft, input: Node | null | undefined, context: Analys
         const source = context.drafts.get(target.object.name) as Draft;
         mergeArgs(draft, source);
       } else if (target?.type === 'Identifier' || target?.type === 'ObjectExpression') {
-        applyArgs(draft, target, context);
+        applyArgs(draft, target, context, depth + 1);
       } else {
         draft.skipped.add('...');
       }
@@ -441,6 +479,23 @@ export interface AnalyzeStoryFileResult {
 
 /** Parse one story file into CSF meta and named stories. Never throws. */
 export function analyzeStoryFile(options: AnalyzeStoryFileOptions): AnalyzeStoryFileResult {
+  try {
+    return analyzeStoryFileUnsafe(options);
+  } catch (error) {
+    return {
+      error: {
+        code: 'storybook/parse',
+        file: options.file,
+        message: sanitizeMessage(
+          error instanceof Error ? error.message : 'Could not analyze the story file',
+          options.cwd,
+        ),
+      },
+    };
+  }
+}
+
+function analyzeStoryFileUnsafe(options: AnalyzeStoryFileOptions): AnalyzeStoryFileResult {
   const { cwd, file, hash, source } = options;
 
   let body: Statement[];
@@ -512,7 +567,13 @@ export function analyzeStoryFile(options: AnalyzeStoryFileOptions): AnalyzeStory
     }
   }
 
-  const context: AnalysisContext = { scope, component: componentLocal, drafts: new Map() };
+  const context: AnalysisContext = {
+    scope,
+    component: componentLocal,
+    drafts: new Map(),
+    warnings: [],
+    expanding: new Set(),
+  };
 
   const metaDraft = emptyDraft();
   if (meta) applyObject(metaDraft, meta, context, 'meta');
@@ -666,6 +727,7 @@ export function analyzeStoryFile(options: AnalyzeStoryFileOptions): AnalyzeStory
       imports,
       argTypes,
       stories,
+      warnings: context.warnings,
     },
   };
 }

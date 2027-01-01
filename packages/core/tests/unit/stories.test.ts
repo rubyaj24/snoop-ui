@@ -116,6 +116,40 @@ export const WithIcon_Left = { name: 'Icon left' };
     expect(a.stories[2]?.name).toBe('Icon left');
   });
 
+  it('survives cyclic args spreads and reports them', () => {
+    const self = analyzeStoryFile({
+      cwd: '/x',
+      file: 'src/L.stories.tsx',
+      hash: HASH,
+      source: `
+import { Button } from './Button';
+const a = { ...a, label: 'x' };
+export default { component: Button };
+export const N = { args: a };
+export const M = { ...M };
+`,
+    });
+    expect(self.analysis?.stories.map((s) => s.exportName)).toEqual(['N', 'M']);
+    expect(self.analysis?.stories[0]?.skippedArgs).toContain('...');
+    expect(self.analysis?.stories[0]?.limitations[0]?.kind).toBe('unsupported');
+    expect(self.analysis?.warnings.some((w) => /cycl/i.test(w))).toBe(true);
+
+    const mutual = analyzeStoryFile({
+      cwd: '/x',
+      file: 'src/L.stories.tsx',
+      hash: HASH,
+      source: `
+const a = { ...b, x: 1 };
+const b = { ...a, y: 2 };
+export default {};
+export const N = { args: a };
+`,
+    });
+    expect(mutual.analysis?.stories[0]?.skippedArgs).toContain('...');
+    expect(mutual.analysis?.stories[0]?.args).toEqual({ y: 2, x: 1 });
+    expect(mutual.analysis?.warnings.length).toBeGreaterThan(0);
+  });
+
   it('derives a display name from the export name', () => {
     const a = analyze(`export default {}; export const LongLabelButton = {};`);
     expect(a.stories[0]?.name).toBe('Long Label Button');
