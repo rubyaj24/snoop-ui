@@ -89,9 +89,7 @@ scan picks up the new stories.
 
 Story discovery does not depend on `include` or `exclude`. Story files do not
 need to be part of the component scan: the default `exclude` skips
-`*.stories.*`. If you use the `*.story.*` naming, add
-`'**/*.story.{js,jsx,ts,tsx}'` to `exclude` so those files are not listed as
-components.
+`*.stories.*` and `*.story.*`, so those files are not listed as components.
 
 ## Manifest
 

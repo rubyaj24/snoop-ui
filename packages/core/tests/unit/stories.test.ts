@@ -263,6 +263,19 @@ export const Secondary = { args: { variant: 'secondary' } };
     expect(first.manifest.nodes.every((n) => !n.file.includes('.stories.'))).toBe(true);
   });
 
+  it('does not scan *.story.* files as components by default', async () => {
+    const cwd = await project({
+      'src/Button.tsx': button,
+      'src/Button.story.tsx': `import { Button } from './Button';
+export default { component: Button };
+export const Demo = () => <div><Button label="x" /></div>;
+`,
+    });
+    const { manifest } = await scanProject({ cwd, cache: false });
+    expect(manifest.nodes.map((n) => n.name)).toEqual(['Button']);
+    expect(manifest.storybook?.files.map((f) => f.file)).toEqual(['src/Button.story.tsx']);
+  });
+
   it('links INFERRED by file name when meta has no component', async () => {
     const cwd = await project({
       'src/components/Button.tsx': button,

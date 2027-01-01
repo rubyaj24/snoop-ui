@@ -522,6 +522,7 @@ const DEFAULT_EXCLUDE = [
   '**/*.test.{js,jsx,ts,tsx}',
   '**/*.spec.{js,jsx,ts,tsx}',
   '**/*.stories.{js,jsx,ts,tsx}',
+  '**/*.story.{js,jsx,ts,tsx}',
 ];
 
 /** Loads snoop.config.ts. A bad config warns once and falls back to defaults. */
