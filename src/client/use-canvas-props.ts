@@ -3,6 +3,7 @@ import type { RefObject } from 'preact';
 import { isCanvasPropsMessage, parseCanvasEvent } from '@snoopui/core/runtime/canvas-protocol.js';
 import {
   appendCall,
+  boundCallArgs,
   deliverableOverrides,
   overrideCount,
   propsMessage,
@@ -69,7 +70,7 @@ export function useCanvasProps(
       if (message.type === 'props-ready') {
         post();
       } else {
-        const entry: CallEntry = { prop: message.prop, args: message.args };
+        const entry: CallEntry = { prop: message.prop, args: boundCallArgs(message.args) };
         setCalls((current) => appendCall(current, message.component, entry));
       }
     };

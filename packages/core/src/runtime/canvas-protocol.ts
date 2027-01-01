@@ -5,6 +5,8 @@
  */
 import { isRecord } from './protocol.js';
 
+// The browser side uses hand-written guards mirroring the server's zod schemas, to keep zod out of the bundle budget.
+
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
 }

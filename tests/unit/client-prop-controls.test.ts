@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Prop } from '@snoopui/core/schema/manifest.js';
 import {
   appendCall,
+  boundCallArgs,
   deliverableOverrides,
   controlFor,
   effectiveValue,
@@ -293,5 +294,18 @@ describe('oversized overrides', () => {
       props: { a: 1, b: 'x' },
       rejected: {},
     });
+  });
+});
+
+describe('boundCallArgs', () => {
+  it('truncates long strings, deep values and extra arguments', () => {
+    const args = boundCallArgs([
+      'z'.repeat(100_000),
+      { nested: { a: { b: { c: { d: 1 } } } }, long: 'q'.repeat(5000) },
+      ...Array.from({ length: 20 }, (_, i) => i),
+    ]);
+    expect(args).toHaveLength(10);
+    expect((args[0] as string).length).toBe(201);
+    expect(JSON.stringify(args).length).toBeLessThan(2000);
   });
 });

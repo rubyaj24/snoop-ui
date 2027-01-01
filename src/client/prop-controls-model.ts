@@ -500,3 +500,28 @@ export function deliverableOverrides(
   }
   return { props, rejected };
 }
+
+/** Bounds for one logged call, matching the canvas's own truncation. */
+const MAX_CALL_STRING = 200;
+const MAX_CALL_ARGS = 10;
+
+function boundArg(value: unknown, depth = 0): unknown {
+  if (typeof value === 'string') {
+    return value.length > MAX_CALL_STRING ? `${value.slice(0, MAX_CALL_STRING)}…` : value;
+  }
+  if (depth >= 4) return '[nested]';
+  if (Array.isArray(value)) return value.slice(0, 20).map((item) => boundArg(item, depth + 1));
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .slice(0, 20)
+        .map(([key, item]) => [key.slice(0, MAX_CALL_STRING), boundArg(item, depth + 1)]),
+    );
+  }
+  return value;
+}
+
+/** Bound what a canvas frame sent before the dashboard keeps it. */
+export function boundCallArgs(args: readonly unknown[]): unknown[] {
+  return args.slice(0, MAX_CALL_ARGS).map((arg) => boundArg(arg));
+}
