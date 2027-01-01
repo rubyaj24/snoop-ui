@@ -124,6 +124,22 @@ describe('canvas isolation runtime', () => {
     });
   });
 
+  it('lets story args beat an explicit props= URL value of the same name', async () => {
+    // The canvas passes the parsed `props=` URL value as `defaults`.
+    const urlProps = { label: 'from-url', size: 'lg' };
+    const result = await runtime.snoopApplyIsolation(
+      React,
+      undefined,
+      Component,
+      urlProps,
+      load,
+      {},
+      { label: 'from-story' },
+    );
+    expect(result.props).toEqual({ label: 'from-story', size: 'lg' });
+    expect(result.sources).toEqual({ label: 'story', size: 'default' });
+  });
+
   it('keeps story args for props the overrides do not touch', async () => {
     const result = await runtime.snoopApplyIsolation(
       React,
