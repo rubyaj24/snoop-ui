@@ -62,4 +62,10 @@ describe('downloads chart', () => {
   it('rejects malformed data', () => {
     expect(() => render({ nope: true } as unknown as Range)).toThrow();
   });
+
+  it('rejects an invalid response shape with a clear error', () => {
+    const bad = { ...range([1]), downloads: [{ day: '2026-01-01', downloads: -3 }] };
+    expect(() => render(bad)).toThrow(/Unexpected response shape.*downloads\.0\.downloads/);
+    expect(() => render({ nope: true } as unknown as Range)).toThrow(/Unexpected response shape/);
+  });
 });
