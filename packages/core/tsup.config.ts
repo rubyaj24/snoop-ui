@@ -15,6 +15,7 @@ export default defineConfig({
     'src/runtime/overlay.ts',
     'src/runtime/pseudo.ts',
     'src/runtime/protocol.ts',
+    'src/runtime/canvas-protocol.ts',
     'src/utils/compare.ts',
     'src/utils/paths.ts',
     'src/scanner/containment.ts',

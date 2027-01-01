@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { RefObject } from 'preact';
-import { parseCanvasEvent } from '@snoopui/core/runtime/protocol.js';
+import { parseCanvasEvent } from '@snoopui/core/runtime/canvas-protocol.js';
 import {
   appendCall,
   overrideCount,

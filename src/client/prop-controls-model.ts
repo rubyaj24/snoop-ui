@@ -5,7 +5,7 @@ import {
   MAX_OVERRIDE_BYTES,
   isJsonValue,
   type CanvasPropsMessage,
-} from '@snoopui/core/runtime/protocol.js';
+} from '@snoopui/core/runtime/canvas-protocol.js';
 import { variantClasses } from './states-model.js';
 
 /**

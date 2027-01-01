@@ -74,6 +74,11 @@
       "import": "./dist/runtime/pseudo.js",
       "default": "./dist/runtime/pseudo.js"
     },
+    "./runtime/canvas-protocol.js": {
+      "types": "./dist/runtime/canvas-protocol.d.ts",
+      "import": "./dist/runtime/canvas-protocol.js",
+      "default": "./dist/runtime/canvas-protocol.js"
+    },
     "./runtime/protocol.js": {
       "types": "./dist/runtime/protocol.d.ts",
       "import": "./dist/runtime/protocol.js",

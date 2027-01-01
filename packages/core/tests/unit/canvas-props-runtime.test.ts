@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CANVAS_PROPS_RUNTIME_SOURCE } from '../../src/server/canvas-isolation.js';
-import { isCanvasPropsMessage, isJsonValue, parseCanvasEvent } from '../../src/runtime/protocol.js';
+import {
+  isCanvasPropsMessage,
+  isJsonValue,
+  parseCanvasEvent,
+} from '../../src/runtime/canvas-protocol.js';
 
 interface Posted {
   message: Record<string, unknown>;
