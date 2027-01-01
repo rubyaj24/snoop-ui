@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { startSnoopServer, getSnoopOptions } = vi.hoisted(() => ({
   startSnoopServer: vi.fn(() => Promise.resolve()),
@@ -13,6 +15,22 @@ const { startSnoopServer, getSnoopOptions } = vi.hoisted(() => ({
 
 vi.mock('../src/index.js', () => ({ startSnoopServer, getSnoopOptions }));
 
+// pnpm's bin shims set NODE_PATH to the workspace's hoisted `.pnpm/node_modules`,
+// where the real `@snoopui/adapter-next` lives. Drop it for this file so package
+// resolution sees only the layouts the tests build.
+const savedNodePath = process.env.NODE_PATH;
+function reinitNodePaths(): void {
+  (createRequire(import.meta.url)('node:module') as { _initPaths: () => void })._initPaths();
+}
+beforeAll(() => {
+  delete process.env.NODE_PATH;
+  reinitNodePaths();
+});
+afterAll(() => {
+  if (savedNodePath !== undefined) process.env.NODE_PATH = savedNodePath;
+  reinitNodePaths();
+});
+
 async function flushDynamicImport(): Promise<void> {
   await vi.waitFor(() => {
     if (startSnoopServer.mock.calls.length === 0) {
@@ -25,12 +43,16 @@ describe('register', () => {
   const originalEnv = process.env.NODE_ENV;
 
   beforeEach(() => {
+    // Keep package resolution from the app dir away from the real adapter so
+    // only the mocked `./index.js` next to register.ts is a candidate.
+    vi.spyOn(process, 'cwd').mockReturnValue(tmpdir());
     vi.resetModules();
     startSnoopServer.mockClear();
     process.env.NODE_ENV = 'development';
   });
 
   afterEach(() => {
+    vi.mocked(process.cwd).mockRestore();
     process.env.NODE_ENV = originalEnv;
   });
 
@@ -91,19 +113,25 @@ describe('register native import', () => {
 
 // Next 15.0 Turbopack (`experimental.turbo`) evaluates the instrumentation
 // chunk in a `vm` context without `importModuleDynamically`, so the native
-// `import()` rejects with "A dynamic import callback was not specified" and the
-// server never started. These tests run the built register.js the same way.
-describe('register without a dynamic import callback', () => {
+// `import()` rejects with "A dynamic import callback was not specified". It
+// also bundles register.js, so `import.meta.url` is a project-relative virtual
+// path, not the real file location. These tests run the built register.js
+// under both conditions and expect the server entry to be found by package
+// resolution from the app directory.
+describe('register when bundled by Turbopack', () => {
   const builtUrl = new URL('../dist/register.js', import.meta.url);
+  const bundledMetaUrl = '[project]/packages/adapter-next/dist/register.js';
+  const fakeServer = [
+    'export function getSnoopOptions() { return { port: 4123 }; }',
+    'export async function startSnoopServer(o) { globalThis.__snoopVmStarted = o; }',
+  ].join('\n');
 
-  async function runInVm(entryDir: string): Promise<{ errors: string[] }> {
+  async function runInVm(appDir: string): Promise<{ errors: string[] }> {
     const { readFileSync } = await import('node:fs');
-    const { pathToFileURL } = await import('node:url');
     const vm = await import('node:vm');
-    const moduleUrl = pathToFileURL(`${entryDir}/register.js`).href;
     const body = readFileSync(builtUrl, 'utf8')
       .replace(/^\/\/# sourceMappingURL=.*$/m, '')
-      .replaceAll('import.meta.url', JSON.stringify(moduleUrl))
+      .replaceAll('import.meta.url', JSON.stringify(bundledMetaUrl))
       .replace(/export\s*\{([^}]*)\};?/, 'return {$1};');
     const factory = vm.runInThisContext(`(function () {${body}\n})`) as () => {
       register: () => void;
@@ -112,6 +140,7 @@ describe('register without a dynamic import callback', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation((message: unknown) => {
       errors.push(String(message));
     });
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(appDir);
     try {
       factory().register();
       await vi.waitFor(
@@ -123,8 +152,25 @@ describe('register without a dynamic import callback', () => {
       );
     } finally {
       spy.mockRestore();
+      cwd.mockRestore();
     }
     return { errors };
+  }
+
+  async function tempDir(label: string): Promise<string> {
+    const { mkdtempSync, realpathSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    return realpathSync(mkdtempSync(`${tmpdir()}/snoop-${label}-`));
+  }
+
+  async function writeAdapter(root: string): Promise<void> {
+    const { mkdirSync, writeFileSync } = await import('node:fs');
+    mkdirSync(`${root}/dist`, { recursive: true });
+    writeFileSync(
+      `${root}/package.json`,
+      JSON.stringify({ name: '@snoopui/adapter-next', type: 'module', main: 'dist/index.js' }),
+    );
+    writeFileSync(`${root}/dist/index.js`, fakeServer);
   }
 
   const originalEnv = process.env.NODE_ENV;
@@ -143,34 +189,52 @@ describe('register without a dynamic import callback', () => {
     await expect(run()).rejects.toThrow(/dynamic import callback was not specified/);
   });
 
-  it('starts the server through the require() fallback', async () => {
-    const { existsSync, mkdtempSync, writeFileSync } = await import('node:fs');
+  it('finds the server in an npm layout (node_modules/@snoopui/adapter-next)', async () => {
+    const { existsSync, mkdirSync, writeFileSync } = await import('node:fs');
     if (!existsSync(builtUrl)) return; // dist is absent before the first build
-    const { tmpdir } = await import('node:os');
-    const dir = mkdtempSync(`${tmpdir()}/snoop-register-`);
-    writeFileSync(`${dir}/package.json`, '{"type":"module"}');
-    writeFileSync(
-      `${dir}/index.js`,
-      [
-        'export function getSnoopOptions() { return { port: 4123 }; }',
-        'export async function startSnoopServer(o) { globalThis.__snoopVmStarted = o; }',
-      ].join('\n'),
-    );
-    const { errors } = await runInVm(dir);
+    const app = await tempDir('npm');
+    writeFileSync(`${app}/package.json`, '{"type":"module"}');
+    mkdirSync(`${app}/node_modules/@snoopui`, { recursive: true });
+    await writeAdapter(`${app}/node_modules/@snoopui/adapter-next`);
+    const { errors } = await runInVm(app);
     expect(errors).toEqual([]);
     expect((globalThis as { __snoopVmStarted?: unknown }).__snoopVmStarted).toEqual({ port: 4123 });
   });
 
-  it('logs a plain-language error with a troubleshooting pointer when loading fails', async () => {
-    const { existsSync, mkdtempSync } = await import('node:fs');
+  it('finds the server through snoop-ui, including a symlinked pnpm-style layout', async () => {
+    const { existsSync, mkdirSync, symlinkSync, writeFileSync } = await import('node:fs');
     if (!existsSync(builtUrl)) return;
-    const { tmpdir } = await import('node:os');
-    const dir = mkdtempSync(`${tmpdir()}/snoop-register-missing-`);
-    const { errors } = await runInVm(dir);
+    const root = await tempDir('pnpm');
+    const app = `${root}/apps/web`;
+    const store = `${root}/store/snoop-ui`;
+    mkdirSync(`${app}/node_modules`, { recursive: true });
+    mkdirSync(`${store}/node_modules/@snoopui`, { recursive: true });
+    writeFileSync(`${app}/package.json`, '{"type":"module"}');
+    writeFileSync(`${store}/package.json`, '{"name":"snoop-ui","type":"module"}');
+    await writeAdapter(`${store}/node_modules/@snoopui/adapter-next`);
+    symlinkSync(store, `${app}/node_modules/snoop-ui`, 'dir');
+    const { errors } = await runInVm(app);
+    expect(errors).toEqual([]);
+    expect((globalThis as { __snoopVmStarted?: unknown }).__snoopVmStarted).toEqual({ port: 4123 });
+  });
+
+  it('logs a plain-language error with a troubleshooting pointer when nothing resolves', async () => {
+    const { existsSync } = await import('node:fs');
+    if (!existsSync(builtUrl)) return;
+    const { errors } = await runInVm(await tempDir('missing'));
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(/^\[snoop\] Snoop could not start its server, so \/ui will not load/);
-    expect(errors[0]).toContain('dynamic import callback was not specified');
+    expect(errors[0]).toContain('Could not find snoop-ui or @snoopui/adapter-next');
     expect(errors[0]).toContain('docs/troubleshooting.md');
+  });
+
+  it('resolves the real server entry from examples/demo-next (workspace link)', async () => {
+    const { existsSync, realpathSync } = await import('node:fs');
+    const app = new URL('../../../examples/demo-next', import.meta.url).pathname;
+    const entry = new URL('../dist/index.js', import.meta.url).pathname;
+    if (!existsSync(entry) || !existsSync(`${app}/node_modules/snoop-ui`)) return;
+    const { serverEntryCandidates } = await import('../src/register.js');
+    expect(serverEntryCandidates(app)).toEqual([realpathSync(entry)]);
   });
 });
 

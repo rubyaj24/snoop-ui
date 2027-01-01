@@ -48,26 +48,73 @@ async function startSnoopServerIfNeeded(): Promise<void> {
 // `import()` rejects with "A dynamic import callback was not specified".
 // Fall back to `require()` of the same ESM file (Node >= 22.12 loads ESM that
 // way). `process.getBuiltinModule` keeps the call invisible to bundlers.
+//
+// When Turbopack bundles this file, `import.meta.url` is a project-relative
+// virtual path, not the file's real location. The server entry is therefore
+// located by package resolution from the app directory (`process.cwd()`, which
+// Next requires to be the app dir), and `import.meta.url` is only the last
+// candidate for unbundled use.
 async function loadServerModule(): Promise<SnoopServerModule> {
-  const url = serverEntryUrl();
-  try {
-    return (await import(
-      /* webpackIgnore: true */
-      /* turbopackIgnore: true */
-      url
-    )) as SnoopServerModule;
-  } catch (importError) {
+  const files = serverEntryCandidates(process.cwd(), metaUrlEntryFile());
+  const failures: string[] = [];
+  let lastError: unknown;
+  for (const file of files) {
+    const url = process.getBuiltinModule('node:url').pathToFileURL(file).href;
     try {
-      return requireServerEntry(url) as SnoopServerModule;
-    } catch (requireError) {
-      throw new Error(
-        'Snoop could not start its server, so /ui will not load (the proxy may answer 500 or ECONNREFUSED). ' +
-          `Import failed: ${messageOf(importError)}. Require failed: ${messageOf(requireError)}. ` +
-          'See docs/troubleshooting.md ("/ui returns 500 or ECONNREFUSED on Next.js").',
-        { cause: requireError },
-      );
+      return (await import(
+        /* webpackIgnore: true */
+        /* turbopackIgnore: true */
+        url
+      )) as SnoopServerModule;
+    } catch (importError) {
+      try {
+        return requireServerEntry(url) as SnoopServerModule;
+      } catch (requireError) {
+        lastError = requireError;
+        failures.push(
+          `${file}: import failed: ${messageOf(importError)}; require failed: ${messageOf(requireError)}`,
+        );
+      }
     }
   }
+  throw new Error(
+    'Snoop could not start its server, so /ui will not load (the proxy may answer 500 or ECONNREFUSED). ' +
+      (failures.length > 0
+        ? failures.join(' | ')
+        : `Could not find snoop-ui or @snoopui/adapter-next from ${process.cwd()}. Run Next from the app directory.`) +
+      ' See docs/troubleshooting.md ("/ui returns 500 or ECONNREFUSED on Next.js").',
+    { cause: lastError },
+  );
+}
+
+/**
+ * Real on-disk paths of the server entry, best first. Exported for tests only.
+ * Resolves `@snoopui/adapter-next` from the app dir, then through `snoop-ui`
+ * (its dependency, which is not hoisted under pnpm), then falls back to
+ * `metaUrlFile`.
+ */
+export function serverEntryCandidates(appDir: string, metaUrlFile?: string): string[] {
+  const nodeModule = process.getBuiltinModule('node:module');
+  const nodePath = process.getBuiltinModule('node:path');
+  const found: string[] = [];
+  const add = (file: string | undefined): void => {
+    if (file && !found.includes(file)) found.push(file);
+  };
+  const tryResolve = (from: string, specifier: string): string | undefined => {
+    try {
+      return nodeModule.createRequire(from).resolve(specifier);
+    } catch {
+      return undefined;
+    }
+  };
+  const appPackageJson = nodePath.join(appDir, 'package.json');
+  add(tryResolve(appPackageJson, '@snoopui/adapter-next'));
+  const snoopPackageJson = tryResolve(appPackageJson, 'snoop-ui/package.json');
+  if (snoopPackageJson) add(tryResolve(snoopPackageJson, '@snoopui/adapter-next'));
+  const resolved = found.filter(existsSync);
+  // Kept even when missing: tests and unbundled runs may map it (e.g. `.ts`).
+  if (metaUrlFile && !resolved.includes(metaUrlFile)) resolved.push(metaUrlFile);
+  return resolved;
 }
 
 /** Exported for tests only. */
@@ -78,14 +125,22 @@ export function requireServerEntry(url: string): unknown {
   return nodeModule.createRequire(file)(file) as unknown;
 }
 
+function existsSync(file: string): boolean {
+  return process.getBuiltinModule('node:fs').existsSync(file);
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function serverEntryUrl(): string {
-  // A literal `new URL('./index.js', import.meta.url)` makes Turbopack copy the
-  // file into `.next/server/assets` as a static asset. Keep the specifier out
-  // of the literal so the URL resolves against this module's real location.
-  const entry = ['.', 'index.js'].join('/');
-  return new URL(entry, import.meta.url).href;
+function metaUrlEntryFile(): string | undefined {
+  try {
+    // A literal `new URL('./index.js', import.meta.url)` makes Turbopack copy the
+    // file into `.next/server/assets` as a static asset. Keep the specifier out
+    // of the literal.
+    const entry = ['.', 'index.js'].join('/');
+    return process.getBuiltinModule('node:url').fileURLToPath(new URL(entry, import.meta.url).href);
+  } catch {
+    return undefined;
+  }
 }

@@ -186,7 +186,9 @@ The app proxies `/ui` to the Snoop server on port 4123. A 500 with
 output for a `[snoop]` line: it names the reason (for example the server entry
 could not be loaded, or the port is taken). Confirm `instrumentation.ts` calls
 `register()` from `snoop-ui/next`, that `snoop-ui` is built when linked from a
-workspace, and that Node is 22.18 or newer.
+workspace, and that Node is 22.18 or newer. Snoop finds its server by resolving
+`snoop-ui` (or `@snoopui/adapter-next`) from the directory `next dev` runs in,
+so start Next from the app directory, where its `package.json` lists `snoop-ui`.
 
 ## Next.js: the dashboard fails with “invalid forwarded host”
 
