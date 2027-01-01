@@ -38,7 +38,10 @@ function setup(state: CanvasState) {
     transformIndexHtml,
     config: { logger: { error } },
   } as unknown as ViteDevServer;
-  const plugin = createCanvasPlugin(() => state) as Plugin & {
+  const plugin = createCanvasPlugin(() => state) as Omit<
+    Plugin,
+    'configureServer' | 'resolveId' | 'load'
+  > & {
     configureServer: (server: ViteDevServer) => void;
     resolveId: (id: string) => string | undefined;
     load: (id: string) => string | undefined;
@@ -197,7 +200,7 @@ describe('canvas middleware', () => {
   it('reads the latest state on every request', async () => {
     let state = stateWith([]);
     const handlers: Handler[] = [];
-    const plugin = createCanvasPlugin(() => state) as Plugin & {
+    const plugin = createCanvasPlugin(() => state) as Omit<Plugin, 'configureServer'> & {
       configureServer: (server: ViteDevServer) => void;
     };
     plugin.configureServer({
