@@ -67,11 +67,12 @@ export function createLazyLoader<T>(load: () => Promise<T>): LazyLoader<T> {
   };
 }
 
-const STALE_CHUNK = /dynamically imported module|importing a module script failed|\b404\b/i;
+const STALE_CHUNK = /dynamically imported module|importing a module script failed/i;
 
 /**
  * True when a chunk could not be fetched because the dashboard was rebuilt while
- * the tab was open: the old hashed file name now answers 404. Browsers word this
+ * the tab was open (the old hashed file name is gone). Chrome words a stopped
+ * server the same way, so the message also keeps the server hint. Browsers word this
  * differently (Chrome and Firefox: "dynamically imported module"; Safari:
  * "Importing a module script failed").
  */
@@ -80,7 +81,8 @@ export function isStaleChunkError(error: unknown): boolean {
 }
 
 export function describeLoadError(error: unknown): string {
-  if (isStaleChunkError(error)) return 'Snoop was updated. Reload the page to load this view.';
+  if (isStaleChunkError(error))
+    return 'Snoop was updated. Reload the page to load this view. If it still fails, check that the dev server is running.';
   const detail = error instanceof Error && error.message ? ` (${error.message})` : '';
   return `This view could not be loaded${detail}. Is the dev server still running?`;
 }

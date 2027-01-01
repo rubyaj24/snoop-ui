@@ -343,8 +343,9 @@ async function staleChunkChecks(label, page, openNav) {
   await page.waitFor(openNav('Diff'), 'the Diff link');
   await page.waitFor(`${errorText}.includes('Snoop was updated')`, 'the stale chunk error');
   const text = await page.evaluate(errorText);
-  if (text.includes('dev server'))
-    fail(`${label}: stale chunk error still blames the dev server: ${text}`);
+  // Chrome words a stopped server like a rebuilt chunk, so both hints show.
+  if (!text.includes('dev server is running'))
+    fail(`${label}: stale chunk error lost the dev server hint: ${text}`);
   const buttons = await page.evaluate(
     "[...document.querySelectorAll('.lazy-view.is-error button')].map((b) => b.textContent.trim()).join(',')",
   );

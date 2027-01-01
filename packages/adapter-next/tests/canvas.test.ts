@@ -179,6 +179,30 @@ describe('Next.js canvas map', () => {
     expect(CANVAS_MODULE_SOURCE).toContain('isolationMissing[specifier]');
   });
 
+  it('keeps tsconfig alias and baseUrl specifiers for Next to resolve', () => {
+    const root = project({ 'src/providers/index.tsx': 'export const P = () => null;' });
+    const isolation = {
+      providers: [],
+      summary: { supported: 1, wrappers: 0, limited: 0 },
+      unmatchedKeys: [],
+      components: {
+        [card.id]: {
+          status: 'supported',
+          needs: [],
+          fixtures: {},
+          providers: [
+            { module: '@/providers', export: 'P', name: 'P', props: {} },
+            { module: 'src/providers', export: 'P', name: 'R', props: {} },
+          ],
+        },
+      },
+    } as unknown as IsolationReport;
+    const map = buildComponentMap(root, [card], () => '', isolation);
+    expect(map).toContain('from "@/providers"');
+    expect(map).toContain('from "src/providers"');
+    expect(map).not.toContain('"Package');
+  });
+
   it('applies the wrappers in the generated canvas module', () => {
     expect(CANVAS_MODULE_SOURCE).toContain(
       'snoopApplyIsolation(React, Object.hasOwn(isolationPlans, id)',

@@ -81,13 +81,13 @@ describe('createLazyLoader', () => {
     expect(isStaleChunkError(new Error('Importing a module script failed.'))).toBe(true);
     expect(isStaleChunkError(new Error('boom'))).toBe(false);
     expect(isStaleChunkError('nope')).toBe(false);
-    expect(describeLoadError(gone)).toBe('Snoop was updated. Reload the page to load this view.');
+    expect(describeLoadError(gone)).toContain('Snoop was updated. Reload the page');
 
     const loader = createLazyLoader(() => Promise.reject(gone));
     loader.start();
     await flush();
     const state = loader.state();
     expect(state.status === 'error' && state.stale).toBe(true);
-    expect(state.status === 'error' && state.message).not.toContain('dev server');
+    expect(state.status === 'error' && state.message).toContain('Snoop was updated');
   });
 });

@@ -353,6 +353,7 @@ describe('warnIfNotAppDir', () => {
       expect(warnIfNotAppDir(await appDir({ devDependencies: { 'snoop-ui': '^0.6.0' } }))).toBe(
         false,
       );
+      expect(warnIfNotAppDir(await appDir({ peerDependencies: { 'snoop-ui': '*' } }))).toBe(false);
       expect(
         warnIfNotAppDir(await appDir({ dependencies: { '@snoopui/adapter-next': 'workspace:*' } })),
       ).toBe(false);

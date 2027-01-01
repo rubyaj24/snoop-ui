@@ -39,8 +39,10 @@ export function unregister(): void {
 // state (single-start guard, resolved options) lives on `globalThis`, so the
 // native copy and any bundled copy agree.
 async function startSnoopServerIfNeeded(): Promise<void> {
-  warnIfNotAppDir(process.cwd());
+  // Warn only after the server loads: a wrong cwd that also fails to load
+  // already gets the error with the same advice.
   const { startSnoopServer, getSnoopOptions } = await loadServerModule();
+  warnIfNotAppDir(process.cwd());
   await startSnoopServer(getSnoopOptions());
 }
 
@@ -104,7 +106,12 @@ export function warnIfNotAppDir(cwd: string): boolean {
       string,
       unknown
     >;
-    for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+    for (const field of [
+      'dependencies',
+      'devDependencies',
+      'optionalDependencies',
+      'peerDependencies',
+    ]) {
       const deps = pkg[field];
       if (deps && typeof deps === 'object') {
         const names = Object.keys(deps);
@@ -115,6 +122,16 @@ export function warnIfNotAppDir(cwd: string): boolean {
     }
   } catch {
     // No readable package.json: treat as not the app directory.
+  }
+  if (!dependsOnSnoop) {
+    // A workspace app may get snoop-ui from a parent package.json.
+    try {
+      const nodeModule = process.getBuiltinModule('node:module');
+      nodeModule.createRequire(nodePath.join(cwd, 'package.json')).resolve('snoop-ui/package.json');
+      dependsOnSnoop = true;
+    } catch {
+      // Not resolvable from here.
+    }
   }
   if (dependsOnSnoop) return false;
   console.warn(

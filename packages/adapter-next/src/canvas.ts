@@ -191,9 +191,17 @@ function missingModuleReason(cwd: string, specifier: string): string | undefined
     if (candidates.some(isFile)) return undefined;
     return `Module "${specifier}" from snoop.config.ts was not found (looked relative to the project root). Fix the path and rescan.`;
   }
+  // A tsconfig `paths` alias ("@/x", "~/x") or a baseUrl import ("src/x") is
+  // resolved by Next, not from node_modules. Only flag names that cannot be one.
+  if (/^[@~#]\//.test(specifier)) return undefined;
   const segments = specifier.split('/');
   const packageName = specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
   if (!packageName || /^[a-z]+:/i.test(specifier)) return undefined;
+  if (segments.length > 1 && !specifier.startsWith('@')) {
+    for (const root of [cwd, join(cwd, 'src')]) {
+      if (existsSync(join(root, packageName))) return undefined;
+    }
+  }
   for (let dir = resolve(cwd); ; dir = dirname(dir)) {
     if (existsSync(join(dir, 'node_modules', packageName))) return undefined;
     if (dirname(dir) === dir) break;

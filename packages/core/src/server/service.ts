@@ -189,7 +189,11 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         const { baseline, problem } = await loadBaseline(options.cwd, baselinePath);
         if (problem) options.onWarning?.(problem);
         if (options.config) {
-          for (const warning of resolveIsolation(manifest, options.config.isolation).warnings) {
+          const current = resolveIsolation(manifest, options.config.isolation).warnings;
+          // Forget fixed warnings so a reintroduced typo warns again.
+          for (const seen of [...warnedIsolation])
+            if (!current.includes(seen)) warnedIsolation.delete(seen);
+          for (const warning of current) {
             if (!warnedIsolation.has(warning)) {
               warnedIsolation.add(warning);
               options.onWarning?.(warning);
