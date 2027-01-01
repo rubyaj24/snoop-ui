@@ -1,3 +1,4 @@
+import type * as NodeFs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -259,7 +260,7 @@ describe('server entry lookup order and diagnostics', () => {
     return realpathSync(mkdtempSync(`${tmpdir()}/snoop-${label}-`));
   }
 
-  function writeAdapter(root: string, fs: typeof import('node:fs')): void {
+  function writeAdapter(root: string, fs: typeof NodeFs): void {
     fs.mkdirSync(`${root}/dist`, { recursive: true });
     fs.writeFileSync(
       `${root}/package.json`,
