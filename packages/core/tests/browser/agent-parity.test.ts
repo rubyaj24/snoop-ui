@@ -125,6 +125,12 @@ describe.skipIf(!canRun)('runtime agent parity', () => {
     // layout moves once before it settles. Wait for a stable layout before
     // comparing measurements.
     await waitForStableLayout(page);
+
+    // Vite's dependency optimizer can still be finishing after the first page
+    // settles. If it re-optimizes while a later test has a page open, Vite
+    // reloads that page and wipes anything the test installed. Let the
+    // optimizer and the module graph go idle before any test runs.
+    await viteServer.waitForRequestsIdle();
   }, 90_000);
 
   afterAll(async () => {
@@ -321,18 +327,36 @@ describe.skipIf(!canRun)('runtime agent parity', () => {
           (await other.evaluate<number>(`document.querySelectorAll('[data-snoop-src]').length`)) >
           0,
       );
-      await other.evaluate(`(() => {
-        window.__axeFetches = 0;
-        const original = window.fetch.bind(window);
-        window.fetch = (input, init) => {
-          if (String(input).includes('axe-core')) {
-            window.__axeFetches += 1;
-            return Promise.resolve(new Response('', { status: 404 }));
-          }
-          return original(input, init);
-        };
-      })()`);
-      await other.evaluate(INJECT_IMG(src));
+      await waitForStableLayout(other);
+
+      // A late Vite reload would discard the patched fetch and the injected
+      // element. Install both, then only continue once they survived a quiet
+      // period; otherwise install them again on the reloaded document.
+      const install = async (): Promise<boolean> => {
+        await other.evaluate(`(() => {
+          window.__axeFetches = 0;
+          const original = window.fetch.bind(window);
+          window.fetch = (input, init) => {
+            if (String(input).includes('axe-core')) {
+              window.__axeFetches += 1;
+              return Promise.resolve(new Response('', { status: 404 }));
+            }
+            return original(input, init);
+          };
+          window.__axePatched = true;
+        })()`);
+        await other.evaluate(INJECT_IMG(src));
+        await new Promise((done) => setTimeout(done, 750));
+        return other.evaluate<boolean>(
+          `window.__axePatched === true && Boolean(document.querySelector('[data-snoop-src="${src}"]'))`,
+        );
+      };
+
+      let installed = false;
+      for (let tries = 0; tries < 5 && !installed; tries += 1) {
+        installed = await install();
+      }
+      expect(installed).toBe(true);
 
       for (let attempt = 0; attempt < 2; attempt += 1) {
         socket.send(JSON.stringify({ type: 'relay', payload: { kind: 'select', srcs: [src] } }));
