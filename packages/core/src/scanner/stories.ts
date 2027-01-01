@@ -9,6 +9,7 @@ import type {
   ObjectProperty,
   Statement,
 } from '@babel/types';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { posix, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -17,7 +18,7 @@ import type { ComponentNode } from '../schema/manifest.js';
 import type { Story, StoryFile, StoryLimitation } from '../schema/stories.js';
 import { ALWAYS_IGNORED } from '../utils/globs.js';
 import { sanitizeMessage } from '../utils/paths.js';
-import type { ImportBinding, StoryFileAnalysis } from './types.js';
+import type { ImportBinding, ReExport, StoryFileAnalysis } from './types.js';
 
 /**
  * Static Storybook reading. Nothing here runs project code: `.storybook/main.*`
@@ -580,7 +581,17 @@ function analyzeStoryFileUnsafe(options: AnalyzeStoryFileOptions): AnalyzeStoryF
       if (typeof literal === 'string' && literal) title = literal;
     } else if (key === 'component') {
       const value = unwrap(property.value);
-      if (value?.type === 'Identifier') componentLocal = value.name;
+      if (value?.type === 'Identifier') {
+        componentLocal = value.name;
+      } else if (
+        value?.type === 'MemberExpression' &&
+        !value.computed &&
+        value.object.type === 'Identifier' &&
+        value.property.type === 'Identifier'
+      ) {
+        // `component: UI.Tag` through `import * as UI from '../ui'`.
+        componentLocal = `${value.object.name}.${value.property.name}`;
+      }
     } else if (key === 'argTypes') {
       const resolved = resolveNode(property.value, scope);
       const literal = literalValue(resolved);
@@ -943,6 +954,46 @@ export async function findStoryFiles(cwd: string, config: StorybookConfigRead): 
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
+/**
+ * The `export ... from` lines of a file that is not part of the component scan
+ * (typically a `.ts` barrel next to `.tsx` components). Empty when the file
+ * cannot be read or parsed.
+ */
+export function readReExports(cwd: string, file: string): ReExport[] {
+  let source: string;
+  try {
+    source = readFileSync(resolve(cwd, file), 'utf8');
+  } catch {
+    return [];
+  }
+  let body: Statement[];
+  try {
+    body = parseModule(source, file).program.body;
+  } catch {
+    return [];
+  }
+  const result: ReExport[] = [];
+  for (const statement of body) {
+    if (statement.type === 'ExportAllDeclaration' && statement.exportKind !== 'type') {
+      result.push({ local: '*', exported: '*', source: statement.source.value });
+    } else if (
+      statement.type === 'ExportNamedDeclaration' &&
+      statement.source &&
+      statement.exportKind !== 'type'
+    ) {
+      for (const specifier of statement.specifiers) {
+        if (specifier.type !== 'ExportSpecifier' || specifier.exportKind === 'type') continue;
+        const exported =
+          specifier.exported.type === 'Identifier'
+            ? specifier.exported.name
+            : specifier.exported.value;
+        result.push({ local: specifier.local.name, exported, source: statement.source.value });
+      }
+    }
+  }
+  return result;
+}
+
 export interface StoryLinkContext {
   nodes: readonly ComponentNode[];
   /** Component id an import binding of a story file resolves to, or undefined. */
@@ -960,9 +1011,14 @@ export function linkStoryFile(analysis: StoryFileAnalysis, context: StoryLinkCon
   let confidence: 'EXTRACTED' | 'INFERRED' | undefined;
 
   if (analysis.componentLocal) {
-    const binding = analysis.imports.find(
-      (entry) => entry.local === analysis.componentLocal && entry.imported !== '*',
-    );
+    const [head, member] = analysis.componentLocal.split('.');
+    const found = analysis.imports.find((entry) => entry.local === head);
+    let binding: ImportBinding | undefined;
+    if (found && member === undefined && found.imported !== '*') {
+      binding = found;
+    } else if (found && member !== undefined && found.imported === '*') {
+      binding = { source: found.source, imported: member, local: analysis.componentLocal };
+    }
     const resolved = binding ? context.resolveComponent(analysis.file, binding) : undefined;
     if (resolved) {
       componentId = resolved;

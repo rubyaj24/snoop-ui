@@ -276,6 +276,35 @@ export const Demo = () => <div><Button label="x" /></div>;
     expect(manifest.storybook?.files.map((f) => f.file)).toEqual(['src/Button.story.tsx']);
   });
 
+  it('links EXTRACTED through a barrel and a namespace import', async () => {
+    const cwd = await project({
+      'src/ui/Tag.tsx': `export function Tag() { return <i />; }\n`,
+      'src/ui/Chip.tsx': `export default function Chip() { return <b />; }\n`,
+      'src/ui/index.ts': `export { Tag } from './Tag';\nexport { default as Chip } from './Chip';\n`,
+      'src/stories/Barrel.stories.tsx': `import { Tag } from '../ui';\nexport default { component: Tag };\nexport const S = {};\n`,
+      'src/stories/Chip.stories.tsx': `import { Chip } from '../ui';\nexport default { component: Chip };\nexport const S = {};\n`,
+      'src/stories/Ns.stories.tsx': `import * as UI from '../ui';\nexport default { component: UI.Tag };\nexport const S = {};\n`,
+    });
+    const { manifest } = await scanProject({ cwd, cache: false });
+    const id = (name: string) => manifest.nodes.find((n) => n.name === name)?.id;
+    const byFile = Object.fromEntries(
+      (manifest.storybook?.files ?? []).map((f) => [f.file, f] as const),
+    );
+    expect(byFile['src/stories/Barrel.stories.tsx']).toMatchObject({
+      componentId: id('Tag'),
+      confidence: 'EXTRACTED',
+    });
+    expect(byFile['src/stories/Chip.stories.tsx']).toMatchObject({
+      componentId: id('Chip'),
+      confidence: 'EXTRACTED',
+    });
+    expect(byFile['src/stories/Ns.stories.tsx']).toMatchObject({
+      componentName: 'UI.Tag',
+      componentId: id('Tag'),
+      confidence: 'EXTRACTED',
+    });
+  });
+
   it('links INFERRED by file name when meta has no component', async () => {
     const cwd = await project({
       'src/components/Button.tsx': button,

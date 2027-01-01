@@ -30,7 +30,13 @@ import { ALWAYS_IGNORED, matchesAnyGlob } from '../utils/globs.js';
 import { relativePosix, sanitizeMessage, toPosixPath } from '../utils/paths.js';
 import { analyzeFile } from './analyze.js';
 import { createImportResolver } from './resolve.js';
-import { analyzeStoryFile, findStoryFiles, linkStoryFile, readStorybookConfig } from './stories.js';
+import {
+  analyzeStoryFile,
+  findStoryFiles,
+  linkStoryFile,
+  readReExports,
+  readStorybookConfig,
+} from './stories.js';
 import type { StorybookInfo } from '../schema/stories.js';
 import { loadTsconfigPaths } from './tsconfig-paths.js';
 import {
@@ -305,6 +311,56 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
     }
 
     return null;
+  };
+
+  // Story files often import through a barrel the component scan skipped
+  // (`src/ui/index.ts` next to `.tsx` components). Follow its re-exports the
+  // same way, reading only files that exist inside the project.
+  const resolveAnyFile = createImportResolver(
+    cwd,
+    {
+      has: (file: string) => !file.startsWith('../') && !file.includes('node_modules/'),
+    } as Set<string>,
+    { ...(options.aliases ? { aliases: options.aliases } : {}) },
+  );
+  const barrelReExports = new Map<string, ReExport[]>();
+  const resolveThroughUnscannedBarrel = (
+    fromFile: string,
+    binding: { source: string; imported: string },
+  ) => {
+    const visit = (
+      from: string,
+      source: string,
+      exportName: string,
+      visited: Set<string>,
+      depth: number,
+    ): ReturnType<typeof resolveExport> => {
+      const target = resolveAnyFile(from, source);
+      if (!target || depth > 8) return null;
+      if (fileSet.has(target)) return resolveExport(target, exportName);
+      const key = `${target}\u0000${exportName}`;
+      if (visited.has(key)) return null;
+      visited.add(key);
+      let list = barrelReExports.get(target);
+      if (!list) {
+        list = readReExports(cwd, target);
+        barrelReExports.set(target, list);
+      }
+      for (const reExport of list) {
+        if (reExport.exported !== exportName) continue;
+        const found = visit(target, reExport.source, reExport.local, visited, depth + 1);
+        if (found) return found;
+      }
+      if (exportName !== 'default') {
+        for (const reExport of list) {
+          if (reExport.exported !== '*') continue;
+          const found = visit(target, reExport.source, exportName, visited, depth + 1);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    return visit(fromFile, binding.source, binding.imported, new Set(), 0);
   };
 
   const resolveBinding = (targetFile: string, imported: string) => {
@@ -637,7 +693,9 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
     nodes,
     resolveComponent: (storyFile, binding) => {
       const target = resolveImport(storyFile, binding.source);
-      const resolved = target ? resolveExport(target, binding.imported) : null;
+      const resolved = target
+        ? resolveExport(target, binding.imported)
+        : resolveThroughUnscannedBarrel(storyFile, binding);
       return resolved ? componentIds.get(resolved.component) : undefined;
     },
   });
