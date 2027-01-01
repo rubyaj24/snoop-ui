@@ -21,7 +21,7 @@
 // Run after `pnpm build`. Without Chrome it skips locally and fails in CI.
 // `--only vite` or `--only next` runs one part; `--turbo` runs Next with Turbopack.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -850,6 +850,132 @@ async function compareStatesChecks(label, page) {
   console.log(`${label}: Compare states renders a tile per detected state with its prop overrides`);
 }
 
+// Saved scenarios: change a prop, save it as a scenario, reload the dashboard, apply
+// it, see the canvas reflect the override, delete it, and confirm the only thing
+// written on disk is the scenario file under .snoop/scenarios.
+async function scenarioChecks(label, page, ev, projectDir) {
+  const scenarioDir = join(projectDir, '.snoop', 'scenarios');
+  const files = () => (existsSync(scenarioDir) ? readdirSync(scenarioDir).sort() : []);
+  const tracked = () =>
+    execFileSync('git', ['status', '--porcelain', '--', projectDir], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+  const before = { files: files(), tracked: tracked() };
+  if (before.files.length) fail(`${label}: unexpected scenarios before the check: ${before.files}`);
+  const inCanvas = async (text, what) => {
+    const deadline = Date.now() + 60_000;
+    while (Date.now() < deadline) {
+      if (await ev(`return d.body.innerText.includes(${JSON.stringify(text)});`).catch(() => false))
+        return;
+      await sleep(400);
+    }
+    fail(`${label}: timed out waiting for ${what}`);
+  };
+  const openCanvas = async () => {
+    await page.waitFor(showView('Canvas'), 'the Canvas view');
+    await page.waitFor(selectComponent('PostMeta'), 'selecting PostMeta');
+    await page.waitFor(
+      `!!document.querySelector('[data-testid="scenario-bar"]')`,
+      'the scenario bar',
+      30_000,
+    );
+  };
+  const setName = (value) =>
+    page.evaluate(`(() => {
+      const el = document.querySelector('[data-testid="prop-control-name"]');
+      if (!el) return false;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+  const hasChip = (text) =>
+    `[...document.querySelectorAll('[data-testid="scenario-bar"] button')].some((b) => b.textContent.trim() === ${JSON.stringify(text)})`;
+  const chip = (text) =>
+    `(() => { const b = [...document.querySelectorAll('[data-testid="scenario-bar"] button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)}); if (!b || b.disabled) return false; b.click(); return true; })()`;
+
+  await openCanvas();
+  await page.waitFor(clickButtonIn('.inspector', 'Properties'), 'the Properties section');
+  await page.evaluate(
+    `(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'Props'); if (b) b.click(); return !!b; })()`,
+  );
+  await page.waitFor(
+    `!!document.querySelector('[data-testid="prop-controls"]')`,
+    'the prop controls',
+    15_000,
+  );
+  await page.waitFor(
+    `!!document.querySelector('[data-testid="prop-control-name"]')`,
+    'the name control',
+    15_000,
+  );
+  // Nothing to save until a prop changes.
+  if (await page.evaluate(`!document.querySelector('.scenario-save').disabled`))
+    fail(`${label}: + Save current is enabled without overrides`);
+  await inCanvas('@Handle', 'PostMeta with placeholder props');
+  if (!(await setName('Scenario Ada'))) fail(`${label}: no name control`);
+  await inCanvas('Scenario Ada', 'the override in the canvas');
+  await page.waitFor(chip('+ Save current'), 'the enabled + Save current chip');
+  await page.waitFor(`!!document.querySelector('.scenario-name input')`, 'the name field');
+  await page.evaluate(`(() => {
+    const el = document.querySelector('.scenario-name input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'E2E Ada');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(300);
+  await page.evaluate(`document.querySelector('.scenario-name button[type="submit"]').click()`);
+  await page.waitFor(hasChip('E2E Ada'), 'the saved scenario chip', 15_000);
+  const saved = files();
+  if (saved.length !== 1 || !saved[0].endsWith('.json'))
+    fail(`${label}: expected one scenario file, found ${JSON.stringify(saved)}`);
+  console.log(`${label}: a scenario is saved under .snoop/scenarios (${saved[0]})`);
+
+  // A fresh dashboard load lists it; applying restores the override in the canvas.
+  await page.evaluate('location.reload()').catch(() => undefined);
+  await sleep(1_500);
+  await page.waitFor(
+    `!!document.querySelector('.tree-item-select')`,
+    'the reloaded dashboard',
+    60_000,
+  );
+  await openCanvas();
+  await page.waitFor(hasChip('E2E Ada'), 'the scenario after reload', 15_000);
+  await inCanvas('@Handle', 'the default canvas after reload');
+  await page.waitFor(chip('E2E Ada'), 'applying the scenario');
+  await inCanvas('Scenario Ada', 'the canvas reflecting the applied scenario');
+  await page.waitFor(
+    `document.querySelector('[data-testid="scenario-bar"] .is-active')?.textContent.trim() === 'E2E Ada'`,
+    'the scenario chip marked active',
+  );
+  console.log(`${label}: the scenario survives a reload and the canvas reflects it when applied`);
+
+  // Delete it from the States tab.
+  await page.waitFor(clickButtonIn('.inspector', 'Properties'), 'the Properties section');
+  await page.waitFor(
+    `(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`,
+    'the States tab',
+  );
+  await page.waitFor(
+    `!!document.querySelector('[data-testid="scenarios-card"]')`,
+    'the Saved scenarios card',
+  );
+  await page.waitFor(
+    `(() => { const b = [...document.querySelectorAll('[data-testid="scenarios-card"] button')].find((b) => b.textContent.trim() === 'Delete'); if (!b) return false; b.click(); return true; })()`,
+    'the Delete button',
+  );
+  await page.waitFor(
+    `!document.querySelector('[data-testid="scenario-bar"]').innerText.includes('E2E Ada')`,
+    'the scenario chip to disappear',
+  );
+  await sleep(500);
+  const after = { files: files(), tracked: tracked() };
+  if (after.files.length) fail(`${label}: scenario file left behind: ${after.files}`);
+  if (after.tracked !== before.tracked)
+    fail(`${label}: the scenario flow changed files outside .snoop/scenarios:\n${after.tracked}`);
+  console.log(`${label}: deleting the scenario removes its file; nothing else on disk changed`);
+}
+
 async function statesChecks(label, page, ev, mode, results) {
   for (const [pseudo, component] of STATE_TARGETS) {
     const row = { label, mode, pseudo, component };
@@ -1071,6 +1197,7 @@ async function viteChecks(chrome) {
     await propControlsChecks('vite', page, viteEv, { logCalls: true });
 
     await compareStatesChecks('vite', page);
+    await scenarioChecks('vite', page, viteEv, join(root, 'examples', 'demo-vite'));
     await statesChecks('vite', page, viteEv, 'canvas', results);
     await variantChecks('vite', page, 'canvas', results);
     await viewportChecks('vite', page, 'canvas', results);
@@ -1272,6 +1399,12 @@ async function nextChecks(chrome) {
       }
     };
     await compareStatesChecks('next', page);
+    await scenarioChecks(
+      `next${turbo.length ? ' (turbopack)' : ''}`,
+      page,
+      nextEv('/snoop-canvas'),
+      join(root, 'examples', 'demo-next'),
+    );
     await statesChecks('next', page, nextEv('/snoop-canvas'), 'canvas', results);
     await variantChecks('next', page, 'canvas', results);
     await viewportChecks('next', page, 'canvas', results);
