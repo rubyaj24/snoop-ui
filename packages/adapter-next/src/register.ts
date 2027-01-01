@@ -39,6 +39,7 @@ export function unregister(): void {
 // state (single-start guard, resolved options) lives on `globalThis`, so the
 // native copy and any bundled copy agree.
 async function startSnoopServerIfNeeded(): Promise<void> {
+  warnIfNotAppDir(process.cwd());
   const { startSnoopServer, getSnoopOptions } = await loadServerModule();
   await startSnoopServer(getSnoopOptions());
 }
@@ -86,6 +87,40 @@ async function loadServerModule(): Promise<SnoopServerModule> {
       ' See docs/troubleshooting.md ("/ui returns 500 or ECONNREFUSED on Next.js").',
     { cause: lastError },
   );
+}
+
+/**
+ * Warn once when Next runs from a folder that is not the Snoop app, because
+ * snoop.config.ts is read from there and would be ignored. Quiet when the
+ * folder's package.json depends on snoop-ui or @snoopui/adapter-next.
+ * Exported for tests only.
+ */
+export function warnIfNotAppDir(cwd: string): boolean {
+  const fs = process.getBuiltinModule('node:fs');
+  const nodePath = process.getBuiltinModule('node:path');
+  let dependsOnSnoop = false;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(nodePath.join(cwd, 'package.json'), 'utf8')) as Record<
+      string,
+      unknown
+    >;
+    for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+      const deps = pkg[field];
+      if (deps && typeof deps === 'object') {
+        const names = Object.keys(deps);
+        if (names.includes('snoop-ui') || names.includes('@snoopui/adapter-next')) {
+          dependsOnSnoop = true;
+        }
+      }
+    }
+  } catch {
+    // No readable package.json: treat as not the app directory.
+  }
+  if (dependsOnSnoop) return false;
+  console.warn(
+    `[snoop] The current directory (${cwd}) is not an app that depends on snoop-ui, so snoop.config.ts there is not read and defaults are used. Run Next from the app directory (for example cd examples/demo-next && next dev).`,
+  );
+  return true;
 }
 
 function notFoundHint(): string {

@@ -322,3 +322,42 @@ describe('server entry failure message', () => {
     expect(errors[0]).toContain('boom');
   });
 });
+
+describe('warnIfNotAppDir', () => {
+  async function appDir(pkg: unknown): Promise<string> {
+    const fs = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const dir = fs.realpathSync(fs.mkdtempSync(`${tmpdir()}/snoop-cwd-`));
+    if (pkg !== undefined) fs.writeFileSync(`${dir}/package.json`, JSON.stringify(pkg));
+    return dir;
+  }
+
+  it('warns once when the directory has no package.json or does not depend on snoop-ui', async () => {
+    const { warnIfNotAppDir } = await import('../src/register.js');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(warnIfNotAppDir(await appDir(undefined))).toBe(true);
+      expect(warnIfNotAppDir(await appDir({ dependencies: { next: '15.0.0' } }))).toBe(true);
+      expect(warn).toHaveBeenCalledTimes(2);
+      expect(String(warn.mock.calls[0]?.[0])).toContain('Run Next from the app directory');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('stays quiet when the app depends on snoop-ui or the adapter', async () => {
+    const { warnIfNotAppDir } = await import('../src/register.js');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(warnIfNotAppDir(await appDir({ devDependencies: { 'snoop-ui': '^0.6.0' } }))).toBe(
+        false,
+      );
+      expect(
+        warnIfNotAppDir(await appDir({ dependencies: { '@snoopui/adapter-next': 'workspace:*' } })),
+      ).toBe(false);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
