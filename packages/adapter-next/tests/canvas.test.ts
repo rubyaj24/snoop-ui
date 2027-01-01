@@ -170,10 +170,9 @@ describe('Next.js canvas map', () => {
     } as unknown as IsolationReport;
     const map = buildComponentMap(root, [card], () => '', isolation);
     expect(map).toContain('import * as isolation0 from "../../src/context";');
-    expect(map).not.toMatch(/import \* as isolation\d+ from "[^"]*(nope-fixture|not-installed)/);
+    expect(map).not.toMatch(/import \* as isolation\d+ from "[^"]*nope-fixture/);
     expect(map).toMatch(/isolationMissing = \{[^}]*"\.\/src\/typo\.tsx": "Module/);
     expect(map).toContain('"./src/nope-fixture": "Module');
-    expect(map).toContain('"not-installed-pkg/x": "Package');
     // The plan keeps the wrapper, so the canvas reports it as failed instead of dropping it.
     expect(map).toContain('"name":"Gone"');
     expect(CANVAS_MODULE_SOURCE).toContain('isolationMissing[specifier]');
@@ -193,6 +192,7 @@ describe('Next.js canvas map', () => {
           providers: [
             { module: '@/providers', export: 'P', name: 'P', props: {} },
             { module: 'src/providers', export: 'P', name: 'R', props: {} },
+            { module: '@components/x', export: 'P', name: 'C', props: {} },
           ],
         },
       },
@@ -200,6 +200,7 @@ describe('Next.js canvas map', () => {
     const map = buildComponentMap(root, [card], () => '', isolation);
     expect(map).toContain('from "@/providers"');
     expect(map).toContain('from "src/providers"');
+    expect(map).toContain('from "@components/x"');
     expect(map).not.toContain('"Package');
   });
 

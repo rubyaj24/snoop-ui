@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import type * as NodeFs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
@@ -286,42 +287,44 @@ describe('server entry lookup order and diagnostics', () => {
 });
 
 describe('server entry failure message', () => {
-  it('shows the wrong-directory hint when package resolution failed but the module URL candidate exists', async () => {
-    const fs = await import('node:fs');
-    const { tmpdir } = await import('node:os');
-    const dir = fs.realpathSync(fs.mkdtempSync(`${tmpdir()}/snoop-hint-`));
-    fs.writeFileSync(`${dir}/index.js`, "throw new Error('boom');");
-    fs.writeFileSync(`${dir}/package.json`, '{"type":"module"}');
-    const builtUrl = new URL('../dist/register.js', import.meta.url);
-    if (!fs.existsSync(builtUrl)) return; // dist is absent before the first build
-    const vm = await import('node:vm');
-    const body = fs
-      .readFileSync(builtUrl, 'utf8')
-      .replace(/^\/\/# sourceMappingURL=.*$/m, '')
-      .replaceAll('import.meta.url', JSON.stringify(`file://${dir}/register.js`))
-      .replace(/export\s*\{([^}]*)\};?/, 'return {$1};');
-    const factory = vm.runInThisContext(`(function () {${body}\n})`) as () => {
-      register: () => void;
-    };
-    const errors: string[] = [];
-    const spy = vi.spyOn(console, 'error').mockImplementation((m: unknown) => {
-      errors.push(String(m));
-    });
-    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(tmpdir());
-    const env = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'development';
-    try {
-      factory().register();
-      await vi.waitFor(() => expect(errors).toHaveLength(1), { timeout: 2000 });
-    } finally {
-      spy.mockRestore();
-      cwd.mockRestore();
-      process.env.NODE_ENV = env;
-    }
-    expect(errors[0]).toContain('Could not find snoop-ui or @snoopui/adapter-next');
-    expect(errors[0]).toContain('Run Next from the app directory.');
-    expect(errors[0]).toContain('boom');
-  });
+  it.skipIf(!existsSync(new URL('../dist/register.js', import.meta.url)))(
+    'shows the wrong-directory hint when package resolution failed but the module URL candidate exists (needs a built dist)',
+    async () => {
+      const fs = await import('node:fs');
+      const { tmpdir } = await import('node:os');
+      const dir = fs.realpathSync(fs.mkdtempSync(`${tmpdir()}/snoop-hint-`));
+      fs.writeFileSync(`${dir}/index.js`, "throw new Error('boom');");
+      fs.writeFileSync(`${dir}/package.json`, '{"type":"module"}');
+      const builtUrl = new URL('../dist/register.js', import.meta.url);
+      const vm = await import('node:vm');
+      const body = fs
+        .readFileSync(builtUrl, 'utf8')
+        .replace(/^\/\/# sourceMappingURL=.*$/m, '')
+        .replaceAll('import.meta.url', JSON.stringify(`file://${dir}/register.js`))
+        .replace(/export\s*\{([^}]*)\};?/, 'return {$1};');
+      const factory = vm.runInThisContext(`(function () {${body}\n})`) as () => {
+        register: () => void;
+      };
+      const errors: string[] = [];
+      const spy = vi.spyOn(console, 'error').mockImplementation((m: unknown) => {
+        errors.push(String(m));
+      });
+      const cwd = vi.spyOn(process, 'cwd').mockReturnValue(tmpdir());
+      const env = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'development';
+      try {
+        factory().register();
+        await vi.waitFor(() => expect(errors).toHaveLength(1), { timeout: 2000 });
+      } finally {
+        spy.mockRestore();
+        cwd.mockRestore();
+        process.env.NODE_ENV = env;
+      }
+      expect(errors[0]).toContain('Could not find snoop-ui or @snoopui/adapter-next');
+      expect(errors[0]).toContain('Run Next from the app directory.');
+      expect(errors[0]).toContain('boom');
+    },
+  );
 });
 
 describe('warnIfNotAppDir', () => {
@@ -358,6 +361,24 @@ describe('warnIfNotAppDir', () => {
         warnIfNotAppDir(await appDir({ dependencies: { '@snoopui/adapter-next': 'workspace:*' } })),
       ).toBe(false);
       expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('accepts a snoop-ui install under cwd but not a hoisted one above it', async () => {
+    const fs = await import('node:fs');
+    const { warnIfNotAppDir } = await import('../src/register.js');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const root = await appDir({ private: true });
+      fs.mkdirSync(`${root}/node_modules/snoop-ui`, { recursive: true });
+      fs.writeFileSync(`${root}/node_modules/snoop-ui/package.json`, '{"name":"snoop-ui"}');
+      const sub = `${root}/packages/other`;
+      fs.mkdirSync(sub, { recursive: true });
+      fs.writeFileSync(`${sub}/package.json`, '{}');
+      expect(warnIfNotAppDir(sub)).toBe(true);
+      expect(warnIfNotAppDir(root)).toBe(false);
     } finally {
       warn.mockRestore();
     }

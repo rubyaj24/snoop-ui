@@ -179,7 +179,7 @@ const MODULE_EXTENSIONS = ['', '.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', '.m
 /**
  * Why a configured wrapper/fixture module cannot be imported, or undefined.
  * Relative and absolute paths must exist on disk (with or without an extension,
- * or as a directory index); a bare package name must be installed.
+ * or as a directory index). Bare names and aliases are not checked.
  */
 function missingModuleReason(cwd: string, specifier: string): string | undefined {
   if (specifier.startsWith('.') || isAbsolute(specifier)) {
@@ -191,22 +191,9 @@ function missingModuleReason(cwd: string, specifier: string): string | undefined
     if (candidates.some(isFile)) return undefined;
     return `Module "${specifier}" from snoop.config.ts was not found (looked relative to the project root). Fix the path and rescan.`;
   }
-  // A tsconfig `paths` alias ("@/x", "~/x") or a baseUrl import ("src/x") is
-  // resolved by Next, not from node_modules. Only flag names that cannot be one.
-  if (/^[@~#]\//.test(specifier)) return undefined;
-  const segments = specifier.split('/');
-  const packageName = specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
-  if (!packageName || /^[a-z]+:/i.test(specifier)) return undefined;
-  if (segments.length > 1 && !specifier.startsWith('@')) {
-    for (const root of [cwd, join(cwd, 'src')]) {
-      if (existsSync(join(root, packageName))) return undefined;
-    }
-  }
-  for (let dir = resolve(cwd); ; dir = dirname(dir)) {
-    if (existsSync(join(dir, 'node_modules', packageName))) return undefined;
-    if (dirname(dir) === dir) break;
-  }
-  return `Package "${packageName}" from snoop.config.ts is not installed. Install it and rescan.`;
+  // Bare and aliased specifiers ("@/x", "@components/x", "src/x", packages) are
+  // left to Next's resolver, which knows tsconfig `paths` and `baseUrl`.
+  return undefined;
 }
 
 function isFile(path: string): boolean {

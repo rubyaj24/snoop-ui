@@ -127,8 +127,12 @@ export function warnIfNotAppDir(cwd: string): boolean {
     // A workspace app may get snoop-ui from a parent package.json.
     try {
       const nodeModule = process.getBuiltinModule('node:module');
-      nodeModule.createRequire(nodePath.join(cwd, 'package.json')).resolve('snoop-ui/package.json');
-      dependsOnSnoop = true;
+      const found = nodeModule
+        .createRequire(nodePath.join(cwd, 'package.json'))
+        .resolve('snoop-ui/package.json');
+      // Only an install under cwd counts; a hoisted root install must not hide a wrong cwd.
+      const rel = nodePath.relative(cwd, found);
+      dependsOnSnoop = !rel.startsWith('..') && !nodePath.isAbsolute(rel);
     } catch {
       // Not resolvable from here.
     }
