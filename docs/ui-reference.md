@@ -284,7 +284,7 @@ Props layer in this order, the later one winning: placeholders for required prop
 
 **Variants** lists one row of chips per variant prop. A union of string literals in the props table (`variant`, `size`, `tone`…) is **Extracted**. A class prefix on the selected element (`variant-danger`) that names a string prop without a literal type is **Inferred**. The chip in use is highlighted and the source default is marked `(default)`. Clicking a chip sets that prop's override.
 
-Overrides only reach the Canvas view; the App view renders the app's own props. Saved scenarios are not part of this release.
+Overrides only reach the Canvas view; the App view renders the app's own props. Saved scenarios are prop overrides too, so they reach the Canvas view only.
 
 ### Geometry
 
