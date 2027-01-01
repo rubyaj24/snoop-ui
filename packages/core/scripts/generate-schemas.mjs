@@ -5,9 +5,13 @@ import { z } from 'zod';
 
 const root = resolve(import.meta.dirname, '..');
 const jiti = createJiti(import.meta.url);
-const { ManifestSchema, DiagnosticsFileSchema, ConfigSchema, StyleIndexSchema } = await jiti.import(
-  resolve(root, 'src/schema/index.ts'),
-);
+const {
+  ManifestSchema,
+  DiagnosticsFileSchema,
+  ConfigSchema,
+  StyleIndexSchema,
+  WriteJournalSchema,
+} = await jiti.import(resolve(root, 'src/schema/index.ts'));
 
 const outDir = resolve(root, 'schemas');
 await mkdir(outDir, { recursive: true });
@@ -17,6 +21,7 @@ const entries = [
   ['diagnostics.v1.json', DiagnosticsFileSchema],
   ['config.v1.json', ConfigSchema],
   ['styles.v1.json', StyleIndexSchema],
+  ['write-journal.v1.json', WriteJournalSchema],
 ];
 
 for (const [fileName, schema] of entries) {

@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 import { ConfigSchema } from '../../src/schema/config.js';
+import { WriteJournalSchema } from '../../src/schema/edits.js';
 import { DiagnosticsFileSchema, sortDiagnostics } from '../../src/schema/diagnostics.js';
 import { ManifestSchema, sortManifest, type Manifest } from '../../src/schema/manifest.js';
 
@@ -196,6 +197,12 @@ describe('config schema', () => {
     expect(() => ConfigSchema.parse({ sweep: { settleMs: 20000 } })).toThrow();
   });
 
+  it('keeps source write-back off unless it is turned on', () => {
+    expect(ConfigSchema.parse({}).writeback).toBe(false);
+    expect(ConfigSchema.parse({ writeback: true }).writeback).toBe(true);
+    expect(() => ConfigSchema.parse({ writeback: 'yes' })).toThrow();
+  });
+
   it('rejects an invalid base path', () => {
     expect(() => ConfigSchema.parse({ basePath: 'ui' })).toThrow();
   });
@@ -207,6 +214,7 @@ describe('generated JSON schemas', () => {
       ['manifest.v1.json', ManifestSchema],
       ['diagnostics.v1.json', DiagnosticsFileSchema],
       ['config.v1.json', ConfigSchema],
+      ['write-journal.v1.json', WriteJournalSchema],
     ] as const;
 
     for (const [fileName, schema] of entries) {

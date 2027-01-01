@@ -99,6 +99,16 @@
       "import": "./dist/styles/provenance.js",
       "default": "./dist/styles/provenance.js"
     },
+    "./edits/index.js": {
+      "types": "./dist/edits/index.d.ts",
+      "import": "./dist/edits/index.js",
+      "default": "./dist/edits/index.js"
+    },
+    "./edits/locate.js": {
+      "types": "./dist/edits/locate.d.ts",
+      "import": "./dist/edits/locate.js",
+      "default": "./dist/edits/locate.js"
+    },
     "./schemas/*": "./schemas/*"
   },
   "files": [

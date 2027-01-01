@@ -3,12 +3,13 @@
 Snoop publishes JSON Schemas generated from the zod contracts. The committed
 files live in `schemas/` and are shipped with the package.
 
-| Artifact         | Version | File                          |
-| ---------------- | ------- | ----------------------------- |
-| Manifest         | 1       | `schemas/manifest.v1.json`    |
-| Diagnostics file | 1       | `schemas/diagnostics.v1.json` |
-| Config           | 1       | `schemas/config.v1.json`      |
-| Style index      | 1       | `schemas/styles.v1.json`      |
+| Artifact         | Version | File                            |
+| ---------------- | ------- | ------------------------------- |
+| Manifest         | 1       | `schemas/manifest.v1.json`      |
+| Diagnostics file | 1       | `schemas/diagnostics.v1.json`   |
+| Config           | 1       | `schemas/config.v1.json`        |
+| Style index      | 1       | `schemas/styles.v1.json`        |
+| Write journal    | 1       | `schemas/write-journal.v1.json` |
 
 ## Manifest
 

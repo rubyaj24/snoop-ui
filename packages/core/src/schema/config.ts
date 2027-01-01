@@ -169,6 +169,11 @@ export const ConfigSchema = z.object({
     'component/extract-candidate': 'info',
   }),
   editor: z.string().optional(),
+  /**
+   * Reserved for source write-back (roadmap 0.7). Opt-in: the Edits panel can
+   * only apply edits to source when this is `true`. Not read yet.
+   */
+  writeback: z.boolean().default(false),
 });
 export type SnoopConfig = z.input<typeof ConfigSchema>;
 export type ResolvedConfig = z.output<typeof ConfigSchema>;

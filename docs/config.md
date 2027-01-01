@@ -38,6 +38,7 @@ export default defineConfig({
 | `sweep`              | `{ routes: [], maxRoutes: 20, settleMs: 800 }`                                   | Route sweep: routes to measure (each starts with `/`), the route cap (max 100), and settle time in ms (100 to 10000)          |
 | `editor`             | system default                                                                   | Optional editor link template                                                                                                 |
 | `isolation`          | `{ providers: [], components: {} }`                                              | Wrappers and mock data for the isolated canvas; see [Isolation providers and fixtures](#isolation-providers-and-fixtures)     |
+| `writeback`          | `false`                                                                          | Reserved for source write-back (roadmap 0.7); not active until the Edits panel ships. See [Source write-back](#source-write-back) |
 
 ## Isolation providers and fixtures
 
@@ -149,6 +150,28 @@ applied wrapper names) and `data-snoop-canvas-provider-errors` on the canvas
 `<body>`, and a `postMessage` of
 `{ source: 'snoop-canvas', type: 'isolation', component, applied, errors }` to the
 dashboard. In Vite, a bare package name resolves through Vite's own resolver.
+
+## Source write-back
+
+`writeback` is opt-in and off by default. It is reserved for the Edits panel in
+roadmap 0.7 and does nothing yet: setting it today changes no behavior and
+Snoop still writes only under `.snoop/`.
+
+```ts
+export default defineConfig({ writeback: true });
+```
+
+When the Edits panel ships, `writeback: true` will allow one user-triggered
+action, **Apply to source**. The scope is deliberately narrow:
+
+- Only an existing literal `className` string or an existing static `style={{ ... }}`
+  object on an element in your own component can change. Snoop never inserts a
+  missing `className` attribute and never edits CSS files.
+- `cn(...)`, `clsx(...)`, ternaries, template literals with `${}`, variables and
+  CSS-in-JS values are shown as read-only with the reason.
+- Every write shows a diff first, refuses a file that changed since the
+  preview, warns about uncommitted changes, and can be undone byte for byte
+  from `.snoop/writes/`.
 
 ## Editor links
 
