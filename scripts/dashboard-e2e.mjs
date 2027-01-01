@@ -6,9 +6,11 @@
 //     - the Explorer lists components and the canvas renders the selection
 //     - Inspect + a click on the pale post time shows a11y/contrast in Quality
 //     - "Translate post" throws; render/error shows in Quality (App view)
+//     - the Storybook tab lists Button's stories and renders the one picked, with no Storybook installed
 //   Next.js (examples/demo-next):
 //     - the isolated canvas (dev-only snoop-canvas route) renders the selection
 //     - Inspect + a click on a button with no name shows a11y/axe in Quality
+//     - with no Storybook, the Storybook tab shows the setup command to copy
 //
 // Run after `pnpm build`. Without Chrome it skips locally and fails in CI.
 // `--only vite` or `--only next` runs one part; `--turbo` runs Next with Turbopack.
@@ -271,6 +273,67 @@ async function providersUiChecks(label, page) {
   console.log(`${label}: the Providers screen shows status bar, stage badge, panel and footer`);
 }
 
+const clickStoryChip = (name) => `(() => {
+  const el = [...document.querySelectorAll('.story-chip')].find((b) => b.textContent.replace('\u26a0', '').trim() === ${JSON.stringify(name)});
+  if (!el) return false;
+  el.click();
+  return true;
+})()`;
+
+// Storybook tab: Button has three stories in examples/demo-vite. Picking one
+// re-renders the canvas from that story's args, with no Storybook installed.
+async function storybookChecks(label, page) {
+  await page.waitFor(selectComponent('Button'), 'selecting Button');
+  await page.waitFor(showView('Storybook'), 'the Storybook tab');
+  await page.waitFor(
+    `document.querySelectorAll('.story-chip').length === 4`,
+    'the story chips (Primary, Secondary, Ghost, With Icon)',
+    15_000,
+  );
+  await page.waitFor(
+    inFrame(
+      "return !!d.querySelector('button.variant-primary') && d.body.innerText.includes('Post');",
+    ),
+    'the Primary story in the canvas',
+    30_000,
+  );
+  await page.waitFor(clickStoryChip('Secondary'), 'the Secondary chip');
+  await page.waitFor(
+    inFrame(
+      "return !!d.querySelector('button.variant-secondary') && !d.querySelector('button.variant-primary');",
+    ),
+    'the canvas to change to the Secondary story',
+    30_000,
+  );
+  const panel = `document.querySelector('.inspector')?.innerText ?? ''`;
+  await page.waitFor(
+    `(() => { const t = ${panel}; return t.includes('Current story') && t.includes('Button / Secondary') && t.includes('Args') && t.includes('"secondary"') && t.includes('Story availability') && t.includes('No stories') && t.includes('never edits it'); })()`,
+    'the Current story, Args and Story availability cards',
+    15_000,
+  );
+  await page.waitFor(
+    `document.querySelector('[data-testid="story-source"]')?.textContent.includes('Button.stories.tsx') ?? false`,
+    'the story source link',
+    15_000,
+  );
+  await page.waitFor(
+    `(document.querySelector('[data-testid="storybook-footer"]')?.textContent ?? '').includes('Storybook: 4 stories \u00b7 1 component')`,
+    'the Storybook footer counts',
+    15_000,
+  );
+  // A story with a custom render function is listed but needs Storybook.
+  await page.waitFor(clickStoryChip('With Icon'), 'the With Icon chip');
+  await page.waitFor(
+    `!!document.querySelector('[data-testid="story-needs-storybook"]')`,
+    'the needs-Storybook state',
+    15_000,
+  );
+  await page.waitFor(showView('Canvas'), 'the Canvas view');
+  console.log(
+    `${label}: the Storybook tab lists stories, renders the picked one and flags custom render`,
+  );
+}
+
 async function statesChecks(label, page, ev, mode, results) {
   for (const [pseudo, component] of STATE_TARGETS) {
     const row = { label, mode, pseudo, component };
@@ -488,6 +551,7 @@ async function viteChecks(chrome) {
     );
     console.log('vite: the canvas applies the configured providers (ThemeProvider, DataProvider)');
     await providersUiChecks('vite', page);
+    await storybookChecks('vite', page);
 
     await statesChecks('vite', page, viteEv, 'canvas', results);
     await variantChecks('vite', page, 'canvas', results);
@@ -601,6 +665,19 @@ async function nextChecks(chrome) {
     );
     wrapped.close();
     await providersUiChecks(`next${turbo.length ? ' (turbopack)' : ''}`, page);
+
+    // demo-next has no Storybook: the tab explains that and shows the setup
+    // command to copy. Snoop runs nothing.
+    await page.waitFor(showView('Storybook'), 'the Storybook tab');
+    await page.waitFor(
+      `!!document.querySelector('[data-testid="storybook-not-found"]') && (document.querySelector('[data-testid="storybook-command"]')?.textContent ?? '') === 'pnpm dlx storybook@latest init'`,
+      'the Storybook not found state with the setup command',
+      15_000,
+    );
+    await page.waitFor(showView('Canvas'), 'the Canvas view');
+    console.log(
+      `next${turbo.length ? ' (turbopack)' : ''}: the Storybook tab shows "Storybook not found" and the setup command`,
+    );
 
     await page.waitFor(showView('App'), 'the App view');
     await page.waitFor("!!document.querySelector('iframe')", 'the app iframe');

@@ -9,7 +9,7 @@ export default defineConfig({
     ],
   },
   include: ['src/**/*.{tsx,ts,jsx,js}'],
-  exclude: ['node_modules', 'dist', 'build'],
+  exclude: ['node_modules', 'dist', 'build', '**/*.stories.{js,jsx,ts,tsx}'],
 
   rules: {
     // Token rules
