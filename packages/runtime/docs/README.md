@@ -1,5 +1,11 @@
 # @snoopui/runtime
 
+[![npm version](https://img.shields.io/npm/v/@snoopui/runtime)](https://www.npmjs.com/package/@snoopui/runtime)
+[![npm downloads per week](https://img.shields.io/npm/dw/@snoopui/runtime)](https://www.npmjs.com/package/@snoopui/runtime)
+[![npm downloads per month](https://img.shields.io/npm/dm/@snoopui/runtime)](https://www.npmjs.com/package/@snoopui/runtime)
+[![total npm downloads](https://img.shields.io/npm/dt/@snoopui/runtime)](https://www.npmjs.com/package/@snoopui/runtime)
+[![Socket supply-chain security](https://badge.socket.dev/npm/package/@snoopui/runtime)](https://socket.dev/npm/package/@snoopui/runtime)
+
 The Snoop browser agent. It runs inside the app being inspected, measures
 rendered elements, and talks to the Snoop dashboard over a WebSocket. It is
 built as one self-contained ES module and is not meant to be installed by hand.

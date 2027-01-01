@@ -1,5 +1,11 @@
 # @snoopui/cli
 
+[![npm version](https://img.shields.io/npm/v/@snoopui/cli)](https://www.npmjs.com/package/@snoopui/cli)
+[![npm downloads per week](https://img.shields.io/npm/dw/@snoopui/cli)](https://www.npmjs.com/package/@snoopui/cli)
+[![npm downloads per month](https://img.shields.io/npm/dm/@snoopui/cli)](https://www.npmjs.com/package/@snoopui/cli)
+[![total npm downloads](https://img.shields.io/npm/dt/@snoopui/cli)](https://www.npmjs.com/package/@snoopui/cli)
+[![Socket supply-chain security](https://badge.socket.dev/npm/package/@snoopui/cli)](https://socket.dev/npm/package/@snoopui/cli)
+
 The `snoop` command-line tool. Users normally get it by installing
 [`snoop-ui`](../../snoop-ui/docs/README.md), whose `snoop` bin runs this
 package. It is built on [`@snoopui/core`](../../core/docs/README.md) and

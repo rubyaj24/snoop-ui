@@ -6,8 +6,6 @@
 [![total npm downloads](https://img.shields.io/npm/dt/snoop-ui)](https://www.npmjs.com/package/snoop-ui)
 [![Socket supply-chain security](https://badge.socket.dev/npm/package/snoop-ui)](https://socket.dev/npm/package/snoop-ui)
 
-[![snoop-ui daily npm downloads](https://raw.githubusercontent.com/rubyaj24/snoop-ui/stats/downloads.svg)](https://npm-stat.com/charts.html?package=snoop-ui)
-
 A local-first React component workbench. It scans your project, lists every
 exported component, renders a selected component in isolation, shows its props,
 measured geometry and style sources, flags style problems with deterministic
