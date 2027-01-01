@@ -7,6 +7,7 @@ import type {
 } from '@snoopui/core/runtime/protocol.js';
 import {
   keepOnly,
+  noElementMessage,
   PSEUDO_STATES,
   variantClasses,
   withPseudo,
@@ -41,6 +42,8 @@ interface StatesPanelProps {
   currentViewport: number;
   /** Reproducible states of the selected component. */
   compare?: CompareStatesApi;
+  /** A component is selected, even if none of its elements is measured yet. */
+  componentSelected?: boolean;
 }
 
 export function StatesPanel({
@@ -50,6 +53,7 @@ export function StatesPanel({
   onViewportChange,
   currentViewport,
   compare,
+  componentSelected = false,
 }: StatesPanelProps) {
   const [forced, setForced] = useState<ForcedStates>({});
   const [customWidth, setCustomWidth] = useState<string>('');
@@ -89,7 +93,7 @@ export function StatesPanel({
     return (
       <section class="states-panel">
         {reproducible}
-        <p class="muted-note">Select a component to inspect its states and variants.</p>
+        <p class="muted-note">{noElementMessage(componentSelected)}</p>
       </section>
     );
   }

@@ -598,6 +598,7 @@ export function Inspector({
           onViewportChange={handleViewportChange}
           currentViewport={viewportWidth}
           compare={compare}
+          componentSelected={!!selected}
         />
       )}
 

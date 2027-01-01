@@ -53,3 +53,10 @@ const VARIANT_CLASS = /^(?:(?:variant|state|mode|theme)-|size-(?:xs|sm|md|lg|xl|
 export function variantClasses(classes: readonly string[]): string[] {
   return classes.filter((name) => VARIANT_CLASS.test(name));
 }
+
+/** What the Pseudo-states section says while no element is measured yet. */
+export function noElementMessage(componentSelected: boolean): string {
+  return componentSelected
+    ? 'Pseudo-states need a rendered element. Waiting for the canvas to report one…'
+    : 'Select a component to inspect its states and variants.';
+}

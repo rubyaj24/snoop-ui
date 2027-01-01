@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { keepOnly, variantClasses, withPseudo } from '../../src/client/states-model.js';
+import {
+  keepOnly,
+  noElementMessage,
+  variantClasses,
+  withPseudo,
+} from '../../src/client/states-model.js';
 
 describe('states panel model', () => {
   it('keeps a checked pseudo-state across repeated updates', () => {
@@ -23,10 +28,26 @@ describe('states panel model', () => {
   });
 
   it('detects variant classes from the element classes', () => {
-    expect(variantClasses(['btn', 'btn-primary', 'variant-primary', 'size-md', 'size-4', 'color-red', 'px-3'])).toEqual([
-      'variant-primary',
-      'size-md',
-    ]);
+    expect(
+      variantClasses([
+        'btn',
+        'btn-primary',
+        'variant-primary',
+        'size-md',
+        'size-4',
+        'color-red',
+        'px-3',
+      ]),
+    ).toEqual(['variant-primary', 'size-md']);
     expect(variantClasses(['btn', 'p-4'])).toEqual([]);
+  });
+});
+
+describe('noElementMessage', () => {
+  it('asks for a selection only when no component is selected', () => {
+    expect(noElementMessage(false)).toBe('Select a component to inspect its states and variants.');
+    const waiting = noElementMessage(true);
+    expect(waiting).toContain('rendered element');
+    expect(waiting).not.toContain('Select a component');
   });
 });
