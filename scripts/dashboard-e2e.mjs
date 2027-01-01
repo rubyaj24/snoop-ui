@@ -7,10 +7,13 @@
 //     - Inspect + a click on the pale post time shows a11y/contrast in Quality
 //     - "Translate post" throws; render/error shows in Quality (App view)
 //     - the Storybook tab lists Button's stories and renders the one picked, with no Storybook installed
+//     - 5999-byte and 50 KB args stories render with cookies set; a canvas request the server rejects (431)
+//       shows the generic failure message, Storybook can be re-entered, and the notice clears
 //   Next.js (examples/demo-next):
 //     - the isolated canvas (dev-only snoop-canvas route) renders the selection
 //     - Inspect + a click on a button with no name shows a11y/axe in Quality
 //     - with no Storybook, the Storybook tab shows the setup command to copy
+//     - the same story-args, 431 and recovery checks through the Next /__snoop proxy
 //
 // Run after `pnpm build`. Without Chrome it skips locally and fails in CI.
 // `--only vite` or `--only next` runs one part; `--turbo` runs Next with Turbopack.
@@ -328,55 +331,104 @@ async function storybookChecks(label, page) {
     'the needs-Storybook state',
     15_000,
   );
-  await oversizedStoryCheck(label, page);
+  await storyArgsChecks(label, page, {
+    file: join(root, 'examples/demo-vite/src/components/Args.stories.tsx'),
+    importPath: './Button',
+    component: 'Button',
+    chipCount: 6,
+  });
   await page.waitFor(showView('Canvas'), 'the Canvas view');
   console.log(
     `${label}: the Storybook tab lists stories, renders the picked one and flags custom render`,
   );
 }
 
-// A story whose args are too large for a canvas URL (a 431 in Node) shows a
-// limitation instead of loading the canvas, and the user stays unstuck. The
+// Cookies on the app origin: a few KB must not stop a story from rendering, and
+// enough of them push the request headers past Node's 16 KB limit (a 431).
+const setCookies = (count) => `(() => {
+  for (let i = 0; i < ${count}; i++) document.cookie = 'e2e' + i + '=' + 'c'.repeat(3800) + '; path=/';
+  return document.cookie.length;
+})()`;
+const clearCookies = `(() => {
+  for (const c of document.cookie.split('; ')) document.cookie = c.split('=')[0] + '=; Max-Age=0; path=/';
+  return document.cookie.length;
+})()`;
+
+// Story args travel by story id, not in the canvas URL: a 5999-byte and a 50 KB
+// args story render with 8 KB+ of cookies, and a canvas request the server
+// rejects (a 431 from oversized cookies) shows an accurate message, lets the
+// user go back into the Storybook tab, and clears the message on recovery. The
 // story file is temporary and lives only while this check runs.
-async function oversizedStoryCheck(label, page) {
-  const file = join(root, 'examples/demo-vite/src/components/Huge.stories.tsx');
-  const big = JSON.stringify('x'.repeat(20_000));
+const rescan = `(() => {
+  const el = document.querySelector('button[aria-label="Rescan the project"]');
+  if (!el || el.disabled) return false;
+  el.click();
+  return true;
+})()`;
+
+// `manualRescan`: Next.js does not watch files, so the scan is requested by hand.
+async function storyArgsChecks(
+  label,
+  page,
+  { file, importPath, component, chipCount, manualRescan = false },
+) {
+  const text = (length, letter) => JSON.stringify(letter.repeat(length));
   writeFileSync(
     file,
-    `import { Button } from './Button';\nexport default { title: 'Components/Huge', component: Button };\nexport const Huge = { args: { children: ${big} } };\n`,
+    `import { ${component} } from '${importPath}';\nexport default { title: 'E2E/Args', component: ${component} };\nexport const Small = { args: { children: ${text(5_900, 's')} } };\nexport const Big = { args: { children: ${text(50_000, 'b')} } };\n`,
   );
+  const renders = (letter, length) =>
+    inFrame(
+      `const t = d.body.innerText; return t.includes(${JSON.stringify(letter.repeat(200))}) && t.length >= ${length};`,
+    );
+  const notice = `document.querySelector('.canvas-notice')?.innerText ?? ''`;
   try {
+    if (manualRescan) await page.waitFor(rescan, 'the rescan button');
     await page.waitFor(
-      `document.querySelectorAll('.story-chip').length === 5`,
-      'the Huge story chip',
+      `document.querySelectorAll('.story-chip').length === ${chipCount}`,
+      'the temporary story chips',
       30_000,
     );
-    await page.waitFor(clickStoryChip('Huge'), 'the Huge chip');
+    const size = await page.evaluate(setCookies(3));
+    if (size < 8_000) fail(`${label}: only ${size} bytes of cookies were set`);
+    await page.waitFor(clickStoryChip('Small'), 'the Small chip');
+    await page.waitFor(renders('s', 5_900), 'the 5999-byte args story in the canvas', 60_000);
+    await page.waitFor(clickStoryChip('Big'), 'the Big chip');
+    await page.waitFor(renders('b', 50_000), 'the 50 KB args story in the canvas', 60_000);
+    console.log(`${label}: 5999-byte and 50 KB args stories render with ${size} bytes of cookies`);
+
+    // The server rejects the canvas request (431): generic message, not the stale-plugin one.
+    await page.evaluate(setCookies(8));
+    await page.waitFor(clickStoryChip('Small'), 'the Small chip');
     await page.waitFor(
-      `(document.querySelector('[data-testid="story-needs-storybook"]')?.innerText ?? '').includes('cannot be previewed') && document.body.innerText.includes('Args too large to preview')`,
-      'the args too large limitation',
-      15_000,
-    );
-    const notice = await page.evaluate(
-      `document.body.innerText.includes('Rebuild the Snoop Vite plugin')`,
-    );
-    if (notice) throw new Error(`${label}: oversized story reported a stale plugin`);
-    // Other stories still render afterwards.
-    await page.waitFor(clickStoryChip('Secondary'), 'the Secondary chip');
-    await page.waitFor(
-      inFrame("return !!d.querySelector('button.variant-secondary');"),
-      'the Secondary story after the oversized one',
+      `${notice}.includes('The canvas failed to load')`,
+      'the canvas failure message',
       30_000,
     );
+    const shown = await page.evaluate(notice);
+    if (/Rebuild the Snoop Vite plugin|adapter/i.test(shown)) {
+      fail(`${label}: a rejected canvas request was blamed on the plugin: ${shown}`);
+    }
+    console.log(`${label}: a canvas request the server rejects shows the generic failure message`);
+
+    // Recovery: the same component is re-enterable and the message clears.
+    await page.evaluate(clearCookies);
+    await page.waitFor(showView('Canvas'), 'the Canvas view to be re-entered');
+    await page.waitFor(showView('Storybook'), 'the Storybook tab to be re-entered');
+    await page.waitFor(clickStoryChip('Small'), 'the Small chip after recovery');
+    await page.waitFor(renders('s', 5_900), 'the story after recovery', 60_000);
+    await page.waitFor(`${notice} === ''`, 'the canvas notice to clear', 15_000);
+    console.log(`${label}: Storybook is re-entered after a canvas failure and the notice clears`);
   } finally {
+    await page.evaluate(clearCookies).catch(() => undefined);
     rmSync(file, { force: true });
   }
+  if (manualRescan) await page.waitFor(rescan, 'the rescan button');
   await page.waitFor(
-    `document.querySelectorAll('.story-chip').length === 4`,
-    'the Huge story chip to go away',
+    `document.querySelectorAll('.story-chip').length === ${chipCount - 2}`,
+    'the temporary stories to go away',
     30_000,
   );
-  console.log(`${label}: an oversized story shows a limitation instead of a failed canvas`);
 }
 
 async function statesChecks(label, page, ev, mode, results) {
@@ -723,6 +775,18 @@ async function nextChecks(chrome) {
     console.log(
       `next${turbo.length ? ' (turbopack)' : ''}: the Storybook tab shows "Storybook not found" and the setup command`,
     );
+
+    // Story args reach the Next canvas by story id through the /__snoop proxy.
+    await page.waitFor(selectComponent('Card'), 'selecting Card');
+    await page.waitFor(showView('Storybook'), 'the Storybook tab');
+    await storyArgsChecks(`next${turbo.length ? ' (turbopack)' : ''}`, page, {
+      file: join(root, 'examples/demo-next/src/components/Args.stories.tsx'),
+      importPath: './Card',
+      component: 'Card',
+      chipCount: 2,
+      manualRescan: true,
+    });
+    await page.waitFor(showView('Canvas'), 'the Canvas view');
 
     await page.waitFor(showView('App'), 'the App view');
     await page.waitFor("!!document.querySelector('iframe')", 'the app iframe');
