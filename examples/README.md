@@ -1,5 +1,7 @@
 # Examples
 
+All demos are the same "Snoop Social" app with built-in findings to explore.
+
 - `demo-vite` — React 19, Vite 8, Tailwind 4 with CSS `@theme`; the human-facing
   workbench showcase. Used by browser parity and the quickstart e2e.
 - `demo-next` — Next.js App Router demo for `snoop-ui/next`.

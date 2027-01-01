@@ -29,7 +29,7 @@ styles and measurements, and run relevant diagnostics and project tests.
 catalog.** Storybook can still be used alongside Snoop when a project already
 has stories or needs a dedicated story-driven workflow.
 
-> **Current status — 0.6.1:** the repository includes the three-pane workspace,
+> **Current status — 0.6.5 (`next` branch: 0.7 work in progress):** the repository includes the three-pane workspace,
 > component and usage exploration, an isolated component canvas on Vite, a
 > whole-app inspector for Vite and Next.js, component-level diagnostics and
 > Vitest/Jest test integration. On Next.js the isolated canvas is a dev-only
@@ -47,7 +47,8 @@ has stories or needs a dedicated story-driven workflow.
 
 ## Screenshots
 
-Captured from `examples/demo-vite` running at `/ui`.
+Captured from `examples/demo-vite` running at `/ui`. The demos are a small
+"Snoop Social" app with built-in findings to explore.
 
 ### Workbench
 
@@ -206,7 +207,8 @@ patterns can affect usage detection, so dead-code results should be treated as
 Snoop provides two ways to inspect the UI:
 
 - **Canvas mode:** render the selected component in isolation. Available with
-  the Vite adapter.
+  the Vite adapter, and on Next.js after `snoop init` adds the dev-only canvas
+  route (client components).
 - **App mode:** inspect the running application in its development preview,
   select rendered elements, inspect measurements and navigate routes.
 
@@ -229,7 +231,9 @@ is reported as not rendered rather than assigned invented dimensions.
 ### Diagnostics and tests
 
 - Deterministic UI and style diagnostics with severity and confidence.
-- Baselines to keep known findings from overwhelming subsequent scans.
+- Baselines (`snoop scan --update-baseline`, stored in `.snoop/baseline.json`) to
+  keep known findings from overwhelming subsequent scans; the dashboard header
+  shows how many are hidden.
 - Snoop diagnostics associated with the selected component.
 - The project's Vitest or Jest tests filtered by component file or relative
   import, where supported.
@@ -279,7 +283,7 @@ being treated as mutually exclusive.
 
 ## Current capabilities and limitations
 
-Snoop is actively evolving. The following describes the current 0.6.1 repository
+Snoop is actively evolving. The following describes the current 0.6.5 release and the `next` branch
 state, not the long-term product vision.
 
 | Capability                                                    | Current status                                                             |
@@ -298,12 +302,12 @@ state, not the long-term product vision.
 | Cascade, token impact and snapshot diff                       | Available in the workbench                                                 |
 | Snoop diagnostics                                             | Available                                                                  |
 | Project Vitest/Jest test integration                          | Available where a supported runner is detected                             |
-| Source write-back / visual editing                            | Not part of the current 0.6.1 release                                      |
+| Source write-back / visual editing                            | Not part of the current 0.6.5 release                                      |
 | AI agent                                                      | Not included                                                               |
 | Vue, Svelte, Solid or Angular adapters                        | Not currently supported                                                    |
 | Electron desktop application                                  | Not included                                                               |
 
-Recent 0.6.1 work also improves alias-aware usage/dead-code analysis, Next.js
+Recent work also improves alias-aware usage/dead-code analysis, Next.js
 configuration handling, route-sweep redirect reporting, token usage detection,
 accessibility script delivery, and recovery from slow or disconnected dashboard
 states.

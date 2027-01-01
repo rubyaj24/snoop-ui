@@ -40,7 +40,7 @@ The full DCO text: https://developercertificate.org/
 
 ## Pull Request Process
 
-1. Fork the repo and create a branch from `main`
+1. Fork the repo and create a branch. Work for the next minor release goes on `next`, so branch from `next` and open the PR into `next`. Fixes for the published release branch from `master` and go into `master`. CI runs on pushes to both branches and on pull requests into both
 2. Make your changes with signed commits (`git commit -s`)
 3. Run `pnpm check` locally — all gates must pass
 4. Open a PR with a clear description of the change
@@ -68,6 +68,8 @@ pnpm dev          # watch mode for core
 pnpm test         # run tests
 pnpm check        # full CI gate (run before PR)
 ```
+
+Run the whole gate with one command: `pnpm check`. Add a changeset with `pnpm changeset` for user-facing changes; `CHANGELOG.md` files are generated from changesets, so do not edit them by hand.
 
 ## License
 

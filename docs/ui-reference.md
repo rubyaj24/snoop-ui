@@ -39,6 +39,7 @@ The Explorer, Inspector, and Drawer each have a collapse button, so the Workspac
 | **Capabilities**                 | Opens a popover listing the detected framework, React, Tailwind, and test runner, and which features are available or why not                             |
 | **Offline, retrying**            | Shown only when live updates from the dev server stop. A healthy connection shows nothing; a preview that has not connected is explained in the workspace |
 | **Scan status**                  | `Idle` / `Scanning` / `Up to date` / `Scan failed`, with the number of cached files                                                                       |
+| **Known count**                  | `· N known` next to the issue count when a [baseline](rules/README.md#baseline) hides N findings. Absent when nothing is hidden                           |
 | **Issue count**                  | Button that toggles the bottom drawer on the Diagnostics tab                                                                                              |
 | **Open app**                     | Opens the running app in a new browser tab. This link appears once, in the header                                                                         |
 

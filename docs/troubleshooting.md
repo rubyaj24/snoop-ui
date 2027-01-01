@@ -126,6 +126,21 @@ Diagnostics carry a confidence label. `INFERRED` findings are suggestions.
 You can mute a rule in `snoop.config.ts`, or add the finding to the baseline.
 Please report false positives with the fixture that reproduces them.
 
+## Snoop says the baseline path is ignored or refused
+
+The `baseline` option must be a `.json` file under `.snoop/`, for example
+`.snoop/baseline.json`. Any other path is rejected, so the baseline can never
+overwrite source files. `snoop scan --update-baseline` refuses such a path, and
+a config that sets one fails validation. An unreadable or invalid baseline file
+hides nothing and logs a warning. Fix the path or the file, then rescan. See
+[Baseline](rules/README.md#baseline).
+
+## Findings disappeared from the dashboard
+
+If the header shows `· N known`, a baseline is hiding those findings. They are
+not lost. Delete `.snoop/baseline.json`, or rerun
+`snoop scan --update-baseline` after fixing issues, to change what is hidden.
+
 ## `pnpm install` fails with `ERR_PNPM_IGNORED_BUILDS` for esbuild
 
 pnpm 10 and later skips dependency build scripts until you approve them, and
