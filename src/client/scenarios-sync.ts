@@ -1,4 +1,4 @@
-import { applyChange, type Scenario, type ScenarioChange } from './scenarios-model.js';
+import { applyChange, replayedSave, type Scenario, type ScenarioChange } from './scenarios-model.js';
 
 /** What the last GET or successful write told us about one component's file. */
 export interface Confirmed {
@@ -68,8 +68,18 @@ export async function runWrite(context: SyncContext, change: ScenarioChange): Pr
   let base = context.confirmed();
   if (base.id !== id) return show(NOT_LOADED_MESSAGE);
   if (base.unreadable) return show(base.unreadable);
+  const seen = base.list;
+  let note: string | null = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const built = applyChange(base.list, change);
+    let next = change;
+    if (attempt > 0 && change.kind === 'save') {
+      const replay = replayedSave(seen, base.list, change);
+      next = replay.change;
+      if (replay.renamedFrom && next.kind === 'save') {
+        note = `"${replay.renamedFrom}" was changed in another tab, so your scenario was saved as "${next.name}".`;
+      }
+    }
+    const built = applyChange(base.list, next);
     if (!built.ok) return show(built.error);
     const result = await context.request('PUT', {
       scenarios: built.list,
@@ -81,7 +91,7 @@ export async function runWrite(context: SyncContext, change: ScenarioChange): Pr
       continue;
     }
     if (context.isCurrent()) context.confirm(fromResult(id, result));
-    return show(null);
+    return show(note);
   }
   show(CHANGED_AGAIN_MESSAGE);
 }

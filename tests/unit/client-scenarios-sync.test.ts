@@ -81,6 +81,36 @@ describe('scenario save sync', () => {
     expect(h.state().list).toEqual([A, B]);
   });
 
+  it('does not overwrite a same-named scenario another tab changed; saves a copy instead', async () => {
+    const other: Scenario = { name: 'A', overrides: { x: 99 } };
+    let puts = 0;
+    const h = harness(loaded([A], 'r0'), (method, payload) => {
+      if (method === 'GET') return ok([other], 'r1');
+      puts += 1;
+      return puts === 1 ? conflict : ok(payload?.scenarios ?? [], 'r2');
+    });
+    await runWrite(h.context, { kind: 'save', name: 'A', overrides: { x: 2 } });
+    expect(h.calls[2]?.[1]).toMatchObject({
+      revision: 'r1',
+      scenarios: [other, { name: 'A (2)', overrides: { x: 2 } }],
+    });
+    expect(h.messages[0]).toContain('"A (2)"');
+  });
+
+  it('still overwrites on replay when the same name was not changed by the other tab', async () => {
+    let puts = 0;
+    const h = harness(loaded([A], 'r0'), (method, payload) => {
+      if (method === 'GET') return ok([A, B], 'r1');
+      puts += 1;
+      return puts === 1 ? conflict : ok(payload?.scenarios ?? [], 'r2');
+    });
+    await runWrite(h.context, { kind: 'save', name: 'A', overrides: { x: 2 } });
+    expect(h.calls[2]?.[1]).toMatchObject({
+      scenarios: [{ name: 'A', overrides: { x: 2 } }, B],
+    });
+    expect(h.messages).toEqual([null]);
+  });
+
   it('gives up with a message after a second 412', async () => {
     const h = harness(loaded([], 'missing'), (method) =>
       method === 'GET' ? ok([A], 'r1') : conflict,

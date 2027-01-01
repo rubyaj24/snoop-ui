@@ -126,6 +126,41 @@ export function applyChange(
   }
 }
 
+/** `name (2)`, `name (3)`, ... the first one not taken, kept within the name limit. */
+export function freeCopyName(list: readonly Scenario[], name: string): string {
+  const taken = new Set(list.map((item) => item.name));
+  for (let n = 2; ; n += 1) {
+    const suffix = ` (${n})`;
+    const candidate = `${name.slice(0, MAX_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+/**
+ * Replaying a save on a list that changed underneath it: when the same name
+ * now holds different overrides than the list the user saw, the newer scenario
+ * is kept and the save goes under a free `name (2)` instead of overwriting it.
+ */
+export function replayedSave(
+  seen: readonly Scenario[],
+  fresh: readonly Scenario[],
+  change: Extract<ScenarioChange, { kind: 'save' }>,
+): { change: ScenarioChange; renamedFrom: string | null } {
+  const name = cleanName(change.name);
+  const now = fresh.find((item) => item.name === name);
+  if (!name || !now || sameOverrides(now.overrides, change.overrides)) {
+    return { change, renamedFrom: null };
+  }
+  const before = seen.find((item) => item.name === name);
+  if (before && sameOverrides(before.overrides, now.overrides)) {
+    return { change, renamedFrom: null };
+  }
+  return {
+    change: { ...change, name: freeCopyName(fresh, name) },
+    renamedFrom: name,
+  };
+}
+
 /** Message for overrides skipped because the props changed since they were saved. */
 export function skippedMessage(names: readonly string[]): string {
   return `${names.length} value${names.length === 1 ? '' : 's'} not applied: ${names.join(', ')} (prop removed / wrong type)`;
