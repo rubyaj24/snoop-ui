@@ -2,9 +2,10 @@ import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { parseMeasuredPayload } from '../runtime/protocol.js';
-import type { SweepConfig } from '../schema/config.js';
+import type { IsolationConfig, SweepConfig } from '../schema/config.js';
 import type { Framework } from '../schema/session.js';
 import { detectCapabilities } from './capabilities.js';
+import { resolveIsolation } from './isolation.js';
 import { createOriginSet, normalizeOrigin } from './origins.js';
 import type { ScanService } from './service.js';
 import { runComponentTests } from './tests.js';
@@ -38,6 +39,8 @@ export interface SnoopMiddlewareOptions {
   editor?: string;
   /** Route sweep settings exposed through `/__snoop/session`. Defaults apply when omitted. */
   sweep?: SweepConfig;
+  /** `isolation` from the config. Served, resolved against the manifest, at `/__snoop/isolation`. */
+  isolation?: IsolationConfig;
   /** Optional source of the number of connected runtime agents. */
   agents?: { agentCount(): number };
   /** Optional path to the built agent.js file (for Next.js adapter). */
@@ -182,6 +185,17 @@ export function createSnoopMiddleware(options: SnoopMiddlewareOptions): SnoopMid
         return;
       case `${API_PREFIX}/manifest`:
         sendJson(res, req, 200, options.service.getSnapshot().manifest);
+        return;
+      case `${API_PREFIX}/isolation`:
+        sendJson(
+          res,
+          req,
+          200,
+          resolveIsolation(
+            options.service.getSnapshot().manifest,
+            options.isolation ?? { providers: [], components: {} },
+          ),
+        );
         return;
       case `${API_PREFIX}/styles`:
         sendJson(res, req, 200, options.service.getStyles());

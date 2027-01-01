@@ -23,21 +23,108 @@ export default defineConfig({
 
 ## Options
 
-| Option               | Default                                        | Purpose                                                                                                                       |
-| -------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `include`            | `src/**/*.{jsx,tsx}`                           | Files to scan for components                                                                                                  |
+| Option               | Default                                                                          | Purpose                                                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `include`            | `src/**/*.{jsx,tsx}`                                                             | Files to scan for components                                                                                                  |
 | `exclude`            | build output, tests, stories, `node_modules`, Snoop's `*.snoop.tsx` canvas route | Files to skip                                                                                                                 |
-| `tokens`             | all scanned CSS                                | Extra token files; CSS custom properties are discovered anyway                                                                |
-| `tolerance.px`       | `1`                                            | Near-match tolerance for length values                                                                                        |
-| `layoutProximity.px` | `10`                                           | Minimum gap between measured elements before `layout/proximity` fires                                                         |
-| `baseline`           | `.snoop/baseline.json`                         | Known-issue fingerprints, hidden by default. Must be a `.json` file under `.snoop/`; see [Baseline](rules/README.md#baseline) |
-| `basePath`           | `/ui`                                          | Dashboard path; change it if your app owns `/ui`                                                                              |
-| `appUrl`             | `/`                                            | App URL loaded in the dashboard iframe                                                                                        |
-| `rules`              | rule defaults                                  | Per-rule `off`, `info`, `warning`, or `error`                                                                                 |
-| `extractCandidate`   | see the rule page                              | Thresholds and page globs for [`component/extract-candidate`](rules/component/extract-candidate.md)                           |
-| `sweep`              | `{ routes: [], maxRoutes: 20, settleMs: 800 }` | Route sweep: routes to measure (each starts with `/`), the route cap (max 100), and settle time in ms (100 to 10000)          |
-| `editor`             | system default                                 | Optional editor link template                                                                                                 |
-| `providers`          | unset                                          | Reserved for isolated-preview providers (roadmap 0.7); not used yet                                                           |
+| `tokens`             | all scanned CSS                                                                  | Extra token files; CSS custom properties are discovered anyway                                                                |
+| `tolerance.px`       | `1`                                                                              | Near-match tolerance for length values                                                                                        |
+| `layoutProximity.px` | `10`                                                                             | Minimum gap between measured elements before `layout/proximity` fires                                                         |
+| `baseline`           | `.snoop/baseline.json`                                                           | Known-issue fingerprints, hidden by default. Must be a `.json` file under `.snoop/`; see [Baseline](rules/README.md#baseline) |
+| `basePath`           | `/ui`                                                                            | Dashboard path; change it if your app owns `/ui`                                                                              |
+| `appUrl`             | `/`                                                                              | App URL loaded in the dashboard iframe                                                                                        |
+| `rules`              | rule defaults                                                                    | Per-rule `off`, `info`, `warning`, or `error`                                                                                 |
+| `extractCandidate`   | see the rule page                                                                | Thresholds and page globs for [`component/extract-candidate`](rules/component/extract-candidate.md)                           |
+| `sweep`              | `{ routes: [], maxRoutes: 20, settleMs: 800 }`                                   | Route sweep: routes to measure (each starts with `/`), the route cap (max 100), and settle time in ms (100 to 10000)          |
+| `editor`             | system default                                                                   | Optional editor link template                                                                                                 |
+| `isolation`          | `{ providers: [], components: {} }`                                              | Wrappers and mock data for the isolated canvas; see [Isolation providers and fixtures](#isolation-providers-and-fixtures)     |
+
+## Isolation providers and fixtures
+
+Components that read context, a router or a query client fail when rendered
+alone. Snoop finds these needs by reading your source (no code is run), and
+`isolation` tells the canvas which wrappers to put around a component and which
+mock values to pass.
+
+```ts
+export default defineConfig({
+  isolation: {
+    // Outermost first. Applied to every isolated component.
+    providers: [
+      { module: './src/test/providers', export: 'QueryClientProvider' },
+      {
+        module: './src/test/providers',
+        export: 'ThemeWrapper',
+        name: 'ThemeProvider',
+        props: { mode: 'light' },
+      },
+    ],
+    components: {
+      // Key: component id, `file#Name`, file path, or bare name (most specific wins).
+      'src/components/PostCard.tsx#PostCard': {
+        providers: ['ThemeProvider'], // 'all' (default), 'none', or names
+        extraProviders: [{ module: './src/test/providers', export: 'MemoryRouter' }],
+        fixtures: {
+          post: { module: './src/test/fixtures', export: 'post' },
+          limit: { value: 5 },
+        },
+      },
+    },
+  },
+});
+```
+
+| Field                            | Meaning                                                                                               |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `providers[].module`             | Module specifier resolved from the project root, or a package name                                    |
+| `providers[].export`             | Export name; `default` (the default) selects the default export                                       |
+| `providers[].name`               | Label, and the name matched against the wrapper a detected need hints at. Defaults to the export name |
+| `providers[].props`              | JSON props passed to the wrapper                                                                      |
+| `components[key].providers`      | `all`, `none`, or a list of provider names, kept in configured order                                  |
+| `components[key].extraProviders` | Wrappers added inside the configured ones for this component only                                     |
+| `components[key].fixtures[prop]` | Mock value for a prop: `{ value }` (JSON) or `{ module, export }`                                     |
+
+Wrappers nest in list order. A provider module can only be imported by the
+canvas, so config holds references and JSON, never functions.
+
+### Detection and limitations
+
+Each component gets static `isolation` data in the manifest, omitted when it
+needs nothing and has no limitation:
+
+- `needs[]`: `{ symbol, kind, confidence, evidence, provider? }`. `kind` is
+  `context`, `hook`, `router`, `store` or `theme`. `EXTRACTED` comes from
+  `useContext(X)`, `<X.Consumer>`, or a hook imported from a known package
+  (TanStack Query, react-redux, react-router, next/navigation, next-themes,
+  styled-components, emotion, MUI, react-intl, react-i18next). `INFERRED` is a
+  hook imported from a local file whose name looks like a provider hook
+  (`useTheme`, `useAuth`, `useStore`, ...). `evidence` reads `useQuery() · File.tsx:12`.
+  `provider` is a hint, for example `ThemeContext` suggests `ThemeProvider`.
+- `limitation`: `async-server-component` and `server-only` (`EXTRACTED`), or
+  `route-file` (`INFERRED`, Next.js `app/**/page|layout|...`). A limited
+  component cannot be isolated; the dashboard points to the App view.
+
+`GET /__snoop/isolation` returns the resolved report:
+
+```json
+{
+  "providers": [{ "module": "...", "export": "...", "name": "...", "props": {} }],
+  "summary": { "supported": 15, "wrappers": 1, "limited": 1 },
+  "components": {
+    "cmp:src/TrendsPanel.tsx#TrendsPanel": {
+      "status": "wrappers",
+      "providers": [],
+      "needs": [{ "symbol": "useQuery", "covered": true }],
+      "fixtures": {}
+    }
+  },
+  "unmatchedKeys": []
+}
+```
+
+`status` is `supported`, `wrappers` or `limited`. `needs[].covered` is `true`
+when an applied wrapper's name equals the `provider` hint, `false` when none
+does, and `null` when there is no hint.
 
 ## Editor links
 

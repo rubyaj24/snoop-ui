@@ -53,14 +53,64 @@ export const SweepSchema = z.object({
 });
 export type SweepConfig = z.output<typeof SweepSchema>;
 
+/**
+ * A wrapper component the canvas renders around the selected component, for
+ * example `QueryClientProvider` or a theme provider. Providers nest in list
+ * order: the first entry is the outermost wrapper.
+ */
+export const IsolationProviderSchema = z.object({
+  /** Module specifier, resolved from the project root: `./src/test/providers` or a package name. */
+  module: z.string().min(1),
+  /** Export name. `default` selects the default export. */
+  export: z.string().min(1).default('default'),
+  /** Label shown in the dashboard. Defaults to the export name. Also used to match detected needs. */
+  name: z.string().min(1).optional(),
+  /** JSON-able props passed to the wrapper. */
+  props: z.record(z.string(), z.json()).default({}),
+});
+export type IsolationProvider = z.output<typeof IsolationProviderSchema>;
+
+/** Mock data for one prop: an inline JSON value, or an export from a module. */
+export const IsolationFixtureSchema = z.union([
+  z.object({ value: z.json() }),
+  z.object({
+    module: z.string().min(1),
+    export: z.string().min(1).default('default'),
+  }),
+]);
+export type IsolationFixture = z.output<typeof IsolationFixtureSchema>;
+
+export const IsolationComponentSchema = z.object({
+  /**
+   * Which configured providers wrap this component: `all` (default), `none`,
+   * or a list of provider names, kept in their configured order.
+   */
+  providers: z.union([z.enum(['all', 'none']), z.array(z.string().min(1))]).default('all'),
+  /** Extra wrappers applied inside the configured ones, for this component only. */
+  extraProviders: z.array(IsolationProviderSchema).default([]),
+  /** Mock values keyed by prop name. Used as the default preview props. */
+  fixtures: z.record(z.string(), IsolationFixtureSchema).default({}),
+});
+export type IsolationComponent = z.output<typeof IsolationComponentSchema>;
+
+export const IsolationSchema = z.object({
+  /** Ordered wrappers applied to every isolated component. */
+  providers: z.array(IsolationProviderSchema).default([]),
+  /**
+   * Per-component overrides. The key is a component id (`cmp:src/Card.tsx#Card`),
+   * a `file#Name` pair (`src/Card.tsx#Card`), a file path, or a bare component name.
+   * The most specific match wins, in that order.
+   */
+  components: z.record(z.string().min(1), IsolationComponentSchema).default({}),
+});
+export type IsolationConfig = z.output<typeof IsolationSchema>;
+
 export const ConfigSchema = z.object({
   include: z.array(z.string()).default([...DEFAULT_INCLUDE]),
   exclude: z.array(z.string()).default([...DEFAULT_EXCLUDE]),
   tokens: z.array(z.string()).default([]),
-  /**
-   * Reserved for isolated-preview providers (roadmap 0.7). Not read yet.
-   */
-  providers: z.string().optional(),
+  /** Wrappers and mock data for the isolated component canvas. */
+  isolation: IsolationSchema.default({ providers: [], components: {} }),
   tolerance: z
     .object({
       px: z.number().nonnegative(),

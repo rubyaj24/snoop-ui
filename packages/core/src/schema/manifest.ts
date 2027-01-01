@@ -10,6 +10,49 @@ export const PropSchema = z.object({
 });
 export type Prop = z.infer<typeof PropSchema>;
 
+export const IsolationNeedKindSchema = z.enum(['context', 'hook', 'router', 'store', 'theme']);
+export type IsolationNeedKind = z.infer<typeof IsolationNeedKindSchema>;
+
+/** Something a component reads that a wrapper must provide in isolation. */
+export const IsolationNeedSchema = z.object({
+  /** The context object, hook, or component the source uses, for example `ThemeContext` or `useQuery`. */
+  symbol: z.string().min(1),
+  kind: IsolationNeedKindSchema,
+  /** EXTRACTED: read directly from a `useContext(X)` call, `<X.Consumer>`, or a known library import. INFERRED: a local hook matched by name. */
+  confidence: ConfidenceSchema,
+  /** `symbol · File.tsx:line`, shown as evidence in the dashboard. */
+  evidence: z.string().min(1),
+  /** Wrapper that usually provides it, for example `QueryClientProvider`. Absent when unknown. */
+  provider: z.string().min(1).optional(),
+});
+export type IsolationNeed = z.infer<typeof IsolationNeedSchema>;
+
+export const IsolationLimitationKindSchema = z.enum([
+  'async-server-component',
+  'route-file',
+  'server-only',
+]);
+export type IsolationLimitationKind = z.infer<typeof IsolationLimitationKindSchema>;
+
+export const IsolationLimitationSchema = z.object({
+  kind: IsolationLimitationKindSchema,
+  confidence: ConfidenceSchema,
+  /** Plain-language reason, for example "Async server component: needs server data". */
+  reason: z.string().min(1),
+  evidence: z.string().min(1),
+});
+export type IsolationLimitation = z.infer<typeof IsolationLimitationSchema>;
+
+/**
+ * Static isolation analysis for one component. Omitted when the component needs
+ * nothing and has no known limitation, so most nodes carry no `isolation` field.
+ */
+export const IsolationInfoSchema = z.object({
+  needs: z.array(IsolationNeedSchema).default([]),
+  limitation: IsolationLimitationSchema.optional(),
+});
+export type IsolationInfo = z.infer<typeof IsolationInfoSchema>;
+
 export const ComponentNodeSchema = z.object({
   id: z.string().min(1),
   kind: z.literal('component'),
@@ -18,6 +61,7 @@ export const ComponentNodeSchema = z.object({
   exportName: z.string().optional(),
   loc: RangeSchema.optional(),
   props: z.array(PropSchema).default([]),
+  isolation: IsolationInfoSchema.optional(),
 });
 export type ComponentNode = z.infer<typeof ComponentNodeSchema>;
 

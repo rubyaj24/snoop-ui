@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ConfidenceSchema, PosixPathSchema, RangeSchema } from '../schema/common.js';
-import { PropSchema } from '../schema/manifest.js';
+import { IsolationNeedSchema, IsolationLimitationSchema, PropSchema } from '../schema/manifest.js';
 
 /**
  * Internal analysis produced for one source file. This shape is cached on disk,
@@ -15,6 +15,10 @@ export const ComponentAnalysisSchema = z.object({
   start: z.number().int().nonnegative(),
   end: z.number().int().nonnegative(),
   props: z.array(PropSchema),
+  /** Static provider and context needs, found by `collectIsolation`. */
+  isolationNeeds: z.array(IsolationNeedSchema).default([]),
+  /** A limitation visible in this file alone. `route-file` is added by the scanner. */
+  isolationLimitation: IsolationLimitationSchema.optional(),
 });
 export type ComponentAnalysis = z.infer<typeof ComponentAnalysisSchema>;
 
@@ -109,7 +113,7 @@ export const FileAnalysisSchema = z.object({
 });
 export type FileAnalysis = z.infer<typeof FileAnalysisSchema>;
 
-export const SCANNER_CACHE_VERSION = 6 as const;
+export const SCANNER_CACHE_VERSION = 7 as const;
 
 export const ScannerCacheSchema = z.object({
   version: z.literal(SCANNER_CACHE_VERSION),

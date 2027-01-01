@@ -189,6 +189,16 @@ export async function scanProject(options: ScanProjectOptions = {}): Promise<Sca
         ...(exportName ? { exportName } : {}),
         loc: component.loc,
         props: component.props,
+        ...(component.isolationNeeds.length > 0 || component.isolationLimitation
+          ? {
+              isolation: {
+                needs: component.isolationNeeds,
+                ...(component.isolationLimitation
+                  ? { limitation: component.isolationLimitation }
+                  : {}),
+              },
+            }
+          : {}),
       });
     }
   }

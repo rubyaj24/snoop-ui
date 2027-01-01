@@ -5,6 +5,7 @@ import type { File, JSXAttribute, Node, VariableDeclaration } from '@babel/types
 import { ERROR_CODES, builtinResolvers, parse as parseComponents } from 'react-docgen';
 import type { Documentation, PropDescriptor, TypeDescriptor } from 'react-docgen';
 import type { Prop, SourceRange } from '../schema/index.js';
+import { collectIsolation } from './isolation.js';
 import { collectJsxBlocks } from './jsx-blocks.js';
 import { sanitizeMessage } from '../utils/paths.js';
 import type {
@@ -131,6 +132,16 @@ export function analyzeFile(options: AnalyzeFileOptions): AnalyzeFileResult {
   }
 
   const components = buildComponents(docs, moduleInfo);
+  const isolation = collectIsolation(ast, file, components, imports);
+  for (const component of components) {
+    const found = isolation.get(component);
+    if (found) {
+      component.isolationNeeds = found.needs;
+      if (found.limitation) {
+        component.isolationLimitation = found.limitation;
+      }
+    }
+  }
 
   return {
     analysis: {
@@ -568,6 +579,7 @@ function buildComponents(docs: Documentation[], moduleInfo: ModuleInfo): Compone
         start: declaration.start,
         end: declaration.end,
         props: propsFromDoc(doc),
+        isolationNeeds: [],
       },
     });
   }

@@ -551,6 +551,7 @@ async function launchSnoopServer(opts: {
     basePath: opts.basePath,
     appUrl: opts.appUrl,
     sweep: config.sweep,
+    isolation: config.isolation,
     ...(config.editor ? { editor: config.editor } : {}),
     agents: wsServer,
     agentFile,

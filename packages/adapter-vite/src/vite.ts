@@ -216,6 +216,7 @@ export function snoop(options: SnoopPluginOptions = {}): Plugin[] {
             basePath,
             appUrl,
             sweep: config.sweep,
+            isolation: config.isolation,
             ...(config.editor ? { editor: config.editor } : {}),
             agents: bridge,
             serverHost: resolveServerHost(server),

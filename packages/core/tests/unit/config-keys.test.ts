@@ -6,7 +6,7 @@ import { ConfigSchema, ExtractCandidateSchema, SweepSchema } from '../../src/sch
 // Every key a user can put in snoop.config.ts must change something. A key
 // that nothing reads is either removed or explicitly reserved, in both the
 // schema and docs/config.md, so users are not told an option works.
-const RESERVED = ['providers'];
+const RESERVED: string[] = [];
 
 const repo = resolve(import.meta.dirname, '..', '..', '..', '..');
 const schemaFile = join(repo, 'packages/core/src/schema/config.ts');

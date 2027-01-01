@@ -33,3 +33,11 @@ export {
   type RunComponentTestsOptions,
   type TestRunner,
 } from './tests.js';
+export {
+  resolveIsolation,
+  type ComponentIsolation,
+  type IsolationReport,
+  type IsolationStatus,
+  type ResolvedIsolationNeed,
+  type ResolvedIsolationProvider,
+} from './isolation.js';
