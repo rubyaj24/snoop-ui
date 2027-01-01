@@ -276,7 +276,9 @@ export default function SnoopCanvas() {
             return;
           }
           // Wait briefly for the dashboard's overrides so the first render already has them.
-          channel = snoopPropsChannel(id, (next) => render(id, Component, props, storyArgs, next), 800);
+          channel = snoopPropsChannel(id, (next) => render(id, Component, props, storyArgs, next), 800, (cause) =>
+            show({ status: 'message', text: 'Could not update the component: ' + String(cause) }),
+          );
           const first = await channel.ready;
           if (!cancelled) await render(id, Component, props, storyArgs, first);
         });

@@ -22,6 +22,7 @@ function setup() {
   const listeners: ((event: { source: unknown; data: unknown }) => void)[] = [];
   const fakeWindow = {
     parent,
+    location: { origin: 'http://canvas.test' },
     addEventListener: (_: string, listener: (typeof listeners)[number]) => listeners.push(listener),
     removeEventListener: (_: string, listener: (typeof listeners)[number]) => {
       listeners.splice(listeners.indexOf(listener), 1);
@@ -35,6 +36,7 @@ function setup() {
       id: string,
       onChange: (props: Record<string, unknown>) => void,
       waitMs: number,
+      onError?: (cause: unknown) => void,
     ) => { ready: Promise<Record<string, unknown>>; dispose(): void };
     snoopReviveProps: (
       value: unknown,
@@ -99,6 +101,40 @@ describe('canvas props runtime', () => {
     send(message({ ok: true }));
     expect(await channel.ready).toEqual({ ok: true });
     expect(changes).toEqual([]);
+  });
+
+  it('rejects invalid prop names and oversized overrides', async () => {
+    const { runtime, send } = setup();
+    const changes: unknown[] = [];
+    const channel = runtime.snoopPropsChannel('c', (next) => changes.push(next), 1000);
+    send(message({ 'bad name': 1 }));
+    send(message({ big: 'x'.repeat(200_001) }));
+    send(message({ ok: true }));
+    expect(await channel.ready).toEqual({ ok: true });
+    expect(changes).toEqual([]);
+  });
+
+  it('reports a rejected later render to onError', async () => {
+    const { runtime, send } = setup();
+    const errors: unknown[] = [];
+    const channel = runtime.snoopPropsChannel(
+      'c',
+      () => Promise.reject(new Error('boom')) as unknown as void,
+      1000,
+      (cause: unknown) => errors.push(cause),
+    );
+    send(message({ a: 1 }));
+    await channel.ready;
+    send(message({ a: 2 }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(errors).toHaveLength(1);
+  });
+
+  it('posts to its own origin', () => {
+    const { runtime, posted } = setup();
+    runtime.snoopPropsChannel('c', () => undefined, 1000);
+    expect(posted[0]?.target).toBe('http://canvas.test');
   });
 
   it('stops listening after dispose', () => {

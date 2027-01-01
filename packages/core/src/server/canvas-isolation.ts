@@ -140,7 +140,7 @@ function snoopReportIsolation(componentId, result) {
       component: componentId,
       applied: result.applied,
       errors: result.errors,
-    }, '*');
+    }, window.location.origin);
   } catch {}
 }
 
@@ -172,7 +172,7 @@ async function snoopLoadStoryArgs(params) {
 // the component or a plain-language message.
 function snoopCanvasReady() {
   try {
-    window.parent.postMessage({ source: 'snoop-canvas', type: 'ready' }, '*');
+    window.parent.postMessage({ source: 'snoop-canvas', type: 'ready' }, window.location.origin);
   } catch {}
 }
 `;
@@ -184,7 +184,8 @@ function snoopCanvasReady() {
  * The dashboard posts `{ source: 'snoop-dashboard', type: 'props', component,
  * props }` to the canvas frame. `snoopPropsChannel(componentId, onChange,
  * waitMs)` announces `props-ready`, resolves with the first overrides (or `{}`
- * after `waitMs`), then calls `onChange(overrides)` for each later message.
+ * after `waitMs`), then calls `onChange(overrides)` for each later message (a rejection goes to
+ * `onError`). Messages with invalid prop names or over 200 kB are ignored.
  * A `{ "$snoopFn": true }` value becomes a stub that reports its calls back to
  * the dashboard as `{ source: 'snoop-canvas', type: 'call', ... }`. Nothing
  * from the message is evaluated: values are copied as data.
@@ -245,13 +246,22 @@ function snoopParsePropsMessage(data, componentId) {
   if (!snoopIsPlainObject(data)) return undefined;
   if (data.source !== 'snoop-dashboard' || data.type !== 'props') return undefined;
   if (data.component !== componentId || !snoopIsPlainObject(data.props)) return undefined;
+  var names = Object.keys(data.props);
+  for (var i = 0; i < names.length; i++) {
+    if (!/^[A-Za-z_$][\\w$-]*$/.test(names[i])) return undefined;
+  }
+  try {
+    if (JSON.stringify(data.props).length > 200000) return undefined;
+  } catch (ignored) {
+    return undefined;
+  }
   return data.props;
 }
 
-function snoopPropsChannel(componentId, onChange, waitMs) {
+function snoopPropsChannel(componentId, onChange, waitMs, onError) {
   function post(message) {
     try {
-      window.parent.postMessage(Object.assign({ source: 'snoop-canvas', component: componentId }, message), '*');
+      window.parent.postMessage(Object.assign({ source: 'snoop-canvas', component: componentId }, message), window.location.origin);
     } catch (ignored) {}
   }
   function emit(prop, args) {
@@ -260,7 +270,9 @@ function snoopPropsChannel(componentId, onChange, waitMs) {
   var first = true;
   var settle;
   var ready = new Promise(function (resolve) { settle = resolve; });
-  var timer = setTimeout(function () { if (first) { first = false; settle({}); } }, waitMs);
+  // Without a dashboard (the canvas is its own top window) nothing can reply, so do not wait.
+  var framed = window.parent !== window;
+  var timer = setTimeout(function () { if (first) { first = false; settle({}); } }, framed ? waitMs : 0);
   function onMessage(event) {
     if (event.source !== window.parent) return;
     var props = snoopParsePropsMessage(event.data, componentId);
@@ -271,7 +283,12 @@ function snoopPropsChannel(componentId, onChange, waitMs) {
       clearTimeout(timer);
       settle(overrides);
     } else {
-      onChange(overrides);
+      try {
+        var result = onChange(overrides);
+        if (result && typeof result.catch === 'function') result.catch(function (cause) { if (onError) onError(cause); });
+      } catch (cause) {
+        if (onError) onError(cause);
+      }
     }
   }
   window.addEventListener('message', onMessage);

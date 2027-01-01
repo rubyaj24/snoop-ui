@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { RefObject } from 'preact';
-import { parseCanvasEvent } from '@snoopui/core/runtime/canvas-protocol.js';
+import { isCanvasPropsMessage, parseCanvasEvent } from '@snoopui/core/runtime/canvas-protocol.js';
 import {
   appendCall,
   overrideCount,
@@ -46,7 +46,8 @@ export function useCanvasProps(
     if (!isActive || !id || !frame?.contentWindow) return;
     try {
       const origin = new URL(frame.src, window.location.href).origin;
-      frame.contentWindow.postMessage(propsMessage(id, current[id]), origin);
+      const message = propsMessage(id, current[id]);
+      if (isCanvasPropsMessage(message)) frame.contentWindow.postMessage(message, origin);
     } catch {
       // The frame is navigating; the canvas asks again once it loads.
     }

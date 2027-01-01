@@ -141,7 +141,8 @@ component mounts:
    component. Each receives its `props` and the component as `children`.
 3. Fixtures supply the component's initial props. Props layer as
    placeholders and source defaults, then fixtures, then the args of the
-   active Storybook story, then the prop overrides from the Properties panel,
+   active Storybook story (which win over an explicit `props=` URL value of the
+   same name), then the prop overrides from the Properties panel,
    which win over a fixture or story arg of the same name.
    Overrides are a dashboard preview: they are never written to
    `snoop.config.ts` or to source, so a fixture is the way to keep a value.

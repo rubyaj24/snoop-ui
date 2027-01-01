@@ -350,7 +350,9 @@ async function mount() {
       return run;
     };
     // Wait briefly for the dashboard's overrides so the first render already has them.
-    const channel = snoopPropsChannel(componentId, render, 800);
+    const channel = snoopPropsChannel(componentId, render, 800, function (cause) {
+      showError('Could not update the component: ' + String(cause));
+    });
     await render(await channel.ready);
   } catch (cause) {
     showError('Could not load the component: ' + String(cause));
