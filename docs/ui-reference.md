@@ -19,7 +19,7 @@ Reference for the Snoop dashboard UI (`/ui`). The dashboard is built with Preact
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-There is no footer status bar. Its connection, app-connected, scan status, and cached-file information lives in the header. The screenshots and GIFs under `docs/assets` were captured before this layout and may not match it exactly.
+The only footer is a one-line isolation summary (see [Providers and isolation](#providers-and-isolation)). Connection, app-connected, scan status, and cached-file information lives in the header. The screenshots and GIFs under `docs/assets` were captured before this layout and may not match it exactly.
 
 ---
 
@@ -180,7 +180,7 @@ The Inspector header shows the selected component name, its kinds, and usage onc
 
 | Section        | Sub-views and content                                                                                                                               |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Properties** | Props (declared props from react-docgen, runtime values) and States (pseudo-states and the viewport control)                                        |
+| **Properties** | Props (declared props from react-docgen, runtime values), States (pseudo-states and the viewport control) and Providers (wrappers and context)      |
 | **Appearance** | Styles (computed styles with provenance and the box model), Cascade, Impact, and Tokens (design token foundations with the color/typography filter) |
 
 ### States tab
@@ -193,6 +193,18 @@ The Inspector header shows the selected component name, its kinds, and usage onc
 | **Quality** | Per-component issues, with buttons that open the drawer on Diagnostics or Test results. **Copy for agent** copies the findings as a plain-text brief (code, severity, confidence, location, suggested fix, routes) to paste into a coding agent or an issue; nothing is sent anywhere |
 
 Impact attributes a rule to components through CSS Modules and selectors that contain the component name. Tailwind v4 utility classes (such as `bg-brand`) are not attributed to the components that use them, so a token used only through utilities can show fewer affected components than it has. Tokens referenced from another token's definition count as used.
+
+### Providers and isolation
+
+Reads `GET /__snoop/isolation`, which combines the scanner's static analysis with `isolation` in `snoop.config.ts` (see [config](config.md)).
+
+- **Status bar** (Canvas view, above the stage): `✓ Isolated` or `✓ Isolated with wrappers` with the wrapper chain, outermost first (`ThemeProvider → DataProvider`). A component that cannot mount shows `⚠ Cannot be isolated`. The stage carries a `Wrappers applied` badge when wrappers are in use.
+- **Properties, Providers** ("Providers and context"): one card per applied wrapper with `Applied · n/m` (its position in the chain) and the evidence of the detected needs it covers (`useQuery() · TrendsPanel.tsx:12`). A wrapper the canvas could not load reads `Failed` with the error; the canvas still renders without it. A detected need that no wrapper covers shows `Not configured`. A `Router` card reads `Not needed` unless a router need was detected. `View configuration · snoop.config.ts` expands to the matching override, the wrappers and the fixtures.
+- **Limitation card:** for an async server component, a route file or a `server-only` module, the card explains why it cannot mount in Canvas and offers **Use App view**, which switches to the App view.
+- **Explorer marker:** a `⚠` on the row of each component that cannot be isolated.
+- **Footer:** `Isolation: N supported · N with wrappers · N limited`.
+
+Detected needs are labelled Extracted or Inferred. Only the canvas's own report (a `postMessage` from the canvas frame) decides whether a wrapper loaded.
 
 ### Usages
 
