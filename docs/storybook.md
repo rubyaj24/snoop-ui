@@ -87,9 +87,11 @@ shows and copies the command. It starts no process and writes no file;
 approving means you run the command yourself in the project root. The next
 scan picks up the new stories.
 
-Story files do not need to be part of the component scan. The default
-`exclude` skips `*.stories.*`, and story discovery does not depend on
-`include` or `exclude`.
+Story discovery does not depend on `include` or `exclude`. Story files do not
+need to be part of the component scan: the default `exclude` skips
+`*.stories.*`. If you use the `*.story.*` naming, add
+`'**/*.story.{js,jsx,ts,tsx}'` to `exclude` so those files are not listed as
+components.
 
 ## Manifest
 
