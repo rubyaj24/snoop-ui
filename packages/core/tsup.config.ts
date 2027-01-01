@@ -19,6 +19,8 @@ export default defineConfig({
     'src/utils/paths.ts',
     'src/scanner/containment.ts',
     'src/styles/provenance.ts',
+    'src/edits/index.ts',
+    'src/edits/locate.ts',
   ],
   format: ['esm'],
   dts: true,
