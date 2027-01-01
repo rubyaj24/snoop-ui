@@ -15,6 +15,8 @@ import { findingKey } from './sweep.js';
 import { detailWaitMessage, waitingForPreview, type DetailWait } from './stuck.js';
 import { RouteChips } from './drawer.js';
 import { StatesPanel } from './states-panel.js';
+import { PropControls } from './prop-controls.js';
+import type { CanvasPropsApi } from './use-canvas-props.js';
 import { CascadeView } from './cascade-view.js';
 import { ImpactView } from './impact-view.js';
 import type { ViewMode } from './types.js';
@@ -75,6 +77,10 @@ export interface InspectorProps {
   isolationLoaded: boolean;
   canvasResult: CanvasIsolationResult | null;
   onUseAppView(): void;
+  /** Prop overrides for the isolated canvas (preview only). */
+  propOverrides: CanvasPropsApi;
+  /** Placeholder props the canvas URL already carries. */
+  canvasPlaceholders: Readonly<Record<string, unknown>> | undefined;
 }
 
 export function Inspector({
@@ -125,6 +131,8 @@ export function Inspector({
   isolationLoaded,
   canvasResult,
   onUseAppView,
+  propOverrides,
+  canvasPlaceholders,
 }: InspectorProps) {
   const state = selectionState(selected !== null, activeDetail !== null);
   const section = sectionForTab(inspectorTab) ?? 'properties';
@@ -182,23 +190,14 @@ export function Inspector({
             <div class="muted-note">Select a component to see its props.</div>
           ) : (
             <>
-              <span class="section-title">Declared props</span>
-              {selected.props.length === 0 ? (
-                <div class="muted-note">{selected.name} takes no declared props.</div>
-              ) : (
-                selected.props.map((prop) => (
-                  <div class="style-declaration" key={prop.name}>
-                    <div class="decl-header">
-                      <span class="decl-label">{prop.name}</span>
-                      <span class="decl-value">{prop.required ? 'required' : 'optional'}</span>
-                    </div>
-                    {prop.type && <span class="decl-token">{prop.type}</span>}
-                    {prop.defaultValue !== undefined && (
-                      <span class="decl-source">Default · {prop.defaultValue}</span>
-                    )}
-                  </div>
-                ))
-              )}
+              <PropControls
+                selected={selected}
+                isolation={isolation}
+                placeholders={canvasPlaceholders}
+                classes={activeDetail?.classes ?? []}
+                api={propOverrides}
+                canvasActive={viewMode === 'canvas'}
+              />
               <span class="section-title">Runtime</span>
               {activeDetail ? (
                 <div class="style-declaration">

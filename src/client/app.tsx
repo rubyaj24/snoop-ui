@@ -86,6 +86,7 @@ import {
 import { Inspector } from './inspector.js';
 import { Drawer } from './drawer.js';
 import { canvasAvailable, selectDrawerTab, type DrawerTab } from './workspace-layout.js';
+import { useCanvasProps } from './use-canvas-props.js';
 import { canvasPropsNotice, canvasUrlFor, planCanvasProps } from './canvas-props.js';
 import { editorLink } from './editor-link.js';
 import {
@@ -733,6 +734,7 @@ export function App() {
     () => (selected ? planCanvasProps(selected.props, selected.name) : null),
     [selected],
   );
+  const propOverrides = useCanvasProps(iframeRef, viewMode === 'canvas', selectedId);
   const canvasUrl = canvasUrlFor(session?.canvasUrl ?? CANVAS_PATH, selectedId, canvasProps);
   // The Storybook tab renders the selected story through the same canvas: the
   // story's literal args travel in the canvas `props` parameter.
@@ -1432,6 +1434,8 @@ export function App() {
                   canvasResult && canvasResult.component === selectedId ? canvasResult : null
                 }
                 onUseAppView={() => setViewMode('inspector')}
+                propOverrides={propOverrides}
+                canvasPlaceholders={canvasProps?.props}
               />
             </div>
             <PanelRail

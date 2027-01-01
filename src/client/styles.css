@@ -3228,3 +3228,120 @@ a.story-source:hover {
 .story-availability-row:hover {
   color: var(--text-accent);
 }
+
+
+/* Props and data controls (preview only, source is never written) */
+.prop-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prop-controls-head,
+.prop-card-head,
+.prop-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.prop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+
+.prop-type {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+code.prop-type {
+  font-family: var(--mono);
+}
+
+.prop-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+textarea.prop-input {
+  resize: vertical;
+}
+
+.prop-input[aria-invalid='true'] {
+  border-color: var(--status-error);
+}
+
+.prop-error {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--status-error-text);
+}
+
+.prop-switch,
+.prop-function {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.prop-reset {
+  align-self: flex-start;
+}
+
+.variant-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.variant-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.variant-chip {
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--action-tint);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.variant-chip.is-active {
+  background: var(--action-primary);
+  color: var(--text-on-action);
+}
+
+.variant-chip:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 2px;
+}
+
+.prop-calls {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 18px;
+}
