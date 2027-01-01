@@ -265,7 +265,7 @@ export function Workspace({
             Compare states
           </button>
           <span class="compare-hint">
-            {compare.tiles.length - 1} selected · Default available in Preview one
+            {compare.tiles.length} selected · Default available in Preview one
           </span>
         </div>
       )}
@@ -310,7 +310,7 @@ export function Workspace({
       )}
 
       <div class="live-canvas">
-        {status?.stageBadge && <span class="stage-badge">{status.stageBadge}</span>}
+        {status?.stageBadge && !comparing && <span class="stage-badge">{status.stageBadge}</span>}
         {storybookActive && storybook?.stage ? (
           <div class="story-stage">{storybook.stage}</div>
         ) : comparing && compare ? (
@@ -319,6 +319,8 @@ export function Workspace({
               src={compare.src}
               componentId={compare.componentId}
               tiles={compare.tiles}
+              unfilled={compare.unfilled}
+              badge={status?.stageBadge ?? undefined}
             />
           </div>
         ) : session ? (

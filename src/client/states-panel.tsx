@@ -14,14 +14,6 @@ import {
 } from './states-model.js';
 import { MAX_COMPARE_STATES, sourceLabelOf } from './states-detect.js';
 import type { CompareStatesApi } from './use-compare-states.js';
-import type { ScenariosProps } from './scenarios-ui.js';
-import { lazyView } from './lazy-view.js';
-import type { ScenariosApi } from './use-scenarios.js';
-
-const ScenariosCard = lazyView<ScenariosProps>(
-  () => import('./scenarios-ui.js').then((m) => m.ScenariosCard),
-  'saved scenarios',
-);
 
 const PSEUDO_LABELS: Record<PseudoState, string> = {
   hover: ':hover',
@@ -49,8 +41,6 @@ interface StatesPanelProps {
   currentViewport: number;
   /** Reproducible states of the selected component. */
   compare?: CompareStatesApi;
-  /** Saved scenarios of the selected component (canvas view only). */
-  scenarios?: ScenariosApi | undefined;
 }
 
 export function StatesPanel({
@@ -60,7 +50,6 @@ export function StatesPanel({
   onViewportChange,
   currentViewport,
   compare,
-  scenarios,
 }: StatesPanelProps) {
   const [forced, setForced] = useState<ForcedStates>({});
   const [customWidth, setCustomWidth] = useState<string>('');
@@ -94,12 +83,7 @@ export function StatesPanel({
     [onViewportChange],
   );
 
-  const reproducible = (
-    <>
-      {compare ? <ReproducibleStates compare={compare} /> : null}
-      {scenarios ? <ScenariosCard scenarios={scenarios} /> : null}
-    </>
-  );
+  const reproducible = compare ? <ReproducibleStates compare={compare} /> : null;
 
   if (!firstSrc) {
     return (
@@ -250,6 +234,12 @@ function ReproducibleStates({ compare }: { compare: CompareStatesApi }) {
           <span class="state-source is-pseudo">Pseudo</span>
         </li>
       </ul>
+      {compare.checked[0] && (
+        <p class="states-description" data-testid="states-hint">
+          {compare.checked[0].label} is selected for inspection. Checks show which states are in the
+          comparison.
+        </p>
+      )}
       {unreproducible.length > 0 && (
         <>
           <h4 class="state-subhead">Cannot be reproduced</h4>

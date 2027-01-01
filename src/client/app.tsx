@@ -800,8 +800,14 @@ export function App() {
     }
     setFailedStory(null);
   }, [selectedId]);
+  // Compare states shows the missing-props note per tile instead of one banner.
+  const comparingStates =
+    viewMode === 'canvas' &&
+    !storybookActive &&
+    compare.mode === 'compare' &&
+    compare.detection.states.length > 0;
   const propsNotice =
-    viewMode === 'canvas'
+    viewMode === 'canvas' && !comparingStates
       ? storybookActive
         ? activeStory
           ? skippedArgsNotice(activeStory.story)
@@ -1377,6 +1383,7 @@ export function App() {
                       componentId: selectedId,
                       src: canvasUrl,
                       tiles: compareTiles(compare.checked, propOverrides.overrides),
+                      unfilled: canvasProps?.unfilled ?? [],
                     }
                   : undefined
               }

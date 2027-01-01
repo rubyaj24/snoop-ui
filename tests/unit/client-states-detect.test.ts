@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Prop } from '@snoopui/core/schema/manifest.js';
 import {
   checkedStates,
+  compareTiles,
+  orderStates,
+  stateRank,
   detectStates,
   ERROR_MESSAGE,
   toggleChecked,
@@ -134,21 +137,64 @@ describe('compare selection', () => {
   it('defaults to the first four and never exceeds four', () => {
     expect(checkedStates(detected, undefined).map((s) => s.id)).toEqual([
       'loading',
-      'disabled',
       'error',
       'empty',
+      'disabled',
     ]);
     expect(toggleChecked(detected, undefined, 'selected')).toHaveLength(4);
   });
 
   it('toggles a checked state off and on', () => {
     const off = toggleChecked(detected, undefined, 'loading');
-    expect(off).toEqual(['disabled', 'error', 'empty']);
+    expect(off).toEqual(['error', 'empty', 'disabled']);
     expect(toggleChecked(detected, off, 'selected')).toEqual([
-      'disabled',
       'error',
       'empty',
+      'disabled',
       'selected',
     ]);
+  });
+});
+
+describe('state order and compare tiles', () => {
+  it('lists Loading, Error, Empty, Disabled first, then the rest', () => {
+    const { states } = detectStates([
+      prop('disabled', 'boolean'),
+      prop('isOpen', 'boolean'),
+      prop('items', 'string[]'),
+      prop('error', 'string'),
+      prop('loading', 'boolean'),
+    ]);
+    expect(states.map((state) => state.id)).toEqual([
+      'loading',
+      'error',
+      'empty:items',
+      'disabled',
+      'open',
+    ]);
+  });
+
+  it('ranks unknown ids after the leading four and keeps detection order', () => {
+    expect(stateRank('loading')).toBe(0);
+    expect(stateRank('empty:items')).toBe(2);
+    expect(orderStates([{ id: 'b' }, { id: 'a' }, { id: 'loading' }]).map((s) => s.id)).toEqual([
+      'loading',
+      'b',
+      'a',
+    ]);
+  });
+
+  it('builds one tile per checked state with no forced Default tile', () => {
+    const { states } = detectStates([
+      prop('loading', 'boolean'),
+      prop('error', 'string'),
+      prop('empty', 'boolean'),
+      prop('disabled', 'boolean'),
+      prop('selected', 'boolean'),
+    ]);
+    const tiles = compareTiles(checkedStates(states, undefined), { title: 'Hi' });
+    expect(tiles.map((tile) => tile.id)).toEqual(['loading', 'error', 'empty', 'disabled']);
+    expect(tiles[0]?.props).toEqual({ title: 'Hi', loading: true });
+    expect(compareTiles([], {})).toEqual([]);
   });
 });

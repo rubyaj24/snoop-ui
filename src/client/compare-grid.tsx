@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { isCanvasPropsMessage, parseCanvasEvent } from '@snoopui/core/runtime/canvas-protocol.js';
 import { propsMessage } from './prop-controls-model.js';
+import { missingForTile, selectedTileId, tileFrameHeight } from './compare-model.js';
 import type { CompareTile } from './states-detect.js';
 
 export interface CompareGridProps {
@@ -8,6 +9,10 @@ export interface CompareGridProps {
   src: string;
   componentId: string;
   tiles: readonly CompareTile[];
+  /** Required props no placeholder could fill; a tile shows them only when its state lacks them. */
+  unfilled?: readonly string[];
+  /** Wrapper badge of the isolation status, shown in the header so it never overlaps the count. */
+  badge?: string | undefined;
 }
 
 /**
@@ -15,18 +20,24 @@ export interface CompareGridProps {
  * its state's prop overrides through the existing `props` message, answered
  * to that frame's own `props-ready`. Nothing is written anywhere.
  */
-export function CompareGrid({ src, componentId, tiles }: CompareGridProps) {
-  const [picked, setPicked] = useState(tiles[0]?.id ?? 'default');
-  const selected = tiles.some((tile) => tile.id === picked) ? picked : (tiles[0]?.id ?? '');
+export function CompareGrid({ src, componentId, tiles, unfilled = [], badge }: CompareGridProps) {
+  const [picked, setPicked] = useState(tiles[0]?.id ?? '');
+  const selected = selectedTileId(tiles, picked);
   return (
     <section class="compare-grid" aria-label="Compare states">
       <header class="compare-head">
         <h3>Compare states</h3>
-        <span class="chip-count">{tiles.length - 1} selected</span>
+        <span class="compare-head-meta">
+          {badge && <span class="stage-badge is-inline">{badge}</span>}
+          <span class="chip-count">{tiles.length} selected</span>
+        </span>
       </header>
       <p class="muted-note">
         Pick a tile to inspect it. Each tile is the same component with one state's props.
       </p>
+      {tiles.length === 0 && (
+        <p class="muted-note">Check at least one state in the States tab to compare.</p>
+      )}
       <div class="compare-tiles">
         {tiles.map((tile) => (
           <CompareTileView
@@ -34,6 +45,7 @@ export function CompareGrid({ src, componentId, tiles }: CompareGridProps) {
             src={src}
             componentId={componentId}
             tile={tile}
+            missing={missingForTile(unfilled, tile)}
             selected={tile.id === selected}
             onPick={() => setPicked(tile.id)}
           />
@@ -47,16 +59,19 @@ function CompareTileView({
   src,
   componentId,
   tile,
+  missing,
   selected,
   onPick,
 }: {
   src: string;
   componentId: string;
   tile: CompareTile;
+  missing: readonly string[];
   selected: boolean;
   onPick(): void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = useState<number | undefined>(undefined);
   const latest = useRef(tile.props);
   latest.current = tile.props;
 
@@ -76,7 +91,9 @@ function CompareTileView({
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
       const message = parseCanvasEvent(event.data);
-      if (message?.type === 'props-ready' && message.component === componentId) post();
+      if (message?.component !== componentId) return;
+      if (message.type === 'props-ready') post();
+      else if (message.type === 'size') setHeight(message.height);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -90,20 +107,31 @@ function CompareTileView({
       data-testid="compare-tile"
       data-state={tile.id}
     >
-      <div class="compare-tile-head">
+      <button
+        type="button"
+        class="compare-tile-head"
+        onClick={onPick}
+        aria-pressed={selected}
+        title={`Inspect the ${tile.label} state`}
+      >
         <strong>{tile.label}</strong>
         <span class="compare-source">{tile.sourceLabel}</span>
-      </div>
+        {selected && <span class="compare-selected">Selected</span>}
+      </button>
+      {missing.length > 0 && (
+        <p class="compare-missing" role="note">
+          Missing required props: {missing.join(', ')}.
+        </p>
+      )}
       <iframe
         ref={frame}
         class="compare-frame"
+        style={{ height: `${tileFrameHeight(height)}px` }}
         title={`${tile.label} state preview`}
         src={src}
         loading="lazy"
+        scrolling="no"
       />
-      <button type="button" class="compare-pick" onClick={onPick} aria-pressed={selected}>
-        {selected ? 'Selected' : `Select ${tile.label}`}
-      </button>
     </div>
   );
 }

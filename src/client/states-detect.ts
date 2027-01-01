@@ -33,7 +33,7 @@ export interface StateDetection {
   unreproducible: UnreproducibleState[];
 }
 
-/** The compare grid shows the default plus this many states. */
+/** The compare grid shows at most this many states. */
 export const MAX_COMPARE_STATES = 4;
 
 export const ERROR_MESSAGE = 'Something went wrong';
@@ -221,7 +221,25 @@ export function detectStates(
     });
   }
 
-  return { states, unreproducible };
+  return { states: orderStates(states), unreproducible };
+}
+
+/** The four common states lead, in this order; everything else follows in detection order. */
+const LEADING_ORDER = ['loading', 'error', 'empty', 'disabled'] as const;
+
+/** Rank of a state id: its leading family, or after them all. `empty:items` ranks as `empty`. */
+export function stateRank(id: string): number {
+  const head = id.split(':')[0] ?? id;
+  const index = (LEADING_ORDER as readonly string[]).indexOf(head);
+  return index === -1 ? LEADING_ORDER.length : index;
+}
+
+/** Loading, Error, Empty, Disabled first, then the rest; stable within a rank. */
+export function orderStates<T extends { id: string }>(states: readonly T[]): T[] {
+  return states
+    .map((state, index) => ({ state, index }))
+    .sort((a, b) => stateRank(a.state.id) - stateRank(b.state.id) || a.index - b.index)
+    .map((entry) => entry.state);
 }
 
 /** The states the compare grid shows: the user's checks, else the first few detected. */
@@ -251,7 +269,7 @@ export function toggleChecked(
 export interface CompareTile {
   id: string;
   label: string;
-  /** `Extracted`, `Inferred`, or `Default`. */
+  /** `Extracted` or `Inferred`. */
   sourceLabel: string;
   props: Readonly<Record<string, unknown>>;
 }
@@ -262,18 +280,15 @@ export function sourceLabelOf(source: StateSource): string {
   return SOURCE_LABEL[source];
 }
 
-/** Default tile first, then each checked state. User overrides apply to every tile, state props win. */
+/** One tile per checked state. User overrides apply to every tile, state props win. Default is Preview one. */
 export function compareTiles(
   checked: readonly DetectedState[],
   overrides: Readonly<Record<string, unknown>>,
 ): CompareTile[] {
-  return [
-    { id: 'default', label: 'Default', sourceLabel: 'Default', props: { ...overrides } },
-    ...checked.map((state) => ({
-      id: state.id,
-      label: state.label,
-      sourceLabel: sourceLabelOf(state.source),
-      props: { ...overrides, ...state.props },
-    })),
-  ];
+  return checked.map((state) => ({
+    id: state.id,
+    label: state.label,
+    sourceLabel: sourceLabelOf(state.source),
+    props: { ...overrides, ...state.props },
+  }));
 }
