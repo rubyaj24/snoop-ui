@@ -36,7 +36,7 @@ The full DCO text: https://developercertificate.org/
 - **Prettier** — `pnpm format` before committing
 - **ESLint** — `pnpm lint` must pass
 - **Tests** — add tests for new behavior; `pnpm test` must pass
-- **Bundle budgets** — runtime agent ≤40 KB, dashboard JS ≤150 KB, CSS ≤60 KB
+- **Bundle budgets** — `pnpm bundle:size` (raw and gzip): runtime and Next agents ≤40 KB, dashboard JS ≤160 KB on first load and ≤200 KB in total (lazy chunks count toward the total), dashboard CSS ≤60 KB. Raise a budget only in the change that needs it, with the measured sizes in the PR description
 
 ## Pull Request Process
 
