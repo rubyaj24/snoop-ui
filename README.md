@@ -111,6 +111,8 @@ Install the package:
 npm install -D snoop-ui
 ```
 
+**Release channels:** `latest` is the stable release. Prereleases of the next minor version are published under `alpha`: `npm install -D snoop-ui@alpha`.
+
 ### Vite
 
 Add the Snoop plugin to your Vite configuration:

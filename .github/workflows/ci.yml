@@ -221,9 +221,12 @@ jobs:
           node-version: '24'
           cache: pnpm
           registry-url: 'https://registry.npmjs.org'
+      - name: Guard branch, versions and dist-tag
+        id: guard
+        run: node scripts/publish-guard.mjs "${{ github.ref_name }}"
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Publish dry run (all packages)
-        run: pnpm publish -r --dry-run --access public --no-git-checks
+        run: pnpm publish -r --dry-run --access public --tag "${{ steps.guard.outputs.tag }}" --no-git-checks
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

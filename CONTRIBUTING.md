@@ -71,6 +71,20 @@ pnpm check        # full CI gate (run before PR)
 
 Run the whole gate with one command: `pnpm check`. Add a changeset with `pnpm changeset` for user-facing changes; `CHANGELOG.md` files are generated from changesets, so do not edit them by hand.
 
+## Releases
+
+`master` publishes stable versions under the npm dist-tag `latest`. `next` publishes `X.Y.Z-alpha.N` versions under `alpha`, using changesets pre mode (`.changeset/pre.json`). `scripts/publish-guard.mjs` enforces this in `publish.yml` and in the CI publish dry run: any other branch, a version that does not match the branch, or a missing pre file fails before anything is published. Private packages are never published.
+
+Publish an alpha from `next` (after `pnpm check` is green):
+
+```bash
+pnpm changeset version && git commit -am "chore: version 0.7.0-alpha.N" && git push
+```
+
+Then publish a GitHub release targeting `next` with tag `v0.7.0-alpha.N`, or run the Publish workflow on `next`. Users install it with `npm install -D snoop-ui@alpha`.
+
+To ship the stable release, run `pnpm changeset pre exit`, then `pnpm changeset version`, and merge `next` into `master`. Publish from `master`.
+
 ## Downloads chart
 
 The daily downloads chart in the README is an SVG that `.github/workflows/downloads-chart.yml` renders every day with `scripts/downloads-chart.mjs` and commits to the `stats` branch as `downloads.svg`. The workflow never touches `master` or `next`. Scheduled workflows only run from the default branch, so the workflow file must be on `master`.
