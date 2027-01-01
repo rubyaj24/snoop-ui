@@ -2,23 +2,30 @@
 // Usage: node scripts/downloads-chart.mjs --out downloads.svg [--package snoop-ui]
 // Runs in CI only (.github/workflows/downloads-chart.yml); it is not shipped in any package.
 import { writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// zod is not resolvable from scripts/, so the response shape is checked by hand.
+// zod is a dependency of packages/core, so resolve it from there.
+const { z } = createRequire(new URL('../packages/core/package.json', import.meta.url))('zod');
+
+const rangeSchema = z.object({
+  start: z.string(),
+  end: z.string(),
+  package: z.string(),
+  downloads: z.array(z.object({ day: z.string(), downloads: z.number().int().nonnegative() })),
+});
+
 function parseRange(input) {
-  const ok =
-    input &&
-    typeof input === 'object' &&
-    typeof input.start === 'string' &&
-    typeof input.end === 'string' &&
-    typeof input.package === 'string' &&
-    Array.isArray(input.downloads) &&
-    input.downloads.every(
-      (d) => d && typeof d.day === 'string' && Number.isInteger(d.downloads) && d.downloads >= 0,
+  const result = rangeSchema.safeParse(input);
+  if (!result.success) {
+    throw new Error(
+      `Unexpected response shape from the npm downloads API: ${result.error.issues
+        .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
+        .join('; ')}`,
     );
-  if (!ok) throw new Error('Unexpected response shape from the npm downloads API');
-  return input;
+  }
+  return result.data;
 }
 
 const WIDTH = 720;
