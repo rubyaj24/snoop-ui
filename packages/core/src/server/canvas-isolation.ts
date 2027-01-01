@@ -53,12 +53,13 @@ export function canvasPlanModules(plan: CanvasIsolationPlan | undefined): string
 /**
  * Plain JavaScript (no imports, no backticks) that both canvases embed.
  *
- * `snoopApplyIsolation(React, plan, Component, urlProps, loadModule)` resolves
- * the wrapper and fixture modules through `loadModule(specifier)`, builds the
- * element with wrappers nested in configured order, and returns
- * `{ element, props, applied, errors }`. Fixtures are defaults: props from the
- * canvas URL (the dashboard's prop overrides) win. A wrapper that cannot load
- * is skipped and reported, never thrown, so the canvas still renders.
+ * `snoopApplyIsolation(React, plan, Component, defaults, loadModule, overrides)`
+ * resolves the wrapper and fixture modules through `loadModule(specifier)`,
+ * builds the element with wrappers nested in configured order, and returns
+ * `{ element, props, applied, errors }`. Props layer as defaults (the canvas
+ * URL's placeholders) < fixtures < overrides (the dashboard's live prop
+ * overrides). A wrapper that cannot load is skipped and reported, never
+ * thrown, so the canvas still renders.
  *
  * `snoopReportIsolation(componentId, result)` publishes the outcome on the
  * body (`data-snoop-canvas-providers`, `data-snoop-canvas-provider-errors`) and
@@ -74,7 +75,7 @@ function snoopIsComponent(value) {
   return typeof value === 'function' || (typeof value === 'object' && value !== null);
 }
 
-async function snoopApplyIsolation(React, plan, Component, urlProps, loadModule) {
+async function snoopApplyIsolation(React, plan, Component, defaults, loadModule, overrides, storyArgs) {
   const applied = [];
   const errors = [];
   const cache = new Map();
@@ -116,13 +117,17 @@ async function snoopApplyIsolation(React, plan, Component, urlProps, loadModule)
     }
   }
 
-  const props = Object.assign({}, fixtureProps, urlProps);
+  const props = Object.assign({}, defaults, fixtureProps, storyArgs, overrides);
+  const sources = {};
+  for (const [layer, values] of [['default', defaults], ['fixture', fixtureProps], ['story', storyArgs], ['override', overrides]]) {
+    for (const key of Object.keys(values || {})) sources[key] = layer;
+  }
   let element = React.createElement(Component, props);
   for (let index = wrappers.length - 1; index >= 0; index--) {
     const entry = wrappers[index];
     element = React.createElement(entry.wrapper, entry.provider.props || {}, element);
   }
-  return { element, props, applied, errors };
+  return { element, props, applied, errors, sources };
 }
 
 function snoopReportIsolation(componentId, result) {
@@ -169,5 +174,114 @@ function snoopCanvasReady() {
   try {
     window.parent.postMessage({ source: 'snoop-canvas', type: 'ready' }, '*');
   } catch {}
+}
+`;
+
+/**
+ * Plain JavaScript (no imports, no backticks) for the live prop-override
+ * channel, embedded next to `CANVAS_ISOLATION_RUNTIME_SOURCE` by both canvases.
+ *
+ * The dashboard posts `{ source: 'snoop-dashboard', type: 'props', component,
+ * props }` to the canvas frame. `snoopPropsChannel(componentId, onChange,
+ * waitMs)` announces `props-ready`, resolves with the first overrides (or `{}`
+ * after `waitMs`), then calls `onChange(overrides)` for each later message.
+ * A `{ "$snoopFn": true }` value becomes a stub that reports its calls back to
+ * the dashboard as `{ source: 'snoop-canvas', type: 'call', ... }`. Nothing
+ * from the message is evaluated: values are copied as data.
+ */
+export const CANVAS_PROPS_RUNTIME_SOURCE = `
+var SNOOP_FN_MARKER = '$snoopFn';
+
+function snoopIsPlainObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  var proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function snoopDescribe(value, depth) {
+  if (value === null || typeof value === 'number' || typeof value === 'boolean') return value;
+  if (typeof value === 'string') return value.length > 200 ? value.slice(0, 200) + '...' : value;
+  if (typeof value === 'undefined') return '[undefined]';
+  if (typeof value === 'function') return '[function]';
+  if (typeof value !== 'object') return String(value);
+  if (typeof Event !== 'undefined' && value instanceof Event) return '[' + value.type + ' event]';
+  if (value.nodeType) return '[element]';
+  if (depth <= 0) return '[...]';
+  if (Array.isArray(value)) {
+    return value.slice(0, 10).map(function (item) { return snoopDescribe(item, depth - 1); });
+  }
+  var out = {};
+  Object.keys(value).slice(0, 10).forEach(function (key) {
+    if (key !== '__proto__') out[key] = snoopDescribe(value[key], depth - 1);
+  });
+  return out;
+}
+
+function snoopReviveProps(value, path, emit) {
+  if (Array.isArray(value)) {
+    return value.map(function (item, index) {
+      return snoopReviveProps(item, path + '[' + index + ']', emit);
+    });
+  }
+  if (value !== null && typeof value === 'object') {
+    if (value[SNOOP_FN_MARKER] === true) {
+      return function () {
+        try {
+          emit(path, Array.prototype.map.call(arguments, function (arg) { return snoopDescribe(arg, 2); }));
+        } catch (ignored) {}
+      };
+    }
+    var out = {};
+    Object.keys(value).forEach(function (key) {
+      if (key === '__proto__') return;
+      out[key] = snoopReviveProps(value[key], path ? path + '.' + key : key, emit);
+    });
+    return out;
+  }
+  return value;
+}
+
+function snoopParsePropsMessage(data, componentId) {
+  if (!snoopIsPlainObject(data)) return undefined;
+  if (data.source !== 'snoop-dashboard' || data.type !== 'props') return undefined;
+  if (data.component !== componentId || !snoopIsPlainObject(data.props)) return undefined;
+  return data.props;
+}
+
+function snoopPropsChannel(componentId, onChange, waitMs) {
+  function post(message) {
+    try {
+      window.parent.postMessage(Object.assign({ source: 'snoop-canvas', component: componentId }, message), '*');
+    } catch (ignored) {}
+  }
+  function emit(prop, args) {
+    post({ type: 'call', prop: prop, args: args });
+  }
+  var first = true;
+  var settle;
+  var ready = new Promise(function (resolve) { settle = resolve; });
+  var timer = setTimeout(function () { if (first) { first = false; settle({}); } }, waitMs);
+  function onMessage(event) {
+    if (event.source !== window.parent) return;
+    var props = snoopParsePropsMessage(event.data, componentId);
+    if (!props) return;
+    var overrides = snoopReviveProps(props, '', emit);
+    if (first) {
+      first = false;
+      clearTimeout(timer);
+      settle(overrides);
+    } else {
+      onChange(overrides);
+    }
+  }
+  window.addEventListener('message', onMessage);
+  post({ type: 'props-ready' });
+  return {
+    ready: ready,
+    dispose: function () {
+      clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+    },
+  };
 }
 `;

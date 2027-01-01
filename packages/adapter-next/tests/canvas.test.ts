@@ -1,3 +1,4 @@
+import ts from 'typescript';
 import {
   existsSync,
   mkdirSync,
@@ -147,6 +148,17 @@ describe('Next.js canvas map', () => {
   it('applies the wrappers in the generated canvas module', () => {
     expect(CANVAS_MODULE_SOURCE).toContain('snoopApplyIsolation(React, isolationPlans[id]');
     expect(CANVAS_MODULE_SOURCE).toContain('snoopReportIsolation(id, result)');
+  });
+
+  it('wires live prop overrides without reloading the canvas', () => {
+    expect(CANVAS_MODULE_SOURCE).toContain('snoopPropsChannel(id,');
+    expect(CANVAS_MODULE_SOURCE).toContain('channel.dispose()');
+    expect(CANVAS_MODULE_SOURCE).toContain('getDerivedStateFromProps');
+    const { diagnostics } = ts.transpileModule(CANVAS_MODULE_SOURCE, {
+      reportDiagnostics: true,
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    });
+    expect(diagnostics).toEqual([]);
   });
 
   it('writes only under .snoop/ and skips unchanged maps', () => {

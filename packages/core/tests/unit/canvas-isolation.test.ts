@@ -27,8 +27,9 @@ const runtime = new Function(
     react: typeof React,
     plan: CanvasIsolationPlan | undefined,
     component: unknown,
-    props: Record<string, unknown>,
+    defaults: Record<string, unknown>,
     load: (specifier: string) => unknown,
+    overrides?: Record<string, unknown>,
   ) => Promise<{
     element: { type: unknown; props: unknown; children: unknown[] };
     props: Record<string, unknown>;
@@ -77,13 +78,9 @@ describe('canvas isolation runtime', () => {
   const load = (specifier: string) => modules[specifier];
 
   it('nests wrappers in configured order and lets overrides win over fixtures', async () => {
-    const result = await runtime.snoopApplyIsolation(
-      React,
-      plan,
-      Component,
-      { label: 'override' },
-      load,
-    );
+    const result = await runtime.snoopApplyIsolation(React, plan, Component, {}, load, {
+      label: 'override',
+    });
     expect(result.applied).toEqual(['Outer', 'Inner']);
     expect(result.errors).toEqual([]);
     expect(result.props).toEqual({ label: 'override', count: 3 });
@@ -92,6 +89,18 @@ describe('canvas isolation runtime', () => {
     const inner = result.element.children[0] as { type: unknown; children: { type: unknown }[] };
     expect(inner.type).toBe(Inner);
     expect(inner.children[0]?.type).toBe(Component);
+  });
+
+  it('layers defaults < fixtures < overrides', async () => {
+    const result = await runtime.snoopApplyIsolation(
+      React,
+      plan,
+      Component,
+      { label: 'placeholder', count: 0, extra: 'default' },
+      load,
+      { count: 9 },
+    );
+    expect(result.props).toEqual({ label: 'fixture', count: 9, extra: 'default' });
   });
 
   it('skips and reports a wrapper or fixture that cannot load', async () => {

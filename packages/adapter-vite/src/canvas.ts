@@ -5,6 +5,7 @@ import type { StyleIndex } from '@snoopui/core/schema/styles.js';
 import type { IsolationReport } from '@snoopui/core/server/isolation.js';
 import {
   CANVAS_ISOLATION_RUNTIME_SOURCE,
+  CANVAS_PROPS_RUNTIME_SOURCE,
   buildCanvasIsolationPlan,
   canvasPlanModules,
   type CanvasIsolationPlan,
@@ -225,7 +226,7 @@ export function buildCanvasHtml(attributes: CanvasAttributes): string {
  */
 export const CANVAS_ENTRY_SOURCE = `import React from 'react';
 import { createRoot } from 'react-dom/client';
-${CANVAS_ISOLATION_RUNTIME_SOURCE}
+${CANVAS_ISOLATION_RUNTIME_SOURCE}${CANVAS_PROPS_RUNTIME_SOURCE}
 function readIsolationPlan() {
   const raw = document.body.getAttribute('data-snoop-canvas-isolation');
   if (!raw) return undefined;
@@ -248,10 +249,14 @@ function loadIsolationModule(specifier) {
 class CanvasErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { error: null };
+    this.state = { error: null, resetKey: props.resetKey };
   }
   static getDerivedStateFromError(error) {
     return { error };
+  }
+  // New props from the dashboard give a crashed component another try.
+  static getDerivedStateFromProps(props, state) {
+    return props.resetKey !== state.resetKey ? { error: null, resetKey: props.resetKey } : null;
   }
   componentDidCatch() {
     // Displayed in the canvas itself.
@@ -275,12 +280,6 @@ function readUrlProps(params) {
   } catch {
     return {};
   }
-}
-
-// Story args come from the server; explicit props in the URL win over them.
-async function readProps() {
-  const params = new URLSearchParams(location.search);
-  return { ...(await snoopLoadStoryArgs(params)), ...readUrlProps(params) };
 }
 
 function showError(message) {
@@ -322,15 +321,37 @@ async function mount() {
       showError('Export "' + exportName + '" is not a React component.');
       return;
     }
-    const result = await snoopApplyIsolation(
-      React,
-      readIsolationPlan(),
-      Component,
-      await readProps(),
-      loadIsolationModule,
-    );
-    snoopReportIsolation(body.getAttribute('data-snoop-canvas-component'), result);
-    createRoot(root).render(React.createElement(CanvasErrorBoundary, null, result.element));
+    const componentId = body.getAttribute('data-snoop-canvas-component');
+    const plan = readIsolationPlan();
+    const defaults = readUrlProps(new URLSearchParams(location.search));
+    const storyArgs = await snoopLoadStoryArgs(new URLSearchParams(location.search));
+    const reactRoot = createRoot(root);
+    let renders = 0;
+    let queue = Promise.resolve();
+    // Layers: URL placeholders < fixtures < story args < dashboard overrides.
+    const render = (overrides) => {
+      const run = queue.then(async () => {
+        const result = await snoopApplyIsolation(
+          React,
+          plan,
+          Component,
+          defaults,
+          loadIsolationModule,
+          overrides,
+          storyArgs,
+        );
+        if (renders === 0) snoopReportIsolation(componentId, result);
+        renders += 1;
+        reactRoot.render(
+          React.createElement(CanvasErrorBoundary, { resetKey: renders }, result.element),
+        );
+      });
+      queue = run.catch(() => {});
+      return run;
+    };
+    // Wait briefly for the dashboard's overrides so the first render already has them.
+    const channel = snoopPropsChannel(componentId, render, 800);
+    await render(await channel.ready);
   } catch (cause) {
     showError('Could not load the component: ' + String(cause));
   }

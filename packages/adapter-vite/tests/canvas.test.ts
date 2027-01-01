@@ -1,3 +1,4 @@
+import ts from 'typescript';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin, ViteDevServer } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
@@ -169,6 +170,18 @@ describe('canvas providers and fixtures', () => {
   it('applies the wrappers in the entry module', () => {
     expect(CANVAS_ENTRY_SOURCE).toContain('snoopApplyIsolation(');
     expect(CANVAS_ENTRY_SOURCE).toContain('snoopReportIsolation(');
+  });
+
+  it('wires live prop overrides without reloading the canvas', () => {
+    expect(CANVAS_ENTRY_SOURCE).toContain('snoopPropsChannel(componentId, render');
+    // One root, re-rendered on each message; a crashed component gets another try.
+    expect(CANVAS_ENTRY_SOURCE).toContain('reactRoot.render(');
+    expect(CANVAS_ENTRY_SOURCE).toContain('getDerivedStateFromProps');
+    const { diagnostics } = ts.transpileModule(CANVAS_ENTRY_SOURCE, {
+      reportDiagnostics: true,
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    });
+    expect(diagnostics).toEqual([]);
   });
 
   it('serves the plan for a component with configured providers', async () => {
