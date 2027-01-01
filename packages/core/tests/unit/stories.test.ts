@@ -231,7 +231,7 @@ export * from './Other.stories';
   it('runs a timed-out story filter once per scan and warns', () => {
     const name = `${'a'.repeat(34)}_`;
     const source = `export default { excludeStories: /^(a+)+$/ };\nexport const ${name} = {};\nexport const Ok = {};\n`;
-    const slowFilters = new Set<string>();
+    const slowFilters = new Map<string, 'slow' | 'invalid'>();
     const run = (file: string) => {
       const result = analyzeStoryFile({ cwd: '/x', file, hash: HASH, source, slowFilters });
       if (!result.analysis) throw new Error('no analysis');
@@ -483,6 +483,25 @@ export const Demo = () => <div><Button label="x" /></div>;
     expect(manifest.errors).toContainEqual(
       expect.objectContaining({ code: 'storybook/parse', file: 'src/Broken.stories.tsx' }),
     );
+  });
+
+  it('reports a slow or invalid story filter once per scan with the file count', async () => {
+    const files: Record<string, string> = { 'src/components/Button.tsx': button };
+    for (let i = 0; i < 6; i++) {
+      files[`src/s${i}.stories.tsx`] =
+        `export default { title: 'S${i}', excludeStories: /(/ };\nexport const One = {};\n`;
+    }
+    files['src/ok.stories.tsx'] = `export default { title: 'Ok' };\nexport const One = {};\n`;
+    const cwd = await project(files);
+    for (const cache of [false, true, true]) {
+      const { manifest } = await scanProject({ cwd, cache });
+      const filter = manifest.errors.filter(
+        (e) => e.code === 'storybook/limitation' && /story filter/.test(e.message),
+      );
+      expect(filter).toHaveLength(1);
+      expect(filter[0]?.message).toMatch(/not a valid pattern.*\(6 story files are affected\)/);
+      expect(filter[0]?.file).toBe('src/s0.stories.tsx');
+    }
   });
 
   it('omits the storybook block when the project has none', async () => {

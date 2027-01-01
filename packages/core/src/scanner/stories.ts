@@ -289,7 +289,7 @@ interface AnalysisContext {
   /** Nodes being expanded by `applyArgs`, to stop self-referencing spreads. */
   expanding: Set<Node>;
   /** Filter regexes that timed out, so they are evaluated at most once. */
-  slowFilters: Set<string>;
+  slowFilters: Map<string, 'slow' | 'invalid'>;
   /** Resolved args per object node, so a shared spread is read once. */
   memo: Map<Node, Draft>;
   /** Property visits for the story being read, and for the whole file. */
@@ -503,6 +503,12 @@ function applyObject(
 const FILTER_TIMEOUT_MS = 50;
 const FILTER_NAME_LIMIT = 256;
 
+function filterWarningText(pattern: string, kind: 'slow' | 'invalid'): string {
+  return kind === 'slow'
+    ? `The story filter /${pattern}/ took too long to evaluate and was not applied.`
+    : `The story filter /${pattern}/ is not a valid pattern and was not applied.`;
+}
+
 /** Test a user regex in a throwaway context with a time limit, so a catastrophic pattern cannot hang the scan. */
 function safeRegexTest(
   pattern: string,
@@ -519,8 +525,9 @@ function safeRegexTest(
     return undefined;
   }
   // A pattern that already timed out is not retried for every other export or file.
-  if (context.slowFilters.has(id)) {
-    warn(context, `The story filter /${pattern}/ took too long to evaluate and was not applied.`);
+  const known = context.slowFilters.get(id);
+  if (known) {
+    warn(context, filterWarningText(pattern, known));
     return undefined;
   }
   try {
@@ -531,11 +538,11 @@ function safeRegexTest(
     ) as boolean;
   } catch (error) {
     if ((error as { code?: unknown } | null)?.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') {
-      context.slowFilters.add(id);
-      warn(context, `The story filter /${pattern}/ took too long to evaluate and was not applied.`);
+      context.slowFilters.set(id, 'slow');
+      warn(context, filterWarningText(pattern, 'slow'));
     } else if ((error as { name?: unknown } | null)?.name === 'SyntaxError') {
-      context.slowFilters.add(id);
-      warn(context, `The story filter /${pattern}/ is not a valid pattern and was not applied.`);
+      context.slowFilters.set(id, 'invalid');
+      warn(context, filterWarningText(pattern, 'invalid'));
     }
     return undefined;
   }
@@ -564,7 +571,7 @@ export interface AnalyzeStoryFileOptions {
   hash: string;
   source: string;
   /** Filters that timed out or were invalid earlier in this scan; shared so each is paid for once. */
-  slowFilters?: Set<string>;
+  slowFilters?: Map<string, 'slow' | 'invalid'>;
 }
 
 export interface AnalyzeStoryFileResult {
@@ -678,7 +685,7 @@ function analyzeStoryFileUnsafe(options: AnalyzeStoryFileOptions): AnalyzeStoryF
     drafts: new Map(),
     warnings: [],
     expanding: new Set(),
-    slowFilters: options.slowFilters ?? new Set(),
+    slowFilters: options.slowFilters ?? new Map(),
     memo: new Map(),
     storyWork: 0,
     fileWork: 0,

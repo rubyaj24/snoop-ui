@@ -924,6 +924,9 @@ async function writeCache(
   }
 }
 
+/** The per-pattern story filter warnings that are merged into one per scan. */
+const FILTER_WARNING = /^The story filter \/.*\/ (took too long to evaluate|is not a valid pattern)/;
+
 /** Read `.storybook/main.*` and analyze every story file. Failures are per file warnings. */
 async function analyzeStories(input: {
   cwd: string;
@@ -940,7 +943,19 @@ async function analyzeStories(input: {
   }
 
   const files = await findStoryFiles(cwd, config);
-  const slowFilters = new Set<string>();
+  const slowFilters = new Map<string, 'slow' | 'invalid'>();
+  // A filter warning repeats for every story file the pattern applies to; it is
+  // reported once per scan with the number of files, after all files ran.
+  const filterWarnings = new Map<string, string[]>();
+  const limitation = (file: string, message: string) => {
+    if (FILTER_WARNING.test(message)) {
+      const files = filterWarnings.get(message);
+      if (files) files.push(file);
+      else filterWarnings.set(message, [file]);
+    } else {
+      errors.push({ code: 'storybook/limitation', file, message });
+    }
+  };
   const results = await mapLimit<string, StoryFileAnalysis | undefined>(
     files,
     READ_CONCURRENCY,
@@ -962,21 +977,27 @@ async function analyzeStories(input: {
       const hash = hashSource(source);
       const cached = cache?.stories[file];
       if (cached && cached.hash === hash) {
-        for (const message of cached.warnings) {
-          errors.push({ code: 'storybook/limitation', file, message });
-        }
+        for (const message of cached.warnings) limitation(file, message);
         return cached;
       }
       const analyzed = analyzeStoryFile({ cwd, file, hash, source, slowFilters });
       if (analyzed.error) {
         errors.push(analyzed.error);
       }
-      for (const message of analyzed.analysis?.warnings ?? []) {
-        errors.push({ code: 'storybook/limitation', file, message });
-      }
+      for (const message of analyzed.analysis?.warnings ?? []) limitation(file, message);
       return analyzed.analysis;
     },
   );
+
+  for (const [message, affected] of [...filterWarnings].sort((a, b) => compare(a[0], b[0]))) {
+    const unique = [...new Set(affected)].sort(compare);
+    errors.push({
+      code: 'storybook/limitation',
+      file: unique[0] as string,
+      message:
+        unique.length > 1 ? `${message} (${unique.length} story files are affected)` : message,
+    });
+  }
 
   return {
     config,
