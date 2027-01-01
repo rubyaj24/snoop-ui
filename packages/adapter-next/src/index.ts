@@ -196,7 +196,10 @@ export function withSnoop(
   // Default appUrl to the Next.js dev server origin.
   // Next.js uses PORT (or 3000) on localhost/127.0.0.1.
   const appPort = process.env.PORT && /^\d+$/.test(process.env.PORT) ? process.env.PORT : '3000';
-  const resolvedAppUrl = appUrl ?? `http://localhost:${appPort}`;
+  // A Next.js `basePath` moves the app, so the preview iframe must include it.
+  const nextBasePath =
+    typeof nextConfig.basePath === 'string' ? nextConfig.basePath.replace(/\/+$/, '') : '';
+  const resolvedAppUrl = appUrl ?? `http://localhost:${appPort}${nextBasePath}`;
 
   // Only apply during development
   const isDev = process.env.NODE_ENV !== 'production';
@@ -361,7 +364,12 @@ export function withSnoop(
 /** Dev proxy timeout for Snoop requests (ten minutes). */
 const PROXY_TIMEOUT_MS = 600_000;
 
-type RewriteRule = { source: string; destination: string; has?: unknown[] };
+type RewriteRule = {
+  source: string;
+  destination: string;
+  has?: unknown[];
+  basePath?: false;
+};
 type RewriteGroups = {
   beforeFiles?: RewriteRule[];
   afterFiles?: RewriteRule[];
@@ -379,10 +387,23 @@ export function mergeSnoopRewrites(
   target: string,
 ): RewriteRule[] | RewriteGroups {
   const has = [{ type: 'host', value: '(localhost|127\\.0\\.0\\.1)' }];
+  // `basePath: false` keeps Next from prefixing these sources with the app's own
+  // `basePath`, so the dashboard and `/__snoop` stay at the origin root, where
+  // the dashboard client and the agent script expect them.
   const mine: RewriteRule[] = [
-    { source: basePath, destination: `${target}${basePath}`, has },
-    { source: `${basePath}/:path*`, destination: `${target}${basePath}/:path*`, has },
-    { source: '/__snoop/:path*', destination: `${target}/__snoop/:path*`, has },
+    { source: basePath, destination: `${target}${basePath}`, basePath: false, has },
+    {
+      source: `${basePath}/:path*`,
+      destination: `${target}${basePath}/:path*`,
+      basePath: false,
+      has,
+    },
+    {
+      source: '/__snoop/:path*',
+      destination: `${target}/__snoop/:path*`,
+      basePath: false,
+      has,
+    },
   ];
   if (Array.isArray(user)) return { beforeFiles: [], afterFiles: [...user, ...mine], fallback: [] };
   return { ...user, afterFiles: [...(user.afterFiles ?? []), ...mine] };

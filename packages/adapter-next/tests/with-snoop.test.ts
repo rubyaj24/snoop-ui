@@ -177,6 +177,14 @@ describe('withSnoop', () => {
     ]);
   });
 
+  it('includes the Next.js basePath in the default preview URL', async () => {
+    const { withSnoop, getSnoopOptions } = await import('../src/index.js');
+    withSnoop({ basePath: '/docs/' });
+    expect(getSnoopOptions().appUrl).toMatch(/^http:\/\/localhost:\d+\/docs$/);
+    withSnoop({}, { appUrl: 'http://localhost:9000/x' });
+    expect(getSnoopOptions().appUrl).toBe('http://localhost:9000/x');
+  });
+
   it('shares resolved options with the instrumentation hook', async () => {
     const { withSnoop, getSnoopOptions } = await import('../src/index.js');
     withSnoop({}, { port: 4400, allowedOrigins: ['http://app.test'] });
@@ -215,6 +223,8 @@ describe('mergeSnoopRewrites', () => {
       ['/__snoop/:path*', `${target}/__snoop/:path*`],
     ]);
     for (const rule of merged.afterFiles.slice(1)) {
+      // Not prefixed with the app's own Next basePath.
+      expect(rule).toMatchObject({ basePath: false });
       expect(rule.has).toEqual([{ type: 'host', value: '(localhost|127\\.0\\.0\\.1)' }]);
     }
   });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { request } from 'node:http';
 import { existsSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -54,6 +55,26 @@ try {
     tags.some((tag) => tag.startsWith('src/app/layout.tsx:')),
     `Server layout was not tagged under ${mode}: ${tags.slice(0, 3).join(', ')}`,
   );
+
+  // Same-origin proxy: the dashboard, API and agent are served from the app origin.
+  const proxied = `http://localhost:${appPort}`;
+  const proxiedDashboard = await fetch(`${proxied}/ui/`);
+  assert.equal(proxiedDashboard.status, 200, 'The proxied dashboard did not load');
+  assert.match(await proxiedDashboard.text(), /<div id="app"><\/div>/);
+  const proxiedSession = await (await fetch(`${proxied}/__snoop/session`)).json();
+  assert.ok(proxiedSession.token.length > 0, 'The proxied session has no token');
+  const proxiedAgent = await fetch(`${proxied}/__snoop/agent.js`);
+  assert.equal(proxiedAgent.status, 200, 'The proxied agent did not load');
+  assert.match(html, /src="\/__snoop\/agent\.js"/, 'The layout does not load the agent from its own origin');
+  const spa = await fetch(`${proxied}/ui/usage`);
+  assert.equal(spa.status, 200, 'The dashboard SPA fallback did not answer /ui/usage');
+
+  // A foreign Host must not be proxied to the Snoop server.
+  // fetch() cannot override Host, so use a raw request.
+  for (const path of ['/__snoop/session', '/ui/']) {
+    const status = await rawStatus(appPort, path, 'evil.example');
+    assert.notEqual(status, 200, `A foreign Host reached ${path} on the Snoop server`);
+  }
 
   const dashboard = await fetch(`${snoopBase}/ui/`);
   assert.equal(dashboard.status, 200, 'The Snoop dashboard did not load');
@@ -112,6 +133,16 @@ try {
   assert.ok(typeof caps.react === 'string' && caps.react.length > 0, 'React was not detected');
   assert.ok('testRunner' in caps, 'The session capabilities omit testRunner');
 
+  // The WebSocket bridge also works through the app origin (Next upgrade proxy).
+  const proxiedSocket = new WebSocket(
+    `ws://localhost:${appPort}/__snoop/ws?token=${proxiedSession.token}`,
+    { headers: { Origin: proxied } },
+  );
+  const proxiedInbox = createInbox(proxiedSocket);
+  await waitForOpen(proxiedSocket);
+  assert.equal((await proxiedInbox.next()).type, 'snapshot');
+  proxiedSocket.close();
+
   socket = new WebSocket(`${snoopBase.replace('http', 'ws')}/__snoop/ws?token=${session.token}`, {
     headers: { Origin: `http://127.0.0.1:${appPort}` },
   });
@@ -166,6 +197,17 @@ async function waitForStatus(base, timeout) {
   }
 
   throw new Error(`The initial scan did not finish: ${JSON.stringify(status)}`);
+}
+
+function rawStatus(port, path, host) {
+  return new Promise((resolveStatus, rejectStatus) => {
+    const req = request({ host: '127.0.0.1', port, path, headers: { Host: host } }, (res) => {
+      res.resume();
+      resolveStatus(res.statusCode);
+    });
+    req.on('error', rejectStatus);
+    req.end();
+  });
 }
 
 function delay(ms) {
