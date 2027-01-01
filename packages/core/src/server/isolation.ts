@@ -31,6 +31,10 @@ export interface ComponentIsolation {
   fixtures: Record<string, IsolationFixture>;
   /** The config key that matched this component, when one did. */
   configKey?: string;
+  /** Names in a list-valued `providers` override that match no configured provider. */
+  unknownProviders?: string[];
+  /** The provider names `isolation.providers` defines, set with `unknownProviders`. */
+  knownProviders?: string[];
 }
 
 export interface IsolationReport {
@@ -41,6 +45,8 @@ export interface IsolationReport {
   components: Record<string, ComponentIsolation>;
   /** Keys in `isolation.components` that match no scanned component. */
   unmatchedKeys: string[];
+  /** Plain-language config problems, sorted and unique. */
+  warnings: string[];
 }
 
 function resolveProvider(
@@ -76,10 +82,13 @@ export function resolveIsolation(manifest: Manifest, config: IsolationConfig): I
   const components: Record<string, ComponentIsolation> = {};
   const usedKeys = new Set<string>();
   const summary = { supported: 0, wrappers: 0, limited: 0 };
+  const warnings = new Set<string>();
+  const knownNames = [...new Set(base.map((provider) => provider.name))].sort();
 
   for (const node of manifest.nodes) {
-    const configKey = keysFor(node).find((key) => key in config.components);
+    const configKey = keysFor(node).find((key) => Object.hasOwn(config.components, key));
     const override = configKey ? config.components[configKey] : undefined;
+    let unknownProviders: string[] = [];
     if (configKey) {
       usedKeys.add(configKey);
     }
@@ -90,6 +99,14 @@ export function resolveIsolation(manifest: Manifest, config: IsolationConfig): I
     } else if (Array.isArray(override?.providers)) {
       const wanted = new Set(override.providers);
       chain = base.filter((provider) => wanted.has(provider.name));
+      unknownProviders = [...wanted].filter((name) => !knownNames.includes(name)).sort();
+      if (unknownProviders.length > 0) {
+        warnings.add(
+          `isolation.components["${configKey}"].providers names ${unknownProviders
+            .map((name) => `"${name}"`)
+            .join(', ')}, which ${unknownProviders.length === 1 ? 'is' : 'are'} not in isolation.providers. Known providers: ${knownNames.length > 0 ? knownNames.join(', ') : '(none)'}.`,
+        );
+      }
     }
     const applied = [...chain, ...(override?.extraProviders ?? []).map(resolveProvider)];
     const names = new Set(applied.map((provider) => provider.name));
@@ -113,6 +130,7 @@ export function resolveIsolation(manifest: Manifest, config: IsolationConfig): I
       ...(limitation ? { limitation } : {}),
       fixtures: override?.fixtures ?? {},
       ...(configKey ? { configKey } : {}),
+      ...(unknownProviders.length > 0 ? { unknownProviders, knownProviders: knownNames } : {}),
     };
   }
 
@@ -123,5 +141,6 @@ export function resolveIsolation(manifest: Manifest, config: IsolationConfig): I
     unmatchedKeys: Object.keys(config.components)
       .filter((key) => !usedKeys.has(key))
       .sort(),
+    warnings: [...warnings].sort(),
   };
 }

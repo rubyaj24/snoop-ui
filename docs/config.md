@@ -86,7 +86,10 @@ export default defineConfig({
 | `components[key].fixtures[prop]` | Mock value for a prop: `{ value }` (JSON) or `{ module, export }`                                     |
 
 Wrappers nest in list order. A provider module can only be imported by the
-canvas, so config holds references and JSON, never functions.
+canvas, so config holds references and JSON, never functions. A name in a
+`components[key].providers` list that is not in `providers` logs a warning when
+you scan, and the Providers panel shows an "Unknown provider" card that names it
+and lists the known names.
 
 ### Detection and limitations
 

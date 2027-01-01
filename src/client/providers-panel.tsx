@@ -55,6 +55,24 @@ export function ProvidersPanel({
           </button>
         </div>
       )}
+      {isolation.unknownProviders && isolation.unknownProviders.length > 0 && (
+        <div class="provider-card" role="note">
+          <div class="provider-head">
+            <strong>Unknown provider</strong>
+            <span class="badge badge-error">Config</span>
+          </div>
+          <span class="provider-evidence">
+            isolation.components[&quot;{isolation.configKey}&quot;].providers names{' '}
+            {isolation.unknownProviders.join(', ')}, which{' '}
+            {isolation.unknownProviders.length === 1 ? 'is' : 'are'} not in isolation.providers.
+            Known providers:{' '}
+            {isolation.knownProviders && isolation.knownProviders.length > 0
+              ? isolation.knownProviders.join(', ')
+              : '(none)'}
+            .
+          </span>
+        </div>
+      )}
       {cards.map((card) => (
         <div class="provider-card" key={card.name}>
           <div class="provider-head">

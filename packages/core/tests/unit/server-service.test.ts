@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ConfigSchema } from '../../src/schema/config.js';
 import { createScanService, type ScanStatus } from '../../src/server/index.js';
 
 const temporaryDirectories: string[] = [];
@@ -47,6 +48,34 @@ describe('createScanService', () => {
     expect(statuses).toEqual(['scanning', 'ready']);
     expect(service.token).toMatch(/^[a-f0-9]{48}$/);
 
+    service.dispose();
+  });
+
+  it('warns once about an unknown provider name in the isolation config', async () => {
+    const cwd = await createProject();
+    await writeFile(
+      join(cwd, 'src/App.tsx'),
+      'export function App() { return <main>Hello</main>; }\n',
+      'utf8',
+    );
+    const config = ConfigSchema.parse({
+      isolation: {
+        providers: [{ module: './p', export: 'Theme' }],
+        components: { App: { providers: ['Thme'] } },
+      },
+    });
+    const warnings: string[] = [];
+    const service = createScanService({
+      cwd,
+      cache: false,
+      config,
+      onWarning: (message) => warnings.push(message),
+    });
+    await service.refresh();
+    await service.refresh();
+    expect(warnings).toEqual([
+      'isolation.components["App"].providers names "Thme", which is not in isolation.providers. Known providers: Theme.',
+    ]);
     service.dispose();
   });
 

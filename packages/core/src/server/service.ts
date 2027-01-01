@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { resolveIsolation } from './isolation.js';
 import {
   ConfigSchema,
   type ExtractCandidateConfig,
@@ -126,6 +127,8 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   let running: Promise<ScanSnapshot> | undefined;
   let queued = false;
   let disposed = false;
+  // Each isolation config warning is logged once, not on every rescan.
+  const warnedIsolation = new Set<string>();
 
   function emit(): void {
     for (const listener of listeners) {
@@ -185,6 +188,14 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         // Load and apply baseline
         const { baseline, problem } = await loadBaseline(options.cwd, baselinePath);
         if (problem) options.onWarning?.(problem);
+        if (options.config) {
+          for (const warning of resolveIsolation(manifest, options.config.isolation).warnings) {
+            if (!warnedIsolation.has(warning)) {
+              warnedIsolation.add(warning);
+              options.onWarning?.(warning);
+            }
+          }
+        }
         const { visible, baselinedCount } = applyBaseline(nextDiagnostics, baseline);
         diagnostics = { ...nextDiagnostics, diagnostics: visible };
 

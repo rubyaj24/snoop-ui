@@ -231,4 +231,35 @@ describe('isolation config and resolution', () => {
     expect(trends.providers.map((p) => p.name)).toEqual(['B', 'QueryClientProvider']);
     expect(trends.needs[0]?.covered).toBe(true);
   });
+
+  it('warns about an unknown provider name in a list-valued override', () => {
+    const config = ConfigSchema.parse({
+      isolation: {
+        providers: [
+          { module: 'a', export: 'A' },
+          { module: 'b', export: 'B' },
+        ],
+        components: { Trends: { providers: ['B', 'Typo'] } },
+      },
+    }).isolation;
+    const report = resolveIsolation(manifest, config);
+    const trends = report.components['cmp:src/Trends.tsx#Trends']!;
+    expect(trends.providers.map((p) => p.name)).toEqual(['B']);
+    expect(trends.unknownProviders).toEqual(['Typo']);
+    expect(trends.knownProviders).toEqual(['A', 'B']);
+    expect(report.warnings).toEqual([
+      'isolation.components["Trends"].providers names "Typo", which is not in isolation.providers. Known providers: A, B.',
+    ]);
+    expect(report.components['cmp:src/Plain.tsx#Plain']?.unknownProviders).toBeUndefined();
+  });
+
+  it('has no warnings for known names, "none", or no override', () => {
+    const config = ConfigSchema.parse({
+      isolation: {
+        providers: [{ module: 'a', export: 'A' }],
+        components: { Trends: { providers: ['A'] }, Plain: { providers: 'none' } },
+      },
+    }).isolation;
+    expect(resolveIsolation(manifest, config).warnings).toEqual([]);
+  });
 });
