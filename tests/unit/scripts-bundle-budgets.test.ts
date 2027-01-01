@@ -30,6 +30,19 @@ describe('initialScriptNames', () => {
     expect(initialNames(html)).toEqual(['index-AAA.js', 'vendor-BBB.js']);
   });
 
+  it('does not count a lazy chunk that only the entry script imports dynamically', () => {
+    // Vite lists the entry and its static imports. A chunk reached through
+    // import() (Diff, Usage, Cascade, Impact) is absent from the HTML, so it
+    // counts toward the total budget only.
+    const html = `<head>
+      <script type="module" crossorigin src="/__snoop/assets/index-AAA.js"></script>
+      <link rel="modulepreload" crossorigin href="/__snoop/assets/preload-helper-DDD.js">
+    </head>`;
+    const names = initialNames(html);
+    expect(names).not.toContain('diff-page-EEE.js');
+    expect(names).toEqual(['index-AAA.js', 'preload-helper-DDD.js']);
+  });
+
   it('returns nothing for a page without scripts', () => {
     expect(initialNames('<html><body></body></html>')).toEqual([]);
   });

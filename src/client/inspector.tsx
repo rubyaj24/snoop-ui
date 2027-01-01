@@ -17,13 +17,22 @@ import { RouteChips } from './drawer.js';
 import { StatesPanel } from './states-panel.js';
 import { PropControls } from './prop-controls.js';
 import type { CanvasPropsApi } from './use-canvas-props.js';
-import { CascadeView } from './cascade-view.js';
-import { ImpactView } from './impact-view.js';
+import { lazyView } from './lazy-view.js';
 import type { ViewMode } from './types.js';
 import type { CallSite } from './component-usages.js';
 import { copyText, formatAgentHandoff } from './agent-handoff.js';
 import { Icons } from './icons.js';
 import type { ComponentChildren } from 'preact';
+
+// The Cascade and Impact tabs are separate chunks, fetched when first opened.
+const CascadeView = lazyView(
+  () => import('./cascade-view.js').then((m) => m.CascadeView),
+  'the cascade',
+);
+const ImpactView = lazyView(
+  () => import('./impact-view.js').then((m) => m.ImpactView),
+  'the impact view',
+);
 
 const MAX_STYLE_CARDS = 12;
 

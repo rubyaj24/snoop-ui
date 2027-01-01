@@ -51,8 +51,7 @@ import type {
 } from '@snoopui/core/runtime/protocol.js';
 import type { Diagnostic, DiagnosticsFile } from '@snoopui/core/schema/diagnostics.js';
 import type { StyleIndex } from '@snoopui/core/schema/styles.js';
-import { UsagePanel } from './usage-panel.js';
-import { DiffPage } from './diff-page.js';
+import { lazyView } from './lazy-view.js';
 import { isUsagePath, isDiffPath } from './usage.js';
 import {
   CONNECT_HINT_DELAY_MS,
@@ -109,6 +108,13 @@ import type {
   SweepRuntime,
   ViewMode,
 } from './types.js';
+
+// The Usage and Diff pages are separate chunks, fetched when first opened.
+const UsagePanel = lazyView(
+  () => import('./usage-panel.js').then((m) => m.UsagePanel),
+  'the usage map',
+);
+const DiffPage = lazyView(() => import('./diff-page.js').then((m) => m.DiffPage), 'the diff view');
 
 const CANVAS_PATH = '/__snoop/canvas.html';
 

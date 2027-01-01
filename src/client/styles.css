@@ -3344,3 +3344,19 @@ textarea.prop-input {
   font-size: 12px;
   line-height: 18px;
 }
+
+/* Views loaded on demand --------------------------------------------------- */
+
+.lazy-view {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+.lazy-view.is-error {
+  color: var(--status-error);
+}

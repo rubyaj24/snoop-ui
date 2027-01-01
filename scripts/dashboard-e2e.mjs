@@ -10,6 +10,7 @@
 //     - 5999-byte and 50 KB args stories render with cookies set; a canvas request the server rejects (431)
 //       shows the generic failure message, Storybook can be re-entered, and the notice clears
 //     - a 13 s component shows "Still loading the canvas" (no failure, no view switch) and then renders
+//     - the Diff, Usage, Cascade and Impact chunks are requested only when their view opens (CDP Network events)
 //   Next.js (examples/demo-next):
 //     - the isolated canvas (dev-only snoop-canvas route) renders the selection
 //     - Inspect + a click on a button with no name shows a11y/axe in Quality
@@ -110,8 +111,12 @@ async function attach(webSocketDebuggerUrl) {
   });
   let id = 0;
   const pending = new Map();
+  const eventHandlers = [];
   socket.on('message', (data) => {
     const message = JSON.parse(String(data));
+    if (message.id === undefined && message.method) {
+      for (const handler of eventHandlers) handler(message.method, message.params);
+    }
     const waiter = message.id !== undefined && pending.get(message.id);
     if (!waiter) return;
     pending.delete(message.id);
@@ -141,7 +146,10 @@ async function attach(webSocketDebuggerUrl) {
     }
     fail(`timed out waiting for ${label}`);
   };
-  return { send, evaluate, waitFor, close: () => socket.close() };
+  const onEvent = (handler) => {
+    eventHandlers.push(handler);
+  };
+  return { send, evaluate, waitFor, onEvent, close: () => socket.close() };
 }
 
 async function startChrome(binary, profile) {
@@ -254,6 +262,71 @@ const statesText = (title, list) => `(() => {
   const h = [...document.querySelectorAll('.states-panel h3')].find((e) => e.textContent.trim() === ${JSON.stringify(title)});
   return h ? [...h.parentElement.querySelectorAll('${list} code')].map((c) => c.textContent).join(' ') : '(section hidden)';
 })()`;
+
+// Lazy chunks: the Usage, Diff, Cascade and Impact views are separate files that
+// the dashboard requests only when the view opens. Load the dashboard with Network events on,
+// check no such chunk was requested, then open each view and check that its chunk
+// (and only its chunk) arrives and the view renders.
+const LAZY_CHUNKS = ['usage-panel', 'diff-page', 'cascade-view', 'impact-view'];
+async function lazyChunkChecks(label, chrome, url) {
+  // A page of its own, so the views opened here leave the main flow untouched.
+  const page = await chrome.open('about:blank');
+  const requested = new Set();
+  page.onEvent((method, params) => {
+    if (method !== 'Network.requestWillBeSent') return;
+    const file = params.request.url.split(/[?#]/)[0].split('/').pop() ?? '';
+    const name = LAZY_CHUNKS.find((chunk) => file.startsWith(`${chunk}-`) && file.endsWith('.js'));
+    if (name) requested.add(name);
+  });
+  await page.send('Network.enable');
+  await page.send('Page.enable');
+  await page.send('Page.navigate', { url });
+  await page.waitFor(
+    "document.querySelectorAll('.tree-item-select').length > 3",
+    'the component tree',
+    60_000,
+  );
+  if (requested.size > 0) {
+    fail(`${label}: chunks requested at page load: ${[...requested].join(', ')}`);
+  }
+
+  const openNav = (text) => `(() => {
+    const a = [...document.querySelectorAll('.topbar-link')].find((l) => l.textContent.trim() === ${JSON.stringify(text)});
+    if (!a) return false;
+    a.click();
+    return true;
+  })()`;
+  const open = async (chunk, action, renders) => {
+    if (requested.has(chunk)) fail(`${label}: ${chunk} was requested before its view opened`);
+    await page.waitFor(action, `opening the view for ${chunk}`);
+    await page.waitFor(renders, `the ${chunk} view to render`, 30_000);
+    if (!requested.has(chunk)) fail(`${label}: opening the view did not request ${chunk}`);
+  };
+
+  await open('diff-page', openNav('Diff'), "!!document.querySelector('.diff-page')");
+  if (requested.has('usage-panel')) fail(`${label}: opening Diff also fetched the usage chunk`);
+  await open('usage-panel', openNav('Usage map'), "!!document.querySelector('.usage-page')");
+  await page.waitFor(openNav('Workbench'), 'the Workbench link');
+  await page.waitFor(
+    "!!document.querySelector('.workbench') && !document.querySelector('.workbench').hidden",
+    'the workbench',
+  );
+  await page.waitFor(clickButtonIn('.inspector', 'Appearance'), 'the Appearance section');
+  await open(
+    'cascade-view',
+    clickButtonIn('.inspector', 'Cascade'),
+    "!!document.querySelector('.cascade-view')",
+  );
+  await open(
+    'impact-view',
+    clickButtonIn('.inspector', 'Impact'),
+    "!!document.querySelector('.impact-view')",
+  );
+  page.close();
+  console.log(
+    `${label}: the Diff, Usage, Cascade and Impact chunks load only when their view opens`,
+  );
+}
 
 // The Providers screen: status bar, stage badge, Providers panel and footer.
 async function providersUiChecks(label, page) {
@@ -945,6 +1018,7 @@ async function viteChecks(chrome) {
     });
     finishStates(results);
     page.close();
+    await lazyChunkChecks('vite', chrome, `${base}/ui/`);
   } catch (error) {
     console.error(`--- Vite output ---\n${vite.log().split('\n').slice(-30).join('\n')}`);
     throw error;
@@ -1138,6 +1212,11 @@ async function nextChecks(chrome) {
     appFrame.close();
     finishStates(results);
     page.close();
+    await lazyChunkChecks(
+      `next${turbo.length ? ' (turbopack)' : ''}`,
+      chrome,
+      `http://localhost:${appPort}/ui/`,
+    );
   } catch (error) {
     console.error(`--- next dev output ---\n${next.log().split('\n').slice(-30).join('\n')}`);
     throw error;
