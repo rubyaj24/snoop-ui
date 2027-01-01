@@ -8,6 +8,9 @@ import {
   storiesForComponent,
   storyAvailability,
   storyCanvasUrl,
+  argsTooLargeKb,
+  classifyCanvasDocument,
+  limitationText,
   storyCountLabel,
   storybookFooter,
   storybookSummary,
@@ -75,12 +78,46 @@ describe('stories model', () => {
       'cmp:a#B',
       story('P', { args: { label: 'Go', n: 2 } }),
     );
-    const params = new URL(url, 'http://x').searchParams;
+    const params = new URL(url ?? '', 'http://x').searchParams;
     expect(params.get('component')).toBe('cmp:a#B');
     expect(JSON.parse(params.get('props') ?? '')).toEqual({ label: 'Go', n: 2 });
     expect(
-      new URL(storyCanvasUrl('/c', 'x', story('E')), 'http://x').searchParams.has('props'),
+      new URL(storyCanvasUrl('/c', 'x', story('E')) ?? '', 'http://x').searchParams.has('props'),
     ).toBe(false);
+  });
+
+  it('refuses to put oversized args in a URL', () => {
+    const huge = story('H', { args: { label: 'x'.repeat(20_000) } });
+    expect(argsTooLargeKb(huge)).toBeGreaterThan(15);
+    expect(storyCanvasUrl('/c', 'x', huge)).toBeNull();
+    expect(canRenderStory(huge)).toBe(false);
+    expect(limitationText(huge)).toMatch(/Args too large to preview \(\d+ KB\)\./);
+    const small = story('S', { args: { label: 'x'.repeat(2_000) } });
+    expect(argsTooLargeKb(small)).toBeNull();
+    expect(storyCanvasUrl('/c', 'x', small)).not.toBeNull();
+  });
+
+  it('tells a failed request from a stale plugin', () => {
+    const html = 'text/html';
+    expect(
+      classifyCanvasDocument({ url: 'chrome-error://chromewebdata/', contentType: html, text: '' }),
+    ).toBe('http-error');
+    expect(
+      classifyCanvasDocument({ url: 'http://x/c', contentType: html, text: 'HTTP ERROR 431' }),
+    ).toBe('http-error');
+    expect(
+      classifyCanvasDocument({
+        url: 'http://x/c',
+        contentType: 'application/json',
+        text: '{"error":"no"}',
+      }),
+    ).toBe('stale-plugin');
+    expect(
+      classifyCanvasDocument({ url: 'http://x/c', contentType: html, text: '{"error":"no"}' }),
+    ).toBe('stale-plugin');
+    expect(
+      classifyCanvasDocument({ url: 'http://x/c', contentType: html, text: 'Hello' }),
+    ).toBeNull();
   });
 
   it('explains args that were left out', () => {

@@ -21,21 +21,68 @@ export function storiesForComponent(
     );
 }
 
-/** Whether Snoop can render the story from the component and its literal args alone. */
-export function canRenderStory(story: Story): boolean {
-  return story.limitations.length === 0;
-}
+/**
+ * Largest encoded `props` query Snoop puts in a canvas URL. Node rejects request
+ * headers over ~16 KB with a 431, so stay well under it.
+ * Seam: the prop-controls work adds a postMessage channel for large props; when
+ * it lands, this cap can go and oversized args can travel that way instead.
+ */
+export const MAX_CANVAS_QUERY_BYTES = 6000;
 
-/** Why a story needs Storybook, as one sentence list. */
-export function limitationText(story: Story): string {
-  return story.limitations.map((limitation) => limitation.reason).join(' ');
-}
-
-/** Canvas URL for a story: the canvas `props` parameter carries the story's literal args. */
-export function storyCanvasUrl(base: string, componentId: string, story: Story): string {
+function canvasQuery(componentId: string, story: Story): string {
   const params = new URLSearchParams({ component: componentId });
   if (Object.keys(story.args).length > 0) params.set('props', JSON.stringify(story.args));
-  return `${base}?${params.toString()}`;
+  return params.toString();
+}
+
+/** Encoded size of the story's args in KB when they are too large for a URL, else null. */
+export function argsTooLargeKb(story: Story): number | null {
+  const bytes = canvasQuery('', story).length;
+  return bytes > MAX_CANVAS_QUERY_BYTES ? Math.ceil(bytes / 1024) : null;
+}
+
+/** Whether Snoop can render the story from the component and its literal args alone. */
+export function canRenderStory(story: Story): boolean {
+  return story.limitations.length === 0 && argsTooLargeKb(story) === null;
+}
+
+/** Why a story cannot be previewed, as one sentence list. */
+export function limitationText(story: Story): string {
+  const kb = argsTooLargeKb(story);
+  return [
+    ...story.limitations.map((limitation) => limitation.reason),
+    ...(kb === null ? [] : [`Args too large to preview (${kb} KB).`]),
+  ].join(' ');
+}
+
+/** Status line for a story that cannot be previewed. */
+export function blockedStoryText(story: Story): string {
+  return `${story.limitations.length > 0 ? 'Needs Storybook to render. ' : ''}${limitationText(story)}`;
+}
+
+/** Canvas URL for a story, or null when its args are too large to carry in a URL. */
+export function storyCanvasUrl(base: string, componentId: string, story: Story): string | null {
+  if (argsTooLargeKb(story) !== null) return null;
+  return `${base}?${canvasQuery(componentId, story)}`;
+}
+
+export type CanvasLoadFailure = 'stale-plugin' | 'http-error' | null;
+
+/**
+ * Classify the document the canvas iframe loaded. A JSON error body or non-HTML
+ * type means an adapter without canvas support; the browser's own error page
+ * (for example after a 431) is a failed request, not a stale plugin.
+ */
+export function classifyCanvasDocument(doc: {
+  url: string;
+  contentType: string;
+  text: string;
+}): CanvasLoadFailure {
+  if (doc.url.startsWith('chrome-error:') || /^(This page isn|HTTP ERROR \d)/.test(doc.text)) {
+    return 'http-error';
+  }
+  if (!doc.contentType.includes('text/html') || /^\{"error":/.test(doc.text)) return 'stale-plugin';
+  return null;
 }
 
 /** Note shown over the canvas when args were left out because they are not literals. */

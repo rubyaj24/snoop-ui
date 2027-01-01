@@ -15,7 +15,7 @@
 // Run after `pnpm build`. Without Chrome it skips locally and fails in CI.
 // `--only vite` or `--only next` runs one part; `--turbo` runs Next with Turbopack.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -328,10 +328,55 @@ async function storybookChecks(label, page) {
     'the needs-Storybook state',
     15_000,
   );
+  await oversizedStoryCheck(label, page);
   await page.waitFor(showView('Canvas'), 'the Canvas view');
   console.log(
     `${label}: the Storybook tab lists stories, renders the picked one and flags custom render`,
   );
+}
+
+// A story whose args are too large for a canvas URL (a 431 in Node) shows a
+// limitation instead of loading the canvas, and the user stays unstuck. The
+// story file is temporary and lives only while this check runs.
+async function oversizedStoryCheck(label, page) {
+  const file = join(root, 'examples/demo-vite/src/components/Huge.stories.tsx');
+  const big = JSON.stringify('x'.repeat(20_000));
+  writeFileSync(
+    file,
+    `import { Button } from './Button';\nexport default { title: 'Components/Huge', component: Button };\nexport const Huge = { args: { children: ${big} } };\n`,
+  );
+  try {
+    await page.waitFor(
+      `document.querySelectorAll('.story-chip').length === 5`,
+      'the Huge story chip',
+      30_000,
+    );
+    await page.waitFor(clickStoryChip('Huge'), 'the Huge chip');
+    await page.waitFor(
+      `(document.querySelector('[data-testid="story-needs-storybook"]')?.innerText ?? '').includes('cannot be previewed') && document.body.innerText.includes('Args too large to preview')`,
+      'the args too large limitation',
+      15_000,
+    );
+    const notice = await page.evaluate(
+      `document.body.innerText.includes('Rebuild the Snoop Vite plugin')`,
+    );
+    if (notice) throw new Error(`${label}: oversized story reported a stale plugin`);
+    // Other stories still render afterwards.
+    await page.waitFor(clickStoryChip('Secondary'), 'the Secondary chip');
+    await page.waitFor(
+      inFrame("return !!d.querySelector('button.variant-secondary');"),
+      'the Secondary story after the oversized one',
+      30_000,
+    );
+  } finally {
+    rmSync(file, { force: true });
+  }
+  await page.waitFor(
+    `document.querySelectorAll('.story-chip').length === 4`,
+    'the Huge story chip to go away',
+    30_000,
+  );
+  console.log(`${label}: an oversized story shows a limitation instead of a failed canvas`);
 }
 
 async function statesChecks(label, page, ev, mode, results) {

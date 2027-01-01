@@ -5,6 +5,8 @@ import type { StorybookInfo } from '@snoopui/core/schema/stories.js';
 import {
   STORYBOOK_INIT_COMMANDS,
   STORYBOOK_INIT_FILES,
+  argsTooLargeKb,
+  blockedStoryText,
   canRenderStory,
   limitationText,
   skippedArgsNotice,
@@ -105,7 +107,7 @@ export function StorybookHeader({
                 role="tab"
                 aria-selected={story.id === active?.story.id}
                 class={story.id === active?.story.id ? 'story-chip is-active' : 'story-chip'}
-                title={limited ? `Needs Storybook to render. ${limitationText(story)}` : undefined}
+                title={limited ? blockedStoryText(story) : undefined}
                 onClick={() => onPick(story.id)}
               >
                 {story.name}
@@ -182,12 +184,16 @@ export function storybookStage(
     return (
       <div class="story-empty" data-testid="story-needs-storybook">
         <strong>
-          {selected.name} / {active.story.name} needs Storybook to render
+          {selected.name} / {active.story.name}{' '}
+          {argsTooLargeKb(active.story) === null
+            ? 'needs Storybook to render'
+            : 'cannot be previewed'}
         </strong>
         <Note>{limitationText(active.story)}</Note>
         <Note>
-          Snoop reproduces stories that render the component with literal args. Run your Storybook
-          for this one.
+          {argsTooLargeKb(active.story) === null
+            ? 'Snoop reproduces stories that render the component with literal args. Run your Storybook for this one.'
+            : 'Snoop passes args in the canvas URL, which has a size limit. Use the Canvas tab or run your Storybook for this one.'}
         </Note>
         {useCanvas}
       </div>
@@ -236,7 +242,7 @@ export function StorybookInspectorPanel({
                 <Note>
                   {canRenderStory(active.story)
                     ? 'Rendered by Snoop, without Storybook.'
-                    : `Needs Storybook to render. ${limitationText(active.story)}`}
+                    : blockedStoryText(active.story)}
                 </Note>
               </div>
               <div class="provider-card">

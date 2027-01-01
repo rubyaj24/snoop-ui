@@ -66,6 +66,7 @@ import { Workspace } from './workspace.js';
 import { StorybookHeader, StorybookInspectorPanel, storybookStage } from './stories-panel.js';
 import {
   canRenderStory,
+  classifyCanvasDocument,
   skippedArgsNotice,
   storiesForComponent,
   storybookFooter,
@@ -261,10 +262,17 @@ export function App() {
       try {
         const doc = iframeRef.current?.contentDocument;
         const text = doc?.body?.textContent?.trim() ?? '';
-        if (doc && (!doc.contentType.includes('text/html') || /^\{"error":/.test(text))) {
+        const failure = doc
+          ? classifyCanvasDocument({ url: doc.URL, contentType: doc.contentType, text })
+          : null;
+        if (failure) {
           setCanvasNotice(
-            'Isolated canvas is unavailable from this adapter. Rebuild the Snoop Vite plugin to enable it; showing the live app inspector instead.',
+            failure === 'http-error'
+              ? 'The isolated canvas failed to load (the server rejected the request). Showing the live app inspector instead.'
+              : 'Isolated canvas is unavailable from this adapter. Rebuild the Snoop Vite plugin to enable it; showing the live app inspector instead.',
           );
+          // Leave the Storybook tab too, so the user is never stuck on a story.
+          setStorybookTab(false);
           setViewMode('inspector');
         }
       } catch {
