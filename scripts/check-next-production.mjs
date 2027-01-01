@@ -18,6 +18,8 @@ const forbidden = [
   'snoop-canvas',
   'next-canvas',
   'SnoopCanvas',
+  // The dev-only same-origin proxy rewrites.
+  '/__snoop',
 ];
 
 rmSync(distDir, { recursive: true, force: true });
@@ -28,7 +30,9 @@ rmSync(distDir, { recursive: true, force: true });
 // the default, so the webpack check runs the default build there.
 const nextPackage = createRequire(join(appDir, 'package.json'))('next/package.json');
 const [nextMajor = 0, nextMinor = 0] = String(nextPackage.version).split('.').map(Number);
-const requested = process.argv.slice(2).filter((arg) => arg === '--turbopack' || arg === '--webpack');
+const requested = process.argv
+  .slice(2)
+  .filter((arg) => arg === '--turbopack' || arg === '--webpack');
 
 if (requested.includes('--turbopack') && (nextMajor < 15 || (nextMajor === 15 && nextMinor < 5))) {
   throw new Error(`next build --turbopack needs Next 15.5 or newer; found ${nextPackage.version}.`);
@@ -64,6 +68,11 @@ for (const directory of [join(distDir, 'static'), join(distDir, 'server', 'app')
 // The instrumentation hook must compile to a no-op in production. If a user
 // forgets the NODE_ENV guard, the Snoop import survives and this catches it.
 scanFile(join(distDir, 'server', 'instrumentation.js'));
+
+// The dev proxy rewrites must not reach the production routes manifest.
+for (const name of ['routes-manifest.json']) {
+  scanFile(join(distDir, name));
+}
 
 assert.equal(
   offenders.length,

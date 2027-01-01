@@ -174,11 +174,10 @@ it again, then reload the app and `/ui`.
 
 ## Next.js: Snoop says port 4123 is already in use
 
-The Next.js adapter needs a fixed port so the agent knows where to connect, and
-it does not fall back to another one. Stop the process using the port, or set a
-different port with the `port` option of `withSnoop()` or the `SNOOP_PORT`
-environment variable. Then update the agent script tag in your root layout to
-the same port, for example `http://127.0.0.1:4200/__snoop/agent.js`.
+The Next.js adapter does not fall back to another port. Stop the process using
+the port, or set a different port with the `port` option of `withSnoop()` or the
+`SNOOP_PORT` environment variable. The dashboard and the agent script tag use the
+app origin (`/ui`, `/__snoop/agent.js`), so nothing else needs to change.
 
 ## Related
 

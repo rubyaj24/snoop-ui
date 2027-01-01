@@ -65,7 +65,11 @@ try {
   assert.ok(proxiedSession.token.length > 0, 'The proxied session has no token');
   const proxiedAgent = await fetch(`${proxied}/__snoop/agent.js`);
   assert.equal(proxiedAgent.status, 200, 'The proxied agent did not load');
-  assert.match(html, /src="\/__snoop\/agent\.js"/, 'The layout does not load the agent from its own origin');
+  assert.match(
+    html,
+    /src="\/__snoop\/agent\.js"/,
+    'The layout does not load the agent from its own origin',
+  );
   const spa = await fetch(`${proxied}/ui/usage`);
   assert.equal(spa.status, 200, 'The dashboard SPA fallback did not answer /ui/usage');
 
@@ -99,7 +103,16 @@ try {
   const manifest = await (await fetch(`${snoopBase}/__snoop/manifest`)).json();
   const names = new Set(manifest.nodes.map((node) => node.name));
 
-  for (const expected of ['Home', 'RootLayout', 'Layout', 'Card', 'Button', 'Badge', 'Stat', 'PostCard']) {
+  for (const expected of [
+    'Home',
+    'RootLayout',
+    'Layout',
+    'Card',
+    'Button',
+    'Badge',
+    'Stat',
+    'PostCard',
+  ]) {
     assert.ok(names.has(expected), `The manifest is missing ${expected}`);
   }
 

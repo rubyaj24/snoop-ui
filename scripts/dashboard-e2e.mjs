@@ -518,10 +518,33 @@ async function viteChecks(chrome) {
   }
 }
 
+/**
+ * The Next dashboard is served through the app origin, so its iframes are
+ * same-origin and Chrome gives them no CDP target. Evaluate inside the iframe
+ * whose URL contains `fragment` through the dashboard page instead.
+ */
+async function sameOriginFrame(page, fragment, timeout = 90_000) {
+  const find = `[...document.querySelectorAll('iframe')].find((f) => { try { return f.contentWindow.location.href.includes(${JSON.stringify(fragment)}); } catch { return false; } })`;
+  await page.waitFor(`!!(${find})`, `an iframe for ${fragment}`, timeout);
+  const evaluate = (expression) =>
+    page.evaluate(
+      `(() => { const f = ${find}; if (!f) throw new Error('iframe gone'); return f.contentWindow.eval(${JSON.stringify(expression)}); })()`,
+    );
+  const waitFor = async (expression, label, wait = 20_000) => {
+    const deadline = Date.now() + wait;
+    while (Date.now() < deadline) {
+      if (await evaluate(expression).catch(() => false)) return;
+      await sleep(200);
+    }
+    fail(`timed out waiting for ${label}`);
+  };
+  return { evaluate, waitFor, close() {} };
+}
+
 async function nextChecks(chrome) {
   const appPort = await freePort();
-  // The demo's layout loads the agent from the default Snoop port.
-  const snoopPort = Number(process.env.SNOOP_PORT ?? 4123);
+  // The demo's layout loads the agent from its own origin, so any Snoop port works.
+  const snoopPort = Number(process.env.SNOOP_PORT ?? (await freePort()));
   const turbo = process.argv.includes('--turbo') ? ['--turbo'] : [];
   const next = await start('pnpm', ['exec', 'next', 'dev', '--port', String(appPort), ...turbo], {
     cwd: join(root, 'examples/demo-next'),
@@ -536,16 +559,19 @@ async function nextChecks(chrome) {
   try {
     // Compile the route first so the iframe load does not time out.
     await fetch(`http://localhost:${appPort}/`).catch(() => undefined);
-    const page = await chrome.open(`http://127.0.0.1:${snoopPort}/ui/`);
+    // The dashboard is served through the app origin: same origin as its iframes.
+    const page = await chrome.open(`http://localhost:${appPort}/ui/`);
     await page.waitFor(
       "document.querySelectorAll('.tree-item-select').length > 3",
       'the component tree',
       60_000,
     );
+    const origin = await page.evaluate('location.origin');
+    if (origin !== `http://localhost:${appPort}`) fail(`the dashboard origin was ${origin}`);
 
     // The Canvas view loads the app's own dev-only canvas route for the selection.
     await page.waitFor(selectComponent('Card'), 'selecting Card');
-    const canvas = await chrome.frame('/snoop-canvas');
+    const canvas = await sameOriginFrame(page, '/snoop-canvas');
     await canvas.waitFor(
       '!!document.querySelector(\'[data-snoop-canvas-root] [data-snoop-src*="Card.tsx"]\')',
       'Card rendered in the isolated canvas',
@@ -582,8 +608,8 @@ async function nextChecks(chrome) {
       `document.querySelector('iframe').src = 'http://localhost:${appPort}/?e2e=app'`,
     );
 
-    // The app iframe is cross-origin, so it is driven through its own target.
-    const frame = await chrome.frame('?e2e=app');
+    // The iframe shares the dashboard origin; it is still driven through its own target.
+    const frame = await sameOriginFrame(page, '?e2e=app');
     await frame.waitFor(
       '!!document.querySelector(\'button[data-demo="post-more"][data-snoop-src]\')',
       'the a11y page',
@@ -605,7 +631,7 @@ async function nextChecks(chrome) {
     // Switching back from App to Canvas must work on Next too.
     await page.waitFor(showView('Canvas'), 'the Canvas tab to be enabled again');
     await page.waitFor(selectComponent('Card'), 'selecting Card again');
-    const back = await chrome.frame('/snoop-canvas');
+    const back = await sameOriginFrame(page, '/snoop-canvas');
     await back.waitFor(
       '!!document.querySelector(\'[data-snoop-canvas-root] [data-snoop-src*="Card.tsx"]\')',
       'Card in the canvas after returning from App',
@@ -617,7 +643,7 @@ async function nextChecks(chrome) {
     const results = [];
     // The canvas iframe navigates per component, so attach on every call.
     const nextEv = (fragment) => async (body) => {
-      const target = await chrome.frame(fragment, 30_000);
+      const target = await sameOriginFrame(page, fragment, 30_000);
       try {
         return await target.evaluate(`(() => { const d = document; ${body} })()`);
       } finally {
@@ -631,7 +657,7 @@ async function nextChecks(chrome) {
     await page.evaluate(
       `document.querySelector('iframe').src = 'http://localhost:${appPort}/?e2e=app2'`,
     );
-    const appFrame = await chrome.frame('?e2e=app2');
+    const appFrame = await sameOriginFrame(page, '?e2e=app2');
     await appFrame.waitFor("!!document.querySelector('[data-snoop-src]')", 'the app', 90_000);
     await sleep(2_000);
     await statesChecks('next', page, nextEv('?e2e=app2'), 'app', results);

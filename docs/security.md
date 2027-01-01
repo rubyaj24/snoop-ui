@@ -39,7 +39,8 @@ except the local bridge.
   default). It allows only the app origins you list (`http://localhost:3000` and
   `http://127.0.0.1:3000` by default) on the WebSocket and on
   `/__snoop/session`, by exact match with no wildcard. The token check still
-  applies to every socket.
+  applies to every socket. In development it also proxies `/ui` and `/__snoop/*`
+  through the app origin, but only for `localhost` and `127.0.0.1` hosts.
 - Every Snoop route checks the `Host` header against the address the server is
   bound to (`127.0.0.1:<port>` or `localhost:<port>`), which blocks DNS
   rebinding. On a dev server exposed with `--host`, requests that arrive through

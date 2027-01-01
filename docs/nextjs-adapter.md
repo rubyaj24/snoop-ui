@@ -39,13 +39,12 @@ layout. Steps 2 and 3 below are printed in the plan as code for you to add;
 `init` does not edit `instrumentation.ts` or `next.config`. It is idempotent: a
 second run reports these steps as done.
 
-The tag looks like this (port matches your config):
+The tag loads the agent from the app's own origin (the dev proxy below forwards
+it to the Snoop server), so it does not depend on the Snoop port:
 
 ```tsx
 {
-  process.env.NODE_ENV === 'development' && (
-    <script type="module" src="http://127.0.0.1:4123/__snoop/agent.js" />
-  );
+  process.env.NODE_ENV === 'development' && <script type="module" src="/__snoop/agent.js" />;
 }
 ```
 
@@ -92,11 +91,13 @@ pnpm dev
 ```
 
 - App: `http://localhost:3000`
-- Dashboard: `http://127.0.0.1:4123/ui`
+- Dashboard: `http://localhost:3000/ui`
 
-The dashboard is served by the Snoop server on its own port, not through the
-Next dev server. Bookmark the dashboard URL; it does not depend on the app
-origin.
+In development `withSnoop()` adds Next rewrites that proxy `/ui` and
+`/__snoop/*` (HTTP and WebSocket) to the Snoop server on `127.0.0.1:4123`. The
+dashboard, the preview iframe and the agent therefore share the app origin. The
+Snoop server itself still listens on `http://127.0.0.1:4123/ui`, which keeps
+working.
 
 ## Architecture
 
@@ -111,7 +112,7 @@ flowchart TD
         LY[Root layout script tag] --> AG[Agent: /__snoop/agent.js]
     end
 
-    subgraph Snoop["Snoop server :4123"]
+    subgraph Snoop["Snoop server :4123 (proxied at the app origin)"]
         RG --> HTTP[HTTP: /ui, session, manifest, styles]
         HTTP --> WS[WebSocket bridge]
     end
@@ -124,7 +125,7 @@ flowchart TD
 ```
 
 Only the app is instrumented. The dashboard is isolated from the app's React
-runtime and runs on its own origin.
+runtime, although it is served from the app origin through the dev proxy.
 
 ## How it works
 
@@ -151,9 +152,10 @@ once.
 
 ### Agent injection
 
-`snoop init` writes an absolute script URL,
-`http://127.0.0.1:4123/__snoop/agent.js`. The agent connects directly to the
-Snoop server, so it works even when the app is served from another origin.
+`snoop init` writes a relative script URL, `/__snoop/agent.js`. The agent derives
+its HTTP and WebSocket endpoints from the URL it was loaded from, so it follows
+the proxy and needs no port. An absolute URL such as
+`http://127.0.0.1:4123/__snoop/agent.js` still works.
 
 ```mermaid
 sequenceDiagram
@@ -230,7 +232,8 @@ with the `port` option or the `SNOOP_PORT` environment variable (the option
 wins). The value must be an integer from 1 to 65535.
 
 The server refuses to start if the port is taken and never falls back to another
-port. If you change the port, update the script URL in your root layout too.
+port. The layout script tag and the dashboard use the app origin, so changing the
+port needs no other edit.
 
 The HTTP API and WebSocket accept only the Snoop origin plus the app's exact
 origins: `http://localhost:3000`, `http://127.0.0.1:3000`, or the port in `PORT`
@@ -242,6 +245,39 @@ export default withSnoop({}, { allowedOrigins: ['http://localhost:4000'] });
 
 WebSocket connections also carry the per-session token from
 `/__snoop/session`.
+
+### Dev proxy
+
+The rewrites apply only in `next dev`, only to requests whose `Host` is
+`localhost` or `127.0.0.1` (anything else, such as `evil.example`, is not
+proxied and gets the app's 404), and never reach `next build` output. The Snoop
+server still checks `Host` and `Origin` itself: the proxy forwards the original
+host, which must match `localhost:<PORT>` or `127.0.0.1:<PORT>`. The proxy
+timeout is raised to ten minutes (`experimental.proxyTimeout`) so the WebSocket
+and long test runs are not cut at Next's 30 second default. Your own `rewrites`
+are kept; Snoop's rules are appended to `afterFiles`.
+
+Notes for non-default setups:
+
+- **`basePath`.** Next prefixes rewrite sources with `basePath`. Snoop marks its
+  rules `basePath: false`, so the dashboard stays at `/ui` and the agent at
+  `/__snoop/agent.js` on the origin root even when the app lives under
+  `/app`. The preview iframe defaults to `http://localhost:<PORT>/app`
+  (Next's `basePath` is added for you). Override with the `appUrl` option. The
+  Snoop `basePath` option (default `/ui`) is unrelated to Next's.
+- **`trailingSlash: true`.** Next redirects `/__snoop/ws` to `/__snoop/ws/`
+  before rewrites run, and a WebSocket cannot follow a redirect, so the live
+  bridge fails. Add `skipTrailingSlashRedirect: true` to the Next config in
+  development.
+- **`i18n`.** Only the Pages Router supports it. Next prefixes rewrites with the
+  locale, so `/ui` may resolve as `/en/ui`. This is not handled; open the
+  dashboard on `http://127.0.0.1:4123/ui` there.
+- **`next dev -H 0.0.0.0`.** Requests through a LAN address fail the `Host`
+  check and get the app's 404. Use `http://localhost:<PORT>/ui` on the same
+  machine. Snoop never serves other hosts.
+- **Middleware.** Rewrites run after middleware. If your matcher catches `/ui`
+  or `/__snoop`, exclude them, for example
+  `matcher: ['/((?!ui|__snoop|_next/static|_next/image).*)']`.
 
 ## Production safety
 
@@ -283,16 +319,16 @@ your-app/
 
 ## Troubleshooting
 
-| Issue                                                  | Solution                                                                                                                                                                                |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **No source tags in dev**                              | Make sure `instrumentation.ts` sits next to `app/` or `src/app/`, then restart `next dev`. Instrumentation files are compiled once at startup.                                          |
-| **Dashboard returns 503**                              | The dashboard bundle is missing. Run `pnpm build` in the Snoop workspace, or reinstall `snoop-ui`.                                                                                      |
-| **Port 4123 already in use**                           | Stop the other process, or change `port`/`SNOOP_PORT` and update the script URL in the root layout. The error message tells you exactly how.                                            |
-| **Agent never connects**                               | Check that the root layout has the script tag and that the app origin is on the allow-list. The agent connects to `127.0.0.1`, so an `https` app still needs the http origin allowed.   |
-| **`/ui` on the app origin is 404**                     | Expected. The dashboard lives at `http://127.0.0.1:4123/ui`; the adapter does not add rewrites.                                                                                         |
-| **Turbopack ignores the loader**                       | Turbopack rules require Next 15.3+. Custom loaders must be CommonJS; `dist/loader.cjs` already is.                                                                                      |
-| **Production warnings while loading `next.config.ts`** | The config is evaluated at build time. The warnings come from bundling the Node-only scanner into the build config; they do not affect the app bundle.                                  |
-| **`Forbidden: invalid Host header`**                   | DNS rebinding protection is active. Ensure you access the dashboard via `http://127.0.0.1:4123/ui` (not `localhost:4123/ui`). If using a custom port, use `http://127.0.0.1:<port>/ui`. |
+| Issue                                                  | Solution                                                                                                                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **No source tags in dev**                              | Make sure `instrumentation.ts` sits next to `app/` or `src/app/`, then restart `next dev`. Instrumentation files are compiled once at startup.                                  |
+| **Dashboard returns 503**                              | The dashboard bundle is missing. Run `pnpm build` in the Snoop workspace, or reinstall `snoop-ui`.                                                                              |
+| **Port 4123 already in use**                           | Stop the other process, or change `port`/`SNOOP_PORT`. The error message tells you exactly how.                                                                                 |
+| **Agent never connects**                               | Check that the root layout has the script tag and that the app origin is on the allow-list. Under `trailingSlash: true`, set `skipTrailingSlashRedirect: true` (see Dev proxy). |
+| **`/ui` on the app origin is 404**                     | Open it on `localhost` or `127.0.0.1` (other hosts are not proxied), check that middleware does not catch `/ui`, and restart `next dev` after adding `withSnoop()`.             |
+| **Turbopack ignores the loader**                       | Turbopack rules require Next 15.3+. Custom loaders must be CommonJS; `dist/loader.cjs` already is.                                                                              |
+| **Production warnings while loading `next.config.ts`** | The config is evaluated at build time. The warnings come from bundling the Node-only scanner into the build config; they do not affect the app bundle.                          |
+| **`Forbidden: invalid Host header`**                   | DNS rebinding protection is active. Use `http://localhost:<PORT>/ui` on the app origin, or `http://127.0.0.1:<snoop port>/ui` directly.                                         |
 
 ## Demo
 
@@ -304,7 +340,7 @@ cd examples/demo-next
 pnpm install
 pnpm dev
 # http://localhost:3000
-# http://127.0.0.1:4123/ui
+# http://localhost:3000/ui
 ```
 
 The CI fixture runs the same e2e in both bundler modes:
