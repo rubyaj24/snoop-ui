@@ -10,7 +10,9 @@ import {
   storyCanvasUrl,
   argsTooLargeKb,
   MAX_STORY_ARGS_BYTES,
-  classifyCanvasDocument,
+  canvasFailureNotice,
+  classifyCanvasLoad,
+  isCanvasReadyMessage,
   limitationText,
   storyCountLabel,
   storybookFooter,
@@ -101,27 +103,54 @@ describe('stories model', () => {
     expect(argsTooLargeKb(story('S', { args: { label: 'x'.repeat(2_000) } }))).toBeNull();
   });
 
-  it('tells a failed request from a stale plugin', () => {
-    const html = 'text/html';
+  it('classifies a canvas load from positive signals only', () => {
+    const page = { contentType: 'text/html', text: '', hasContent: true };
+    const load = (input: Partial<Parameters<typeof classifyCanvasLoad>[0]>) =>
+      classifyCanvasLoad({ ready: false, sameOrigin: true, doc: page, ...input });
+    // The canvas said it is ready: fine, whatever it shows.
     expect(
-      classifyCanvasDocument({ url: 'chrome-error://chromewebdata/', contentType: html, text: '' }),
-    ).toBe('http-error');
-    expect(
-      classifyCanvasDocument({ url: 'http://x/c', contentType: html, text: 'HTTP ERROR 431' }),
-    ).toBe('http-error');
-    expect(
-      classifyCanvasDocument({
-        url: 'http://x/c',
-        contentType: 'application/json',
-        text: '{"error":"no"}',
+      load({
+        ready: true,
+        doc: { ...page, contentType: 'text/html', text: '{"error":"form invalid"}' },
       }),
-    ).toBe('stale-plugin');
+    ).toBe('ok');
+    expect(load({ ready: true, doc: null })).toBe('ok');
+    // A same-origin frame the browser replaced with an error page cannot be read.
+    expect(load({ doc: null })).toBe('load-failed');
+    expect(load({ doc: null, sameOrigin: false })).toBe('pending');
+    expect(load({ doc: null, sameOrigin: false, phase: 'timeout' })).toBe('load-failed');
+    // A JSON error body from an old plugin.
     expect(
-      classifyCanvasDocument({ url: 'http://x/c', contentType: html, text: '{"error":"no"}' }),
+      load({ doc: { contentType: 'application/json', text: '{"error":"no"}', hasContent: true } }),
     ).toBe('stale-plugin');
-    expect(
-      classifyCanvasDocument({ url: 'http://x/c', contentType: html, text: 'Hello' }),
-    ).toBeNull();
+    // Other non-HTML or empty documents are a generic failure.
+    expect(load({ doc: { contentType: 'text/plain', text: 'oops', hasContent: true } })).toBe(
+      'load-failed',
+    );
+    expect(load({ doc: { contentType: 'text/html', text: '', hasContent: false } })).toBe(
+      'load-failed',
+    );
+    // A normal document is pending until ready, then a failure at the timeout.
+    expect(load({})).toBe('pending');
+    expect(load({ phase: 'timeout' })).toBe('load-failed');
+    // HTML whose text looks like a JSON error is only stale after the timeout.
+    const lookalike = { contentType: 'text/html', text: '{"error":"x"}', hasContent: true };
+    expect(load({ doc: lookalike })).toBe('pending');
+    expect(load({ doc: lookalike, phase: 'timeout' })).toBe('stale-plugin');
+  });
+
+  it('words the failure notices so a rejected request is not blamed on the plugin', () => {
+    expect(canvasFailureNotice('load-failed')).toMatch(/failed to load/);
+    expect(canvasFailureNotice('load-failed')).not.toMatch(/plugin|adapter/i);
+    expect(canvasFailureNotice('stale-plugin')).toMatch(/Rebuild the Snoop Vite plugin/);
+  });
+
+  it('recognizes only the canvas ready message', () => {
+    expect(isCanvasReadyMessage({ source: 'snoop-canvas', type: 'ready' })).toBe(true);
+    expect(isCanvasReadyMessage({ source: 'snoop-canvas', type: 'isolation' })).toBe(false);
+    expect(isCanvasReadyMessage({ source: 'other', type: 'ready' })).toBe(false);
+    expect(isCanvasReadyMessage(null)).toBe(false);
+    expect(isCanvasReadyMessage('ready')).toBe(false);
   });
 
   it('explains args that were left out', () => {

@@ -64,23 +64,54 @@ export function storyCanvasUrl(base: string, componentId: string, story: Story):
   return `${base}?${new URLSearchParams({ component: componentId, story: story.id }).toString()}`;
 }
 
-export type CanvasLoadFailure = 'stale-plugin' | 'http-error' | null;
+/** How long the canvas has to report it is ready after its document loads. */
+export const CANVAS_READY_TIMEOUT_MS = 10_000;
+
+export interface CanvasDocumentInfo {
+  contentType: string;
+  /** Visible text of the body, trimmed. */
+  text: string;
+  /** Whether the body has any element (an empty document has none). */
+  hasContent: boolean;
+}
+
+export type CanvasLoadState = 'ok' | 'pending' | 'stale-plugin' | 'load-failed';
 
 /**
- * Classify the document the canvas iframe loaded. A JSON error body or non-HTML
- * type means an adapter without canvas support; the browser's own error page
- * (for example after a 431) is a failed request, not a stale plugin.
+ * Decide what a loaded canvas iframe is, from positive signals only (never from
+ * the browser's own error-page text, which varies by browser and language):
+ *
+ * - `ready`: the canvas posted its ready message. Always fine, whatever it shows.
+ * - `doc` is null for an iframe that should be same-origin: the browser replaced
+ *   it with an error page (for example after a 431), so the load failed.
+ * - a JSON `{"error":...}` body from a non-HTML response is an adapter without
+ *   canvas support (a stale plugin build).
+ * - a non-HTML or empty document is a failed load.
+ * - anything else is `pending` until the canvas reports ready. At
+ *   `CANVAS_READY_TIMEOUT_MS` the caller asks again with `phase: 'timeout'`,
+ *   and a canvas that never reported ready is a failed load.
  */
-export function classifyCanvasDocument(doc: {
-  url: string;
-  contentType: string;
-  text: string;
-}): CanvasLoadFailure {
-  if (doc.url.startsWith('chrome-error:') || /^(This page isn|HTTP ERROR \d)/.test(doc.text)) {
-    return 'http-error';
-  }
-  if (!doc.contentType.includes('text/html') || /^\{"error":/.test(doc.text)) return 'stale-plugin';
-  return null;
+export function classifyCanvasLoad(input: {
+  ready: boolean;
+  sameOrigin: boolean;
+  doc: CanvasDocumentInfo | null;
+  phase?: 'load' | 'timeout';
+}): CanvasLoadState {
+  if (input.ready) return 'ok';
+  const { doc } = input;
+  if (!doc) return input.sameOrigin || input.phase === 'timeout' ? 'load-failed' : 'pending';
+  const html = doc.contentType.includes('text/html');
+  const jsonError = /^\{"error":/.test(doc.text);
+  if (jsonError && (!html || input.phase === 'timeout')) return 'stale-plugin';
+  if (!html || !doc.hasContent) return 'load-failed';
+  return input.phase === 'timeout' ? 'load-failed' : 'pending';
+}
+
+/** The message for a canvas that failed to load. */
+export function canvasFailureNotice(state: 'stale-plugin' | 'load-failed'): string {
+  return state === 'stale-plugin'
+    ? 'Isolated canvas is unavailable from this adapter. Rebuild the Snoop Vite plugin to enable it; showing the live app inspector instead.'
+    : 'The canvas failed to load (the server rejected the request or returned an error). Showing the live app inspector instead; open Canvas to try again.';
 }
 
 /** Note shown over the canvas when args were left out because they are not literals. */
@@ -170,3 +201,10 @@ export const STORYBOOK_INIT_FILES: readonly (readonly [path: string, note: strin
   ['src/stories/', 'new: example stories'],
   ['package.json', 'changed: storybook devDependencies and scripts'],
 ];
+
+/** Whether a `message` payload is the canvas saying its document loaded and ran. */
+export function isCanvasReadyMessage(data: unknown): boolean {
+  if (typeof data !== 'object' || data === null) return false;
+  const record = data as Record<string, unknown>;
+  return record.source === 'snoop-canvas' && record.type === 'ready';
+}

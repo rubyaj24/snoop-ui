@@ -65,13 +65,17 @@ import { Explorer } from './explorer.js';
 import { Workspace } from './workspace.js';
 import { StorybookHeader, StorybookInspectorPanel, storybookStage } from './stories-panel.js';
 import {
+  CANVAS_READY_TIMEOUT_MS,
   canRenderStory,
-  classifyCanvasDocument,
+  canvasFailureNotice,
+  classifyCanvasLoad,
+  isCanvasReadyMessage,
   skippedArgsNotice,
   storiesForComponent,
   storybookFooter,
   storybookSummary,
   storyCanvasUrl,
+  type CanvasDocumentInfo,
 } from './stories-model.js';
 import {
   isolationFooter,
@@ -141,6 +145,8 @@ export function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('canvas');
   const [storybookTab, setStorybookTab] = useState(false);
   const [storyPick, setStoryPick] = useState<string | null>(null);
+  // The story whose canvas just failed; it is not picked by default again.
+  const [failedStory, setFailedStory] = useState<string | null>(null);
   const [canvasNotice, setCanvasNotice] = useState<string | null>(null);
   const [isolation, setIsolation] = useState<IsolationReport | null>(null);
   const [isolationLoaded, setIsolationLoaded] = useState(false);
@@ -195,6 +201,13 @@ export function App() {
   const lastSelectKey = useRef<string | null>(null);
   const isolateRef = useRef(false);
   const viewModeRef = useRef<ViewMode>('canvas');
+  // Canvas load tracking: the canvas posts `ready` once its document ran. A
+  // document that never does is a failed load (see `classifyCanvasLoad`).
+  const canvasReadyRef = useRef(false);
+  const canvasTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // True while `canvasNotice` is a load-failure notice, which recovery clears.
+  const failureNoticeRef = useRef(false);
+  const activeStoryIdRef = useRef<string | null>(null);
   // Set by a tree click so the next `select` also recentres the preview.
   const pendingReveal = useRef(false);
 
@@ -250,33 +263,70 @@ export function App() {
   const refreshIframe = useCallback(() => {
     const iframe = iframeRef.current;
     if (iframe?.contentWindow) {
+      canvasReadyRef.current = false;
       iframe.contentWindow.location.reload();
     }
   }, []);
 
+  const clearCanvasTimer = useCallback(() => {
+    if (canvasTimerRef.current !== null) clearTimeout(canvasTimerRef.current);
+    canvasTimerRef.current = null;
+  }, []);
+
+  // A canvas that failed to load falls back to the live app inspector and
+  // leaves the Storybook tab, so the user is never stuck on a broken story.
+  // Opening Canvas again retries; the failed story is not replayed by default.
+  const failCanvas = useCallback(
+    (state: 'stale-plugin' | 'load-failed') => {
+      clearCanvasTimer();
+      failureNoticeRef.current = true;
+      setCanvasNotice(canvasFailureNotice(state));
+      setFailedStory(activeStoryIdRef.current);
+      setStoryPick(null);
+      setStorybookTab(false);
+      setViewMode('inspector');
+    },
+    [clearCanvasTimer],
+  );
+
   const handleIframeLoad = useCallback(() => {
     if (viewModeRef.current === 'canvas') {
-      // A stale plugin build or an adapter without canvas support can answer
-      // `/__snoop/canvas.html` with a JSON error body. Never display raw JSON
-      // in the canvas; fall back to the live app inspector with an explanation.
-      try {
-        const doc = iframeRef.current?.contentDocument;
-        const text = doc?.body?.textContent?.trim() ?? '';
-        const failure = doc
-          ? classifyCanvasDocument({ url: doc.URL, contentType: doc.contentType, text })
-          : null;
-        if (failure) {
-          setCanvasNotice(
-            failure === 'http-error'
-              ? 'The isolated canvas failed to load (the server rejected the request). Showing the live app inspector instead.'
-              : 'Isolated canvas is unavailable from this adapter. Rebuild the Snoop Vite plugin to enable it; showing the live app inspector instead.',
-          );
-          // Leave the Storybook tab too, so the user is never stuck on a story.
-          setStorybookTab(false);
-          setViewMode('inspector');
+      const iframe = iframeRef.current;
+      const evaluate = (phase: 'load' | 'timeout') => {
+        let doc: CanvasDocumentInfo | null = null;
+        try {
+          const loaded = iframe?.contentDocument;
+          if (loaded) {
+            doc = {
+              contentType: loaded.contentType,
+              text: loaded.body?.textContent?.trim() ?? '',
+              hasContent: (loaded.body?.childElementCount ?? 0) > 0,
+            };
+          }
+        } catch {
+          // Not readable: a cross-origin document.
         }
-      } catch {
-        // A cross-origin document cannot be inspected; leave the canvas alone.
+        let sameOrigin = false;
+        try {
+          sameOrigin =
+            new URL(iframe?.getAttribute('src') ?? '', window.location.href).origin ===
+            window.location.origin;
+        } catch {
+          // An unparsable src is treated as cross-origin.
+        }
+        return classifyCanvasLoad({ ready: canvasReadyRef.current, sameOrigin, doc, phase });
+      };
+      const state = evaluate('load');
+      if (state === 'stale-plugin' || state === 'load-failed') {
+        failCanvas(state);
+      } else if (state === 'pending') {
+        clearCanvasTimer();
+        canvasTimerRef.current = setTimeout(() => {
+          canvasTimerRef.current = null;
+          if (viewModeRef.current !== 'canvas') return;
+          const final = evaluate('timeout');
+          if (final === 'stale-plugin' || final === 'load-failed') failCanvas(final);
+        }, CANVAS_READY_TIMEOUT_MS);
       }
       return;
     }
@@ -350,6 +400,17 @@ export function App() {
     const onMessage = (event: MessageEvent) => {
       const result = parseCanvasIsolation(event.data);
       if (result) setCanvasResult(result);
+      if (isCanvasReadyMessage(event.data) && event.source === iframeRef.current?.contentWindow) {
+        canvasReadyRef.current = true;
+        if (canvasTimerRef.current !== null) clearTimeout(canvasTimerRef.current);
+        canvasTimerRef.current = null;
+        // Recovery: a canvas that loaded clears an earlier failure notice.
+        if (failureNoticeRef.current) {
+          failureNoticeRef.current = false;
+          setCanvasNotice(null);
+          setFailedStory(null);
+        }
+      }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -677,14 +738,37 @@ export function App() {
   );
   const activeStory =
     linkedStories.find((entry) => entry.story.id === storyPick) ??
-    linkedStories.find((entry) => canRenderStory(entry.story)) ??
+    linkedStories.find((entry) => canRenderStory(entry.story) && entry.story.id !== failedStory) ??
     linkedStories[0];
   const storyCanvasSrc =
-    storybookActive && selectedId && activeStory && canRenderStory(activeStory.story)
+    storybookActive &&
+    selectedId &&
+    activeStory &&
+    canRenderStory(activeStory.story) &&
+    // A story that just failed is only replayed when the user picks it again.
+    (activeStory.story.id !== failedStory || storyPick === failedStory)
       ? storyCanvasUrl(session?.canvasUrl ?? CANVAS_PATH, selectedId, activeStory.story)
       : null;
   const previewSrc =
     viewMode === 'canvas' ? (storyCanvasSrc ?? canvasUrl) : iframeUrl || (session?.appUrl ?? '');
+  activeStoryIdRef.current = storybookActive ? (activeStory?.story.id ?? null) : null;
+
+  // Each new preview document starts not ready; a pending ready timer belongs
+  // to the previous document.
+  useEffect(() => {
+    canvasReadyRef.current = false;
+    clearCanvasTimer();
+  }, [previewSrc, viewMode, clearCanvasTimer]);
+  useEffect(() => clearCanvasTimer, [clearCanvasTimer]);
+
+  // Picking another component is a fresh start: drop a load-failure notice.
+  useEffect(() => {
+    if (failureNoticeRef.current) {
+      failureNoticeRef.current = false;
+      setCanvasNotice(null);
+    }
+    setFailedStory(null);
+  }, [selectedId]);
   const propsNotice =
     viewMode === 'canvas'
       ? storybookActive
