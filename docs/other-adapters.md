@@ -110,7 +110,7 @@ flowchart TD
 
 ## Why Stubs?
 
-1. **MVP Scope**: Only Vite + Next.js in MVP (handbook)
+1. **MVP Scope**: Only Vite + Next.js in MVP
 2. **Remix**: Needs SSR/hydration investigation for agent injection
 3. **TanStack**: Pure client router - should work via Vite plugin
 4. **Resources**: Focus on core stability first

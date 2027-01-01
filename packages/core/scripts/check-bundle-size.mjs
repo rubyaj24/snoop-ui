@@ -3,7 +3,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 /**
- * Bundle budgets from `handbook.md`: the runtime agent and the dashboard ship in
+ * Bundle budgets: the runtime agent and the dashboard ship in
  * dev only, but they still have to stay small. The build fails when a budget is
  * exceeded.
  */

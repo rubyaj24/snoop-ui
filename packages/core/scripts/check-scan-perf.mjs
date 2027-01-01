@@ -1,4 +1,4 @@
-// Scan performance budget (AGENTS.md section 11): a synthetic project with 500
+// Scan performance budget: a synthetic project with 500
 // components, generated in a temp directory, scanned cold and again after one
 // file changes (the incremental path that the content-hash cache serves).
 // Prints both timings and fails when either exceeds its budget.

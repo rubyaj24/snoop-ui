@@ -3,8 +3,9 @@ import { DEFAULT_SNOOP_PORT, NEXT_AGENT_PATH } from './init.js';
 
 /**
  * One setup step. `create-config` and `layout-agent` are the only changes
- * `snoop init` may make (AGENTS.md, safe writes); everything that touches the
- * project's own build config is shown as a manual step with the exact code.
+ * `snoop init` may make (safe writes: Snoop only writes under `.snoop/` by
+ * default); everything that touches the project's own build config is shown
+ * as a manual step with the exact code.
  */
 export type PlanStep =
   | { kind: 'create-config'; file: string; summary: string; overwrite: boolean }

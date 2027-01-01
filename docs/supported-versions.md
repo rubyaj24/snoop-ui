@@ -30,7 +30,7 @@ Vite 7 is in range but not tested: it sits between the two tested endpoints.
   and out of Turbopack builds (`next build --turbopack` on 15.5, the default on
   16).
 - **Isolated canvas:** not available with Next.js yet; the dashboard shows the
-  whole app. It is planned for 0.7; see the [roadmap](PRODUCT-ROADMAP.md).
+  whole app. It is planned for 0.7.
 
 ## How versions are chosen
 

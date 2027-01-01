@@ -359,12 +359,6 @@ differences rather than guessing.
 
 ## Roadmap
 
-The current workbench direction is tracked in:
-
-- [Product roadmap](docs/PRODUCT-ROADMAP.md)
-- [Product and strategy handbook](handbook.md)
-- [Engineering instructions](AGENTS.md)
-
 The immediate focus is improving the existing workbench and hardening component
 isolation. Future directions include safer visual-to-source editing, broader
 testing integrations and additional framework adapters. These are roadmap

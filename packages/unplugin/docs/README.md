@@ -31,7 +31,7 @@ The real implementations live elsewhere:
 
 ## Direction
 
-The project decision (see `AGENTS.md`) is that the server core stays
+The project decision is that the server core stays
 bundler-agnostic so an `unplugin` can be added later without a rewrite. The
 tagging code in core is the part that would move or be wrapped here. Support for
 webpack, Rspack or esbuild is explicitly out of scope until the workbench is

@@ -177,4 +177,3 @@ changelog. Additive fields do not require a version bump.
 ## Related
 
 - [Concepts](concepts.md)
-- [Product and strategy handbook](../handbook.md)
