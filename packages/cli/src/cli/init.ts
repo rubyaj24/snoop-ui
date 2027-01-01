@@ -99,16 +99,14 @@ export const DEFAULT_SNOOP_PORT = 4123;
 
 interface LayoutOptions {
   cwd?: string;
-  /** Snoop server port. Defaults to 4123. */
-  port?: number;
 }
 
 /**
- * Builds the agent script tag with the given port.
+ * Builds the agent script tag. The path is relative: `withSnoop()` proxies
+ * `/__snoop` through the app origin, so the port never appears in the layout.
  */
-function buildAgentTag(port: number): string {
-  const agentSrc = `http://127.0.0.1:${port}${NEXT_AGENT_PATH}`;
-  return `{process.env.NODE_ENV === 'development' && <script type="module" src="${agentSrc}" />}`;
+function buildAgentTag(): string {
+  return `{process.env.NODE_ENV === 'development' && <script type="module" src="${NEXT_AGENT_PATH}" />}`;
 }
 
 const LAYOUT_CANDIDATES = [
@@ -127,15 +125,12 @@ export type NextLayoutResult =
 /**
  * Adds a dev-only agent script tag to a Next.js App Router root layout.
  * Edits the file only when it has exactly one `<body>` tag and no marker yet.
- * Reads the port from snoop.config.ts if available, otherwise uses 4123.
  */
 export async function injectNextLayout(options: LayoutOptions = {}): Promise<NextLayoutResult> {
   const cwd = resolve(options.cwd ?? process.cwd());
   if (!(await hasNextDependency(cwd))) return { status: 'not-next' };
 
-  // Read port from snoop.config.ts if available
-  const port = (await getSnoopPort(cwd)) ?? options.port ?? DEFAULT_SNOOP_PORT;
-  const NEXT_AGENT_TAG = buildAgentTag(port);
+  const NEXT_AGENT_TAG = buildAgentTag();
 
   for (const candidate of LAYOUT_CANDIDATES) {
     const path = resolve(cwd, candidate);
@@ -161,21 +156,6 @@ export async function injectNextLayout(options: LayoutOptions = {}): Promise<Nex
   }
 
   return { status: 'no-layout' };
-}
-
-async function getSnoopPort(cwd: string): Promise<number | undefined> {
-  const configPath = resolve(cwd, 'snoop.config.ts');
-  if (!(await exists(configPath))) return undefined;
-
-  try {
-    const source = await readFile(configPath, 'utf8');
-    // Parse the port from the config file
-    const match = source.match(/port\s*:\s*(\d+)/);
-    if (match && match[1]) return parseInt(match[1], 10);
-  } catch {
-    // Ignore parse errors
-  }
-  return undefined;
 }
 
 async function hasNextDependency(cwd: string): Promise<boolean> {

@@ -27,7 +27,7 @@ describe('withSnoop', () => {
   it('does not set experimental.instrumentationHook', async () => {
     const { withSnoop } = await import('../src/index.js');
     const result = withSnoop({}, {});
-    expect(result.experimental).toBeUndefined();
+    expect(result.experimental).not.toHaveProperty('instrumentationHook');
   });
 
   it('adds webpack config in development', async () => {
@@ -196,3 +196,46 @@ interface WebpackResult {
 interface TurbopackRule {
   loaders: Array<{ loader: string }>;
 }
+
+describe('mergeSnoopRewrites', () => {
+  const target = 'http://127.0.0.1:4123';
+  const user = { source: '/old', destination: '/new' };
+
+  it('appends Snoop rules after array rewrites, anchored to local hosts', async () => {
+    const { mergeSnoopRewrites } = await import('../src/index.js');
+    const merged = mergeSnoopRewrites([user], '/ui', target) as {
+      afterFiles: Array<{ source: string; destination: string; has: unknown[] }>;
+      beforeFiles: unknown[];
+    };
+    expect(merged.beforeFiles).toEqual([]);
+    expect(merged.afterFiles[0]).toEqual(user);
+    expect(merged.afterFiles.slice(1).map((r) => [r.source, r.destination])).toEqual([
+      ['/ui', `${target}/ui`],
+      ['/ui/:path*', `${target}/ui/:path*`],
+      ['/__snoop/:path*', `${target}/__snoop/:path*`],
+    ]);
+    for (const rule of merged.afterFiles.slice(1)) {
+      expect(rule.has).toEqual([{ type: 'host', value: '(localhost|127\\.0\\.0\\.1)' }]);
+    }
+  });
+
+  it('keeps other groups of object rewrites and appends to afterFiles', async () => {
+    const { mergeSnoopRewrites } = await import('../src/index.js');
+    const merged = mergeSnoopRewrites(
+      { beforeFiles: [user], afterFiles: [user], fallback: [user] },
+      '/ui',
+      target,
+    ) as { beforeFiles: unknown[]; afterFiles: unknown[]; fallback: unknown[] };
+    expect(merged.beforeFiles).toEqual([user]);
+    expect(merged.fallback).toEqual([user]);
+    expect(merged.afterFiles).toHaveLength(4);
+  });
+
+  it('sets a proxy timeout in development and keeps the user value', async () => {
+    const { withSnoop } = await import('../src/index.js');
+    const dev = withSnoop({}, {});
+    expect((dev.experimental as { proxyTimeout: number }).proxyTimeout).toBeGreaterThan(30_000);
+    const custom = withSnoop({ experimental: { proxyTimeout: 5 } }, {});
+    expect((custom.experimental as { proxyTimeout: number }).proxyTimeout).toBe(5);
+  });
+});

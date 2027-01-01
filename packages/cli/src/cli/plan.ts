@@ -96,7 +96,7 @@ function nextPlan(project: DetectedProject, options: PlanOptions): SetupPlan {
       kind: 'manual',
       file: `${appDir}/layout.tsx`,
       summary: `No root layout found in ${appDir}/. Add this inside <body> of your root layout`,
-      snippet: `{process.env.NODE_ENV === 'development' && <script type="module" src="http://127.0.0.1:${port}${NEXT_AGENT_PATH}" />}`,
+      snippet: `{process.env.NODE_ENV === 'development' && <script type="module" src="${NEXT_AGENT_PATH}" />}`,
     });
   }
 

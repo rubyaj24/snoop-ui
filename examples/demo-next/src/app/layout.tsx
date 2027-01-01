@@ -11,7 +11,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         {process.env.NODE_ENV === 'development' && (
-          <script type="module" src="http://127.0.0.1:4123/__snoop/agent.js" />
+          <script type="module" src="/__snoop/agent.js" />
         )}
         {children}
       </body>

@@ -78,7 +78,7 @@ describe('injectNextLayout', () => {
     expect((await injectNextLayout({ cwd })).status).toBe('injected');
     const first = await readFile(file, 'utf8');
     expect(first).toContain(
-      `<body>{process.env.NODE_ENV === 'development' && <script type="module" src="http://127.0.0.1:4123/__snoop/agent.js" />}{children}</body>`,
+      `<body>{process.env.NODE_ENV === 'development' && <script type="module" src="/__snoop/agent.js" />}{children}</body>`,
     );
 
     expect((await injectNextLayout({ cwd })).status).toBe('already-present');
@@ -120,5 +120,18 @@ describe('addCanvasRoute', () => {
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
+  });
+});
+
+describe('injectNextLayout with a legacy absolute tag', () => {
+  it('recognizes an existing absolute agent tag and leaves it unchanged', async () => {
+    const cwd = await createProject();
+    await writeFile(join(cwd, 'package.json'), '{"dependencies":{"next":"16.0.0"}}', 'utf8');
+    await mkdir(join(cwd, 'app'), { recursive: true });
+    const source = `<html><body><script type="module" src="http://127.0.0.1:4123/__snoop/agent.js" />{children}</body></html>`;
+    await writeFile(join(cwd, 'app/layout.tsx'), source, 'utf8');
+
+    expect((await injectNextLayout({ cwd })).status).toBe('already-present');
+    expect(await readFile(join(cwd, 'app/layout.tsx'), 'utf8')).toBe(source);
   });
 });

@@ -5,13 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { relativePosix } from '@snoopui/core/utils/paths.js';
 import { createInterface } from 'node:readline/promises';
 import { detectProject } from './detect.js';
-import {
-  addCanvasRoute,
-  initConfig,
-  injectNextLayout,
-  NEXT_AGENT_PATH,
-  DEFAULT_SNOOP_PORT,
-} from './init.js';
+import { addCanvasRoute, initConfig, injectNextLayout, NEXT_AGENT_PATH } from './init.js';
 import { automaticSteps, buildPlan, formatPlan } from './plan.js';
 import { DEFAULT_MANIFEST_PATH, runScan } from './scan.js';
 
@@ -96,11 +90,11 @@ cli
             : `${displayPath(cwd, route.path)} already exists; left it unchanged.`,
         );
       } else if (step.kind === 'layout-agent') {
-        const layout = await injectNextLayout({ cwd, ...(port ? { port } : {}) });
+        const layout = await injectNextLayout({ cwd });
         if (layout.status === 'injected') {
           console.log(`Added the dev-only Snoop agent script to ${displayPath(cwd, layout.path)}.`);
         } else if (layout.status === 'manual') {
-          const agentSrc = `http://127.0.0.1:${port ?? DEFAULT_SNOOP_PORT}${NEXT_AGENT_PATH}`;
+          const agentSrc = NEXT_AGENT_PATH;
           console.log(
             `${layout.reason} Add this inside <body> of ${displayPath(cwd, layout.path)}:\n` +
               `  {process.env.NODE_ENV === 'development' && <script type="module" src="${agentSrc}" />}`,

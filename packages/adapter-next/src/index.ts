@@ -312,21 +312,21 @@ export function withSnoop(
       },
     });
 
-    // Add rewrites for Snoop dashboard and API (dev only)
-    result.rewrites = async () => {
-      const baseRewrites = await (typedNextConfig.rewrites ? typedNextConfig.rewrites() : []);
-      return [
-        ...baseRewrites,
-        {
-          source: `${basePath}/:path*`,
-          destination: `${basePath}/:path*`,
-        },
-        {
-          source: '/__snoop/:path*',
-          destination: '/__snoop/:path*',
-        },
-      ];
-    };
+    // Proxy the dashboard and API through the app origin (dev only), so the
+    // dashboard, the preview iframe and the agent share one origin.
+    const target = `http://${SNOOP_HOST}:${port}`;
+    result.rewrites = async () =>
+      mergeSnoopRewrites(
+        await (typedNextConfig.rewrites ? typedNextConfig.rewrites() : []),
+        basePath,
+        target,
+      );
+    // Long-lived WebSocket and slow scans must not hit the dev proxy timeout.
+    const experimental = (result.experimental ?? typedNextConfig.experimental ?? {}) as Record<
+      string,
+      unknown
+    >;
+    result.experimental = { proxyTimeout: PROXY_TIMEOUT_MS, ...experimental };
   } else {
     // Production: no tagging, rewrites or Turbopack rules. Only keep the Snoop
     // packages out of the server bundle so `next build` does not try to bundle
@@ -356,6 +356,36 @@ export function withSnoop(
   }
 
   return result;
+}
+
+/** Dev proxy timeout for Snoop requests (ten minutes). */
+const PROXY_TIMEOUT_MS = 600_000;
+
+type RewriteRule = { source: string; destination: string; has?: unknown[] };
+type RewriteGroups = {
+  beforeFiles?: RewriteRule[];
+  afterFiles?: RewriteRule[];
+  fallback?: RewriteRule[];
+};
+
+/**
+ * Adds the Snoop proxy rewrites to the app's own rewrites, whether they are an
+ * array (treated as afterFiles) or a `{ beforeFiles, afterFiles, fallback }`
+ * object. Only requests whose Host is localhost or 127.0.0.1 are proxied.
+ */
+export function mergeSnoopRewrites(
+  user: RewriteRule[] | RewriteGroups,
+  basePath: string,
+  target: string,
+): RewriteRule[] | RewriteGroups {
+  const has = [{ type: 'host', value: '(localhost|127\\.0\\.0\\.1)' }];
+  const mine: RewriteRule[] = [
+    { source: basePath, destination: `${target}${basePath}`, has },
+    { source: `${basePath}/:path*`, destination: `${target}${basePath}/:path*`, has },
+    { source: '/__snoop/:path*', destination: `${target}/__snoop/:path*`, has },
+  ];
+  if (Array.isArray(user)) return { beforeFiles: [], afterFiles: [...user, ...mine], fallback: [] };
+  return { ...user, afterFiles: [...(user.afterFiles ?? []), ...mine] };
 }
 
 /**
@@ -563,6 +593,7 @@ async function launchSnoopServer(opts: {
     ...(axeFile ? { axeFile } : {}),
     allowedOrigins,
     serverHost: `${SNOOP_HOST}:${port}`,
+    forwardedHosts: allowedOrigins.map((origin) => new URL(origin).host),
   });
 
   // Wrap Connect middleware for Node.js HTTP server

@@ -69,7 +69,7 @@ describe('Next.js version compatibility', () => {
 
   it('keeps the top-level turbopack key on Next 16', async () => {
     const result = await withSnoopIn(appWithNext('16.0.0'), {}, 'development');
-    expect(result.experimental).toBeUndefined();
+    expect(result.experimental).not.toHaveProperty('turbo');
     expect((result.turbopack as { rules: Record<string, unknown> }).rules['*.tsx']).toBeDefined();
   });
 });
