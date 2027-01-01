@@ -137,7 +137,10 @@ async function unsafeLocation(
   try {
     const info = await lstat(target);
     if (info.isSymbolicLink()) {
-      return { reason: 'it is a symbolic link and Snoop does not follow links', revision: 'symlink' };
+      return {
+        reason: 'it is a symbolic link and Snoop does not follow links',
+        revision: 'symlink',
+      };
     }
     if (info.isDirectory()) {
       return { reason: 'a folder with this name is in the way', revision: 'directory' };

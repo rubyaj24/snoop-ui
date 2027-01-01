@@ -1,4 +1,9 @@
-import { applyChange, replayedSave, type Scenario, type ScenarioChange } from './scenarios-model.js';
+import {
+  applyChange,
+  replayedSave,
+  type Scenario,
+  type ScenarioChange,
+} from './scenarios-model.js';
 
 /** What the last GET or successful write told us about one component's file. */
 export interface Confirmed {
