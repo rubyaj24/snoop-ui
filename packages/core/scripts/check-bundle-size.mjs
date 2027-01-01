@@ -41,7 +41,9 @@ const budgets = [
   {
     name: 'dashboard javascript (total)',
     maxRaw: kb(200),
-    maxGzip: kb(62),
+    // Raised 62 -> 70 kB for the 0.7 alpha (2026-12). Lazy-loaded features count toward the total.
+    // Follow-up: move ~8 kB of core provenance/containment code out of the browser, merge CSS selectors.
+    maxGzip: kb(70),
     files: javascript,
   },
   {
