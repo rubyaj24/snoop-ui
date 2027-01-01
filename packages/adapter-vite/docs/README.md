@@ -1,5 +1,11 @@
 # @snoopui/adapter-vite
 
+[![npm version](https://img.shields.io/npm/v/@snoopui/adapter-vite)](https://www.npmjs.com/package/@snoopui/adapter-vite)
+[![npm downloads per week](https://img.shields.io/npm/dw/@snoopui/adapter-vite)](https://www.npmjs.com/package/@snoopui/adapter-vite)
+[![npm downloads per month](https://img.shields.io/npm/dm/@snoopui/adapter-vite)](https://www.npmjs.com/package/@snoopui/adapter-vite)
+[![total npm downloads](https://img.shields.io/npm/dt/@snoopui/adapter-vite)](https://www.npmjs.com/package/@snoopui/adapter-vite)
+[![Socket supply-chain security](https://badge.socket.dev/npm/package/@snoopui/adapter-vite)](https://socket.dev/npm/package/@snoopui/adapter-vite)
+
 The Snoop Vite plugin. It scans the project, tags JSX with source locations,
 serves the `/ui` workspace, relays the runtime agent's messages, and serves the
 isolated component canvas, all inside your Vite dev server. Users normally get

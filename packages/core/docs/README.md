@@ -1,5 +1,11 @@
 # @snoopui/core
 
+[![npm version](https://img.shields.io/npm/v/@snoopui/core)](https://www.npmjs.com/package/@snoopui/core)
+[![npm downloads per week](https://img.shields.io/npm/dw/@snoopui/core)](https://www.npmjs.com/package/@snoopui/core)
+[![npm downloads per month](https://img.shields.io/npm/dm/@snoopui/core)](https://www.npmjs.com/package/@snoopui/core)
+[![total npm downloads](https://img.shields.io/npm/dt/@snoopui/core)](https://www.npmjs.com/package/@snoopui/core)
+[![Socket supply-chain security](https://badge.socket.dev/npm/package/@snoopui/core)](https://socket.dev/npm/package/@snoopui/core)
+
 Scanner, style resolver, rules engine, schemas and local server pieces for Snoop.
 Every other Snoop package builds on it. Users normally install
 [`snoop-ui`](../../snoop-ui/docs/README.md), which re-exports this package.
