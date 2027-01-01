@@ -86,6 +86,8 @@ import { Inspector } from './inspector.js';
 import { Drawer } from './drawer.js';
 import { canvasAvailable, selectDrawerTab, type DrawerTab } from './workspace-layout.js';
 import { useCanvasProps } from './use-canvas-props.js';
+import { useCompareStates } from './use-compare-states.js';
+import { compareTiles } from './states-detect.js';
 import { canvasPropsNotice, canvasUrlFor, planCanvasProps } from './canvas-props.js';
 import { editorLink } from './editor-link.js';
 import {
@@ -742,6 +744,10 @@ export function App() {
   );
   const propOverrides = useCanvasProps(iframeRef, viewMode === 'canvas', selectedId);
   const canvasUrl = canvasUrlFor(session?.canvasUrl ?? CANVAS_PATH, selectedId, canvasProps);
+  const compare = useCompareStates(
+    selected,
+    selectedId ? isolation?.components[selectedId]?.needs : undefined,
+  );
   // The Storybook tab renders the selected story through the same canvas: the
   // story's literal args travel in the canvas `props` parameter.
   const storybookActive = storybookTab && viewMode === 'canvas';
@@ -1352,6 +1358,17 @@ export function App() {
               retryCanvas={refreshIframe}
               showApp={() => setViewMode('inspector')}
               isolation={selectedId ? isolation?.components[selectedId] : undefined}
+              compare={
+                selectedId && compare.detection.states.length > 0
+                  ? {
+                      mode: compare.mode,
+                      setMode: compare.setMode,
+                      componentId: selectedId,
+                      src: canvasUrl,
+                      tiles: compareTiles(compare.checked, propOverrides.overrides),
+                    }
+                  : undefined
+              }
               storybook={{
                 active: storybookTab,
                 select: () => setStorybookTab(true),
@@ -1442,6 +1459,7 @@ export function App() {
                 }
                 onUseAppView={() => setViewMode('inspector')}
                 propOverrides={propOverrides}
+                compare={compare}
                 canvasPlaceholders={canvasProps?.props}
               />
             </div>

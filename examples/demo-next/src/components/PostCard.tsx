@@ -10,9 +10,45 @@ import styles from './PostCard.module.css';
 export interface PostCardProps {
   post: Post;
   author: User;
+  /** Show a placeholder while the post loads. */
+  loading?: boolean;
+  /** Pause interactions. */
+  disabled?: boolean;
+  /** Show this message instead of the post. */
+  error?: string | null;
+  /** Show the empty feed message instead of the post. */
+  empty?: boolean;
 }
 
-export function PostCard({ post, author }: PostCardProps) {
+export function PostCard({
+  post,
+  author,
+  loading = false,
+  disabled = false,
+  error = null,
+  empty = false,
+}: PostCardProps) {
+  if (empty) {
+    return (
+      <Card>
+        <p>No posts yet. Be the first to share.</p>
+      </Card>
+    );
+  }
+  if (error) {
+    return (
+      <Card>
+        <p role="alert">Could not load post: {error}</p>
+      </Card>
+    );
+  }
+  if (loading) {
+    return (
+      <Card>
+        <p aria-busy="true">Loading post…</p>
+      </Card>
+    );
+  }
   return (
     <Card>
       <div className="row">
@@ -42,7 +78,7 @@ export function PostCard({ post, author }: PostCardProps) {
             <Link href={`/post/${post.id}`} className="btn btn-ghost">
               💬 {post.comments.length}
             </Link>
-            <button type="button" className="btn btn-ghost">
+            <button type="button" className="btn btn-ghost" disabled={disabled}>
               ↗ Share
             </button>
           </div>

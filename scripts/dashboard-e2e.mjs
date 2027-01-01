@@ -808,6 +808,48 @@ async function propControlsChecks(label, page, ev, { logCalls }) {
   console.log(`${label}: PostCard renders from fixtures; JSON controls validate and reset`);
 }
 
+// Compare states: PostCard's boolean, string and array props are detected as
+// reproducible states, and the grid renders one canvas frame per tile with the
+// state's prop overrides applied.
+async function compareStatesChecks(label, page) {
+  await page.waitFor(selectComponent('PostCard'), 'selecting PostCard');
+  await page.waitFor(clickButtonIn('.inspector', 'Properties'), 'the Properties section');
+  await page.waitFor(
+    `(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'States'); if (b) b.click(); return !!b; })()`,
+    'the States tab',
+  );
+  await page.waitFor(
+    `(() => { const t = document.querySelector('[data-testid="reproducible-states"]')?.innerText ?? ''; return t.includes('Loading') && t.includes('Disabled') && t.includes('Error') && t.includes('Empty') && t.includes('Extracted') && t.includes('Pseudo'); })()`,
+    'the Reproducible states list with source labels',
+    15_000,
+  );
+  await page.waitFor(showView('Compare states'), 'the Compare states toggle');
+  await page.waitFor(
+    `document.querySelectorAll('[data-testid="compare-tile"]').length === 5`,
+    'the default tile plus four state tiles',
+    30_000,
+  );
+  const tileText = (state) =>
+    `(() => { const t = document.querySelector('[data-testid="compare-tile"][data-state="${state}"]'); const f = t?.querySelector('iframe'); try { return f?.contentDocument?.body?.innerText ?? ''; } catch { return ''; } })()`;
+  await page.waitFor(
+    `${tileText('loading')}.includes('Loading post')`,
+    'the Loading tile rendering the loading state',
+    60_000,
+  );
+  await page.waitFor(
+    `${tileText('empty')}.includes('No posts yet')`,
+    'the Empty tile rendering the empty state',
+    60_000,
+  );
+  await page.waitFor(
+    `${tileText('default')}.includes('Share') && !${tileText('default')}.includes('Loading post')`,
+    'the Default tile rendering the component as is',
+    60_000,
+  );
+  await page.waitFor(showView('Preview one'), 'the Preview one toggle');
+  console.log(`${label}: Compare states renders a tile per detected state with its prop overrides`);
+}
+
 async function statesChecks(label, page, ev, mode, results) {
   for (const [pseudo, component] of STATE_TARGETS) {
     const row = { label, mode, pseudo, component };
@@ -1028,6 +1070,7 @@ async function viteChecks(chrome) {
     await storybookChecks('vite', page);
     await propControlsChecks('vite', page, viteEv, { logCalls: true });
 
+    await compareStatesChecks('vite', page);
     await statesChecks('vite', page, viteEv, 'canvas', results);
     await variantChecks('vite', page, 'canvas', results);
     await viewportChecks('vite', page, 'canvas', results);
@@ -1228,6 +1271,7 @@ async function nextChecks(chrome) {
         target.close();
       }
     };
+    await compareStatesChecks('next', page);
     await statesChecks('next', page, nextEv('/snoop-canvas'), 'canvas', results);
     await variantChecks('next', page, 'canvas', results);
     await viewportChecks('next', page, 'canvas', results);

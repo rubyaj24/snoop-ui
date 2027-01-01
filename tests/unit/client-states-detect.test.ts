@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import type { Prop } from '@snoopui/core/schema/manifest.js';
+import {
+  checkedStates,
+  detectStates,
+  ERROR_MESSAGE,
+  toggleChecked,
+} from '../../src/client/states-detect.js';
+
+const prop = (name: string, type?: string, extra: Partial<Prop> = {}): Prop => ({
+  name,
+  required: false,
+  ...(type === undefined ? {} : { type }),
+  ...extra,
+});
+
+describe('detectStates', () => {
+  it('extracts boolean state props with the override that reproduces them', () => {
+    const { states } = detectStates([
+      prop('isLoading', 'boolean'),
+      prop('disabled', 'boolean'),
+      prop('checked', 'boolean'),
+    ]);
+    expect(states.map((s) => [s.id, s.source, s.props])).toEqual([
+      ['loading', 'EXTRACTED', { isLoading: true }],
+      ['disabled', 'EXTRACTED', { disabled: true }],
+      ['selected', 'EXTRACTED', { checked: true }],
+    ]);
+  });
+
+  it('extracts a string error prop and a hasError flag', () => {
+    expect(detectStates([prop('error', 'string | null')]).states[0]).toMatchObject({
+      id: 'error',
+      source: 'EXTRACTED',
+      props: { error: ERROR_MESSAGE },
+    });
+    expect(detectStates([prop('hasError', 'boolean')]).states[0]?.props).toEqual({
+      hasError: true,
+    });
+  });
+
+  it('extracts every non-default member of a status union', () => {
+    const { states } = detectStates([
+      prop('status', "'idle' | 'loading' | 'error'", { defaultValue: "'idle'" }),
+    ]);
+    expect(states.map((s) => [s.id, s.source, s.props])).toEqual([
+      ['status:loading', 'EXTRACTED', { status: 'loading' }],
+      ['status:error', 'EXTRACTED', { status: 'error' }],
+    ]);
+  });
+
+  it('infers empty from an array prop, and from an untyped flag with a boolean default', () => {
+    expect(detectStates([prop('posts', 'Post[]')]).states).toMatchObject([
+      { id: 'empty', source: 'INFERRED', props: { posts: [] } },
+    ]);
+    expect(
+      detectStates([prop('busy', undefined, { defaultValue: 'false' })]).states[0],
+    ).toMatchObject({ id: 'loading', source: 'INFERRED', props: { busy: true } });
+  });
+
+  it('does not treat children or unrelated props as states', () => {
+    expect(
+      detectStates([
+        prop('children', 'ReactNode[]'),
+        prop('title', 'string'),
+        prop('size', "'sm'|'lg'"),
+      ]).states,
+    ).toEqual([]);
+  });
+
+  it('lists states it cannot reproduce, with a reason', () => {
+    const { states, unreproducible } = detectStates(
+      [prop('error', 'Error'), prop('data', 'Promise<Post[]>')],
+      [{ symbol: 'useQuery' }, { symbol: 'useTheme' }],
+    );
+    expect(states).toEqual([]);
+    expect(unreproducible.map((u) => u.id)).toEqual(['error:error', 'async:data', 'data:useQuery']);
+    expect(unreproducible.every((u) => u.reason.length > 0)).toBe(true);
+  });
+
+  it('is deterministic', () => {
+    const props = [prop('loading', 'boolean'), prop('items', 'string[]')];
+    expect(detectStates(props)).toEqual(detectStates(props));
+  });
+});
+
+describe('compare selection', () => {
+  const detected = detectStates([
+    prop('a', 'boolean'),
+    prop('loading', 'boolean'),
+    prop('disabled', 'boolean'),
+    prop('error', 'string'),
+    prop('empty', 'boolean'),
+    prop('selected', 'boolean'),
+  ]).states;
+
+  it('defaults to the first four and never exceeds four', () => {
+    expect(checkedStates(detected, undefined).map((s) => s.id)).toEqual([
+      'loading',
+      'disabled',
+      'error',
+      'empty',
+    ]);
+    expect(toggleChecked(detected, undefined, 'selected')).toHaveLength(4);
+  });
+
+  it('toggles a checked state off and on', () => {
+    const off = toggleChecked(detected, undefined, 'loading');
+    expect(off).toEqual(['disabled', 'error', 'empty']);
+    expect(toggleChecked(detected, off, 'selected')).toEqual([
+      'disabled',
+      'error',
+      'empty',
+      'selected',
+    ]);
+  });
+});

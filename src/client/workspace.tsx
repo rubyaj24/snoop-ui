@@ -5,6 +5,20 @@ import { CANVAS_SLOW_NOTICE } from './stories-model.js';
 import { canvasAvailable } from './workspace-layout.js';
 import { canvasStatus, type ComponentIsolation } from './providers-model.js';
 import type { SweepProgress, ViewMode } from './types.js';
+import { lazyView } from './lazy-view.js';
+import type { CompareGridProps } from './compare-grid.js';
+import type { PreviewMode } from './use-compare-states.js';
+
+const CompareGrid = lazyView<CompareGridProps>(
+  () => import('./compare-grid.js').then((m) => m.CompareGrid),
+  'the compare grid',
+);
+
+/** Preview one / Compare states for a component with detected states. */
+export interface WorkspaceCompare extends CompareGridProps {
+  mode: PreviewMode;
+  setMode(mode: PreviewMode): void;
+}
 
 /** The Storybook tab of the canvas. Absent when the dashboard has no story data. */
 export interface WorkspaceStorybook {
@@ -47,6 +61,8 @@ export interface WorkspaceProps {
   retryCanvas(): void;
   showApp(): void;
   isolation: ComponentIsolation | undefined;
+  /** Present when the selected component has reproducible states. */
+  compare?: WorkspaceCompare | undefined;
 }
 
 export function Workspace({
@@ -77,9 +93,12 @@ export function Workspace({
   retryCanvas,
   showApp,
   isolation,
+  compare,
 }: WorkspaceProps) {
   const storybookActive = !!storybook?.active && viewMode === 'canvas';
   const status = viewMode === 'canvas' ? canvasStatus(isolation) : null;
+  const comparing =
+    !!compare && compare.mode === 'compare' && viewMode === 'canvas' && !storybookActive;
   return (
     <div class="preview-workspace surface-light">
       <div class="preview-toolbar">
@@ -217,6 +236,30 @@ export function Workspace({
 
       {storybookActive && storybook?.header}
 
+      {compare && viewMode === 'canvas' && !storybookActive && (
+        <div class="compare-bar" role="group" aria-label="Preview mode">
+          <button
+            type="button"
+            class={comparing ? 'story-chip' : 'story-chip is-active'}
+            aria-pressed={!comparing}
+            onClick={() => compare.setMode('one')}
+          >
+            Preview one
+          </button>
+          <button
+            type="button"
+            class={comparing ? 'story-chip is-active' : 'story-chip'}
+            aria-pressed={comparing}
+            onClick={() => compare.setMode('compare')}
+          >
+            Compare states
+          </button>
+          <span class="compare-hint">
+            {compare.tiles.length - 1} selected · Default available in Preview one
+          </span>
+        </div>
+      )}
+
       {status && (
         <div class="canvas-status" role="status" data-tone={status.tone}>
           <span class={status.tone === 'ok' ? 'badge badge-ok' : 'badge badge-warn'}>
@@ -256,6 +299,14 @@ export function Workspace({
         {status?.stageBadge && <span class="stage-badge">{status.stageBadge}</span>}
         {storybookActive && storybook?.stage ? (
           <div class="story-stage">{storybook.stage}</div>
+        ) : comparing && compare ? (
+          <div class="story-stage">
+            <CompareGrid
+              src={compare.src}
+              componentId={compare.componentId}
+              tiles={compare.tiles}
+            />
+          </div>
         ) : session ? (
           <iframe
             key={viewMode}

@@ -12,6 +12,8 @@ import {
   withPseudo,
   type ForcedStates,
 } from './states-model.js';
+import { MAX_COMPARE_STATES, sourceLabelOf } from './states-detect.js';
+import type { CompareStatesApi } from './use-compare-states.js';
 
 const PSEUDO_LABELS: Record<PseudoState, string> = {
   hover: ':hover',
@@ -37,6 +39,8 @@ interface StatesPanelProps {
   socket: WebSocket | null;
   onViewportChange: (width: number) => void;
   currentViewport: number;
+  /** Reproducible states of the selected component. */
+  compare?: CompareStatesApi;
 }
 
 export function StatesPanel({
@@ -45,6 +49,7 @@ export function StatesPanel({
   socket,
   onViewportChange,
   currentViewport,
+  compare,
 }: StatesPanelProps) {
   const [forced, setForced] = useState<ForcedStates>({});
   const [customWidth, setCustomWidth] = useState<string>('');
@@ -78,9 +83,12 @@ export function StatesPanel({
     [onViewportChange],
   );
 
+  const reproducible = compare ? <ReproducibleStates compare={compare} /> : null;
+
   if (!firstSrc) {
     return (
       <section class="states-panel">
+        {reproducible}
         <p class="muted-note">Select a component to inspect its states and variants.</p>
       </section>
     );
@@ -94,6 +102,7 @@ export function StatesPanel({
 
   return (
     <section class="states-panel">
+      {reproducible}
       <div class="states-section">
         <h3>Pseudo-states</h3>
         <p class="states-description">
@@ -188,5 +197,56 @@ export function StatesPanel({
         )}
       </div>
     </section>
+  );
+}
+
+function ReproducibleStates({ compare }: { compare: CompareStatesApi }) {
+  const { states, unreproducible } = compare.detection;
+  if (states.length === 0 && unreproducible.length === 0) return null;
+  const checkedIds = new Set(compare.checked.map((state) => state.id));
+  const full = compare.checked.length >= MAX_COMPARE_STATES;
+  return (
+    <div class="states-section" data-testid="reproducible-states">
+      <h3>Reproducible states</h3>
+      <p class="states-description">
+        Prop values that put the component in a state. Check up to {MAX_COMPARE_STATES} to show them
+        in Compare states. Preview only; source is unchanged.
+      </p>
+      <ul class="state-list">
+        {states.map((state) => (
+          <li key={state.id}>
+            <label class="state-row" title={state.reason}>
+              <input
+                type="checkbox"
+                checked={checkedIds.has(state.id)}
+                disabled={full && !checkedIds.has(state.id)}
+                onChange={() => compare.toggle(state.id)}
+              />
+              <span class="state-name">{state.label}</span>
+              <span class={`state-source is-${state.source.toLowerCase()}`}>
+                {sourceLabelOf(state.source)}
+              </span>
+            </label>
+          </li>
+        ))}
+        <li class="state-row is-pseudo">
+          <span class="state-name">Hover · Focus · Active</span>
+          <span class="state-source is-pseudo">Pseudo</span>
+        </li>
+      </ul>
+      {unreproducible.length > 0 && (
+        <>
+          <h4 class="state-subhead">Cannot be reproduced</h4>
+          <ul class="state-list">
+            {unreproducible.map((entry) => (
+              <li key={entry.id} class="state-unreproducible">
+                <span class="state-name">{entry.label}</span>
+                <span class="muted-note">{entry.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }

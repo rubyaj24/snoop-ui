@@ -17,6 +17,7 @@ import { RouteChips } from './drawer.js';
 import { StatesPanel } from './states-panel.js';
 import { PropControls } from './prop-controls.js';
 import type { CanvasPropsApi } from './use-canvas-props.js';
+import type { CompareStatesApi } from './use-compare-states.js';
 import { lazyView } from './lazy-view.js';
 import type { ViewMode } from './types.js';
 import type { CallSite } from './component-usages.js';
@@ -90,6 +91,8 @@ export interface InspectorProps {
   onUseAppView(): void;
   /** Prop overrides for the isolated canvas (preview only). */
   propOverrides: CanvasPropsApi;
+  /** Reproducible states of the selected component and the compare selection. */
+  compare: CompareStatesApi;
   /** Placeholder props the canvas URL already carries. */
   canvasPlaceholders: Readonly<Record<string, unknown>> | undefined;
 }
@@ -144,6 +147,7 @@ export function Inspector({
   canvasResult,
   onUseAppView,
   propOverrides,
+  compare,
   canvasPlaceholders,
 }: InspectorProps) {
   const state = selectionState(selected !== null, activeDetail !== null);
@@ -583,6 +587,7 @@ export function Inspector({
           socket={socket}
           onViewportChange={handleViewportChange}
           currentViewport={viewportWidth}
+          compare={compare}
         />
       )}
 
