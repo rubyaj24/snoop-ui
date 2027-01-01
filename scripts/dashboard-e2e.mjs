@@ -486,6 +486,163 @@ async function slowCanvasChecks(label, page, { file, clientDirective = '', manua
   if (manualRescan) await page.waitFor(rescan, 'the rescan button');
 }
 
+// Props and data controls: change a string, boolean, select/variant and JSON
+// control, assert the canvas DOM changed without a reload, and that reset
+// restores it. `ev(body)` evaluates a body (using `d`) inside the canvas frame.
+async function propControlsChecks(label, page, ev, { logCalls }) {
+  const byId = (id) => `document.querySelector('[data-testid="${id}"]')`;
+  const setValue = (id, value) =>
+    page.evaluate(`(() => {
+      const el = ${byId(id)};
+      if (!el) return false;
+      const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype
+        : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(value)});
+      el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+      return true;
+    })()`);
+  const click = (id) =>
+    page.evaluate(
+      `(() => { const el = ${byId(id)}; if (!el || el.disabled) return false; el.click(); return true; })()`,
+    );
+  const dashText = (id) => page.evaluate(`${byId(id)}?.innerText ?? ''`);
+  const inCanvas = async (body, what, timeout = 60_000) => {
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      if (await ev(body).catch(() => false)) return;
+      await sleep(400);
+    }
+    fail(`${label}: timed out waiting for ${what}`);
+  };
+  const expectCount = async (text) => {
+    await page.waitFor(
+      `(${byId('prop-override-count')}?.innerText ?? '').includes(${JSON.stringify(text)})`,
+      `the count "${text}"`,
+      10_000,
+    );
+  };
+  const openProps = async (component) => {
+    await page.waitFor(selectComponent(component), `selecting ${component}`);
+    await page.waitFor(clickButtonIn('.inspector', 'Properties'), 'the Properties section');
+    await page.evaluate(
+      `(() => { const b = [...document.querySelectorAll('.inspector .segmented-item')].find((b) => b.textContent.trim() === 'Props'); if (b) b.click(); return !!b; })()`,
+    );
+    await page.waitFor(`!!${byId('prop-controls')}`, 'the prop controls', 15_000);
+  };
+
+  // String, boolean and reset on PostMeta.
+  await openProps('PostMeta');
+  await inCanvas(`return d.body.innerText.includes('@Handle');`, 'PostMeta with placeholder props');
+  await ev(`window.__snoopE2e = 'kept'; return true;`);
+  await expectCount('0 preview overrides \u00b7 Source unchanged');
+  if (!(await setValue('prop-control-name', 'Ada Lovelace')))
+    fail(`${label}: no string control for name`);
+  await inCanvas(
+    `return d.body.innerText.includes('Ada Lovelace');`,
+    'the string override in the canvas',
+    15_000,
+  );
+  if ((await dashText('prop-source-name')) !== 'Override')
+    fail(`${label}: name is not labelled Override`);
+  await expectCount('1 preview override \u00b7 Source unchanged');
+  if (!(await click('prop-control-verified'))) fail(`${label}: no boolean control for verified`);
+  await inCanvas(
+    `return !!d.querySelector('[class*="verified"]');`,
+    'the boolean override in the canvas',
+    15_000,
+  );
+  await expectCount('2 preview overrides \u00b7 Source unchanged');
+  if ((await ev(`return window.__snoopE2e;`)) !== 'kept')
+    fail(`${label}: the canvas reloaded instead of re-rendering`);
+  await click('prop-reset-name');
+  await inCanvas(
+    `return !d.body.innerText.includes('Ada Lovelace') && d.body.innerText.includes('Name');`,
+    'the per-prop reset',
+    15_000,
+  );
+  await expectCount('1 preview override');
+  await click('prop-reset-all');
+  await inCanvas(`return !d.querySelector('[class*="verified"]');`, 'reset all', 15_000);
+  await expectCount('0 preview overrides \u00b7 Source unchanged');
+  console.log(`${label}: string and boolean controls change the canvas and reset restores it`);
+
+  // Select control and variant switcher on Button.
+  await openProps('Button');
+  await inCanvas(
+    `return !!d.querySelector('button.variant-primary');`,
+    'Button with its default variant',
+  );
+  await page.waitFor(`!!${byId('variant-variant-ghost')}`, 'the variant chips', 10_000);
+  if (!(await click('variant-variant-ghost'))) fail(`${label}: no ghost variant chip`);
+  await inCanvas(
+    `return !!d.querySelector('button.variant-ghost') && !d.querySelector('button.variant-primary');`,
+    'the variant chip in the canvas',
+    15_000,
+  );
+  if (!(await setValue('prop-control-variant', 'secondary')))
+    fail(`${label}: no select control for variant`);
+  await inCanvas(
+    `return !!d.querySelector('button.variant-secondary');`,
+    'the select control in the canvas',
+    15_000,
+  );
+  await click('prop-reset-variant');
+  await inCanvas(
+    `return !!d.querySelector('button.variant-primary');`,
+    'the variant reset',
+    15_000,
+  );
+  console.log(
+    `${label}: the variant switcher and select control change the canvas and reset restores it`,
+  );
+
+  // Fixtures render PostCard; JSON edits, validation and function logging.
+  await openProps('PostCard');
+  await inCanvas(
+    `return d.body.innerText.includes('Shipped the new onboarding flow today');`,
+    'PostCard rendered from its fixtures',
+    90_000,
+  );
+  const original = await page.evaluate(`${byId('prop-control-post')}?.value ?? ''`);
+  if (!original.includes('"likes": 128'))
+    fail(`${label}: the post control does not show the fixture (${original.slice(0, 80)})`);
+  const edited = JSON.stringify({ ...JSON.parse(original), text: 'Edited by the e2e' });
+  await setValue('prop-control-post', edited);
+  await inCanvas(
+    `return d.body.innerText.includes('Edited by the e2e');`,
+    'the JSON override in the canvas',
+    15_000,
+  );
+  await setValue('prop-control-post', '{ "id": ');
+  await page.waitFor(`!!${byId('prop-control-post-error')}`, 'the JSON error', 10_000);
+  if (!(await dashText('prop-control-post-error')).startsWith('Invalid JSON'))
+    fail(`${label}: unclear JSON error`);
+  if (!(await ev(`return d.body.innerText.includes('Edited by the e2e');`)))
+    fail(`${label}: the canvas lost its last valid value`);
+  await click('prop-reset-post');
+  await inCanvas(
+    `return d.body.innerText.includes('Shipped the new onboarding flow today');`,
+    'the JSON reset',
+    15_000,
+  );
+  if (logCalls) {
+    if (!(await click('prop-control-onOpen'))) fail(`${label}: no function control for onOpen`);
+    await sleep(500);
+    await inCanvas(
+      `const b = [...d.querySelectorAll('button')].find((b) => b.textContent.includes('\u{1F4AC}')); if (!b) return false; b.click(); return true;`,
+      'the comments button',
+      15_000,
+    );
+    await page.waitFor(
+      `(${byId('prop-call-log')}?.innerText ?? '').includes('onOpen("p9")')`,
+      'the logged onOpen call',
+      10_000,
+    );
+    console.log(`${label}: a function prop is logged, not executed from user input`);
+  }
+  console.log(`${label}: PostCard renders from fixtures; JSON controls validate and reset`);
+}
+
 async function statesChecks(label, page, ev, mode, results) {
   for (const [pseudo, component] of STATE_TARGETS) {
     const row = { label, mode, pseudo, component };
@@ -704,6 +861,7 @@ async function viteChecks(chrome) {
     console.log('vite: the canvas applies the configured providers (ThemeProvider, DataProvider)');
     await providersUiChecks('vite', page);
     await storybookChecks('vite', page);
+    await propControlsChecks('vite', page, viteEv, { logCalls: true });
 
     await statesChecks('vite', page, viteEv, 'canvas', results);
     await variantChecks('vite', page, 'canvas', results);
@@ -817,6 +975,14 @@ async function nextChecks(chrome) {
     );
     wrapped.close();
     await providersUiChecks(`next${turbo.length ? ' (turbopack)' : ''}`, page);
+    // The canvas iframe navigates per component, so attach on every call.
+    const propsEv = async (body) => {
+      const target = await sameOriginFrame(page, '/snoop-canvas', 30_000);
+      return target.evaluate(`(() => { const d = document; ${body} })()`);
+    };
+    await propControlsChecks(`next${turbo.length ? ' (turbopack)' : ''}`, page, propsEv, {
+      logCalls: false,
+    });
 
     // demo-next has no Storybook: the tab explains that and shows the setup
     // command to copy. Snoop runs nothing.
