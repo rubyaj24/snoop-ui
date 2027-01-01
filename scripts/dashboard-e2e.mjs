@@ -248,6 +248,28 @@ const statesText = (title, list) => `(() => {
   return h ? [...h.parentElement.querySelectorAll('${list} code')].map((c) => c.textContent).join(' ') : '(section hidden)';
 })()`;
 
+// The Providers screen: status bar, stage badge, Providers panel and footer.
+async function providersUiChecks(label, page) {
+  await page.waitFor(
+    `(() => { const t = document.body.innerText; return t.includes('Isolated with wrappers') && t.includes('ThemeProvider \u2192 DataProvider') && t.includes('Wrappers applied'); })()`,
+    'the Isolated with wrappers status bar and stage badge',
+    30_000,
+  );
+  await page.waitFor(clickButtonIn('.inspector', 'Providers'), 'the Providers view');
+  await page.waitFor(
+    `(() => { const t = document.querySelector('.inspector')?.innerText ?? ''; return t.includes('Providers and context') && t.includes('ThemeProvider') && t.includes('Applied \u00b7 1/2') && t.includes('DataProvider') && t.includes('Applied \u00b7 2/2') && t.includes('Not needed') && t.includes('View configuration'); })()`,
+    'the Providers and context panel',
+    15_000,
+  );
+  await page.waitFor(
+    `/Isolation: \\d+ supported \u00b7 \\d+ with wrappers \u00b7 \\d+ limited/.test(document.body.innerText)`,
+    'the isolation footer counts',
+    15_000,
+  );
+  await page.evaluate(clickButtonIn('.inspector', 'Props'));
+  console.log(`${label}: the Providers screen shows status bar, stage badge, panel and footer`);
+}
+
 async function statesChecks(label, page, ev, mode, results) {
   for (const [pseudo, component] of STATE_TARGETS) {
     const row = { label, mode, pseudo, component };
@@ -464,6 +486,7 @@ async function viteChecks(chrome) {
       30_000,
     );
     console.log('vite: the canvas applies the configured providers (ThemeProvider, DataProvider)');
+    await providersUiChecks('vite', page);
 
     await statesChecks('vite', page, viteEv, 'canvas', results);
     await variantChecks('vite', page, 'canvas', results);
@@ -550,6 +573,7 @@ async function nextChecks(chrome) {
       `next${turbo.length ? ' (turbopack)' : ''}: the canvas applies the configured providers (ThemeProvider, DataProvider)`,
     );
     wrapped.close();
+    await providersUiChecks(`next${turbo.length ? ' (turbopack)' : ''}`, page);
 
     await page.waitFor(showView('App'), 'the App view');
     await page.waitFor("!!document.querySelector('iframe')", 'the app iframe');
