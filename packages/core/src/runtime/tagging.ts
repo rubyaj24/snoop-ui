@@ -147,7 +147,12 @@ function escapeAttribute(value: string): string {
   return value.replace(/&/g, '\u0026amp;').replace(/"/g, '\u0026quot;');
 }
 
-function parserPlugins(extension: string): ParserPlugin[] {
+/**
+ * Parser plugins for a source extension. Exported so the edit planner parses a
+ * file exactly the way the tagging transform did, which keeps `data-snoop-src`
+ * line and column values valid as edit targets.
+ */
+export function parserPlugins(extension: string): ParserPlugin[] {
   const plugins: ParserPlugin[] = ['decorators-legacy', 'importAttributes'];
 
   if (extension === '.ts' || extension === '.mts' || extension === '.cts') {
