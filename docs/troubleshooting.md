@@ -179,6 +179,15 @@ the port, or set a different port with the `port` option of `withSnoop()` or the
 `SNOOP_PORT` environment variable. The dashboard and the agent script tag use the
 app origin (`/ui`, `/__snoop/agent.js`), so nothing else needs to change.
 
+## /ui returns 500 or ECONNREFUSED on Next.js
+
+The app proxies `/ui` to the Snoop server on port 4123. A 500 with
+`ECONNREFUSED 127.0.0.1:4123` means the server never started. Check the dev
+output for a `[snoop]` line: it names the reason (for example the server entry
+could not be loaded, or the port is taken). Confirm `instrumentation.ts` calls
+`register()` from `snoop-ui/next`, that `snoop-ui` is built when linked from a
+workspace, and that Node is 22.18 or newer.
+
 ## Next.js: the dashboard fails with “invalid forwarded host”
 
 The app-origin proxy accepts only the hosts Snoop knows: `localhost` and

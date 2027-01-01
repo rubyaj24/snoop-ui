@@ -39,12 +39,47 @@ export function unregister(): void {
 // state (single-start guard, resolved options) lives on `globalThis`, so the
 // native copy and any bundled copy agree.
 async function startSnoopServerIfNeeded(): Promise<void> {
-  const { startSnoopServer, getSnoopOptions } = (await import(
-    /* webpackIgnore: true */
-    /* turbopackIgnore: true */
-    serverEntryUrl()
-  )) as SnoopServerModule;
+  const { startSnoopServer, getSnoopOptions } = await loadServerModule();
   await startSnoopServer(getSnoopOptions());
+}
+
+// Next 15.0 Turbopack (`experimental.turbo`) evaluates the instrumentation
+// chunk in a `vm` context without `importModuleDynamically`, so a native
+// `import()` rejects with "A dynamic import callback was not specified".
+// Fall back to `require()` of the same ESM file (Node >= 22.12 loads ESM that
+// way). `process.getBuiltinModule` keeps the call invisible to bundlers.
+async function loadServerModule(): Promise<SnoopServerModule> {
+  const url = serverEntryUrl();
+  try {
+    return (await import(
+      /* webpackIgnore: true */
+      /* turbopackIgnore: true */
+      url
+    )) as SnoopServerModule;
+  } catch (importError) {
+    try {
+      return requireServerEntry(url) as SnoopServerModule;
+    } catch (requireError) {
+      throw new Error(
+        'Snoop could not start its server, so /ui will not load (the proxy may answer 500 or ECONNREFUSED). ' +
+          `Import failed: ${messageOf(importError)}. Require failed: ${messageOf(requireError)}. ` +
+          'See docs/troubleshooting.md ("/ui returns 500 or ECONNREFUSED on Next.js").',
+        { cause: requireError },
+      );
+    }
+  }
+}
+
+/** Exported for tests only. */
+export function requireServerEntry(url: string): unknown {
+  const nodeModule = process.getBuiltinModule('node:module');
+  const nodeUrl = process.getBuiltinModule('node:url');
+  const file = nodeUrl.fileURLToPath(url);
+  return nodeModule.createRequire(file)(file) as unknown;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function serverEntryUrl(): string {
