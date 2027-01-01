@@ -104,7 +104,9 @@ export function resolveIsolation(manifest: Manifest, config: IsolationConfig): I
         warnings.add(
           `isolation.components["${configKey}"].providers names ${unknownProviders
             .map((name) => `"${name}"`)
-            .join(', ')}, which ${unknownProviders.length === 1 ? 'is' : 'are'} not in isolation.providers. Known providers: ${knownNames.length > 0 ? knownNames.join(', ') : '(none)'}.`,
+            .join(
+              ', ',
+            )}, which ${unknownProviders.length === 1 ? 'is' : 'are'} not in isolation.providers. Known providers: ${knownNames.length > 0 ? knownNames.join(', ') : '(none)'}.`,
         );
       }
     }
