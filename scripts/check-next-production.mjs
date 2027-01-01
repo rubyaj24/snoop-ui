@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -22,8 +23,24 @@ const forbidden = [
 rmSync(distDir, { recursive: true, force: true });
 
 // `--turbopack` or `--webpack` picks the bundler; without either, Next's default
-// is used (webpack on Next 15, Turbopack on Next 16).
-const bundler = process.argv.slice(2).filter((arg) => arg === '--turbopack' || arg === '--webpack');
+// is used (webpack on Next 15, Turbopack on Next 16). `next build --webpack`
+// exists from Next 16 and `--turbopack` from 15.5. On Next 15 webpack is already
+// the default, so the webpack check runs the default build there.
+const nextPackage = createRequire(join(appDir, 'package.json'))('next/package.json');
+const [nextMajor = 0, nextMinor = 0] = String(nextPackage.version).split('.').map(Number);
+const requested = process.argv.slice(2).filter((arg) => arg === '--turbopack' || arg === '--webpack');
+
+if (requested.includes('--turbopack') && (nextMajor < 15 || (nextMajor === 15 && nextMinor < 5))) {
+  throw new Error(`next build --turbopack needs Next 15.5 or newer; found ${nextPackage.version}.`);
+}
+
+const bundler = requested.filter((arg) => arg !== '--webpack' || nextMajor >= 16);
+
+if (bundler.length < requested.length) {
+  console.log(
+    `Next ${nextPackage.version} has no --webpack flag; webpack is its default bundler, so building with defaults.`,
+  );
+}
 
 const build = spawnSync('pnpm', ['exec', 'next', 'build', ...bundler], {
   cwd: appDir,
