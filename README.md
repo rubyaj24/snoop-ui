@@ -113,6 +113,15 @@ npm install -D snoop-ui
 
 **Release channels:** `latest` is the stable release. Prereleases of the next minor version are published under `alpha`: `npm install -D snoop-ui@alpha`.
 
+**0.7.0-alpha.0** (`npm install -D snoop-ui@alpha`) adds, on top of 0.6.5:
+`isolation.providers` and fixtures for the isolated canvas, prop controls and a
+variant switcher, Storybook story discovery (no Storybook install needed),
+reproducible states with Compare states and saved scenarios, applied baselines
+(`snoop scan --update-baseline`), the isolated canvas and same-origin `/ui` on
+Next.js, and dashboard views that load on demand. It does not include source
+write-back or the Edits tab, or the canvas polish; those are planned for later
+alpha releases. Alpha releases can change between versions.
+
 ### Vite
 
 Add the Snoop plugin to your Vite configuration:
